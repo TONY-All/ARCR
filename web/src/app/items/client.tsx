@@ -204,6 +204,7 @@ function ItemsCatalogContent() {
         || selectedTiers.length > 0
         || searchQuery.trim().length > 0
         || craftableOnly
+        || includeSpoiler !== isShowSpoiler
         || sortBy !== "id"
         || sortOrder !== "asc";
 
@@ -212,10 +213,11 @@ function ItemsCatalogContent() {
         setSelectedTiers([]);
         setSearchQuery("");
         setCraftableOnly(false);
+        setIncludeSpoiler(isShowSpoiler);
         setSortBy("id");
         setSortOrder("asc");
         resetDisplayCount();
-    }, [resetDisplayCount]);
+    }, [isShowSpoiler, resetDisplayCount]);
 
     const sortOptions: SortOption[] = useMemo(() => [
         { id: "id", label: t("items.sort.id") },
@@ -322,7 +324,7 @@ function ItemsCatalogContent() {
         toggleTier,
     ]);
 
-    useQuickFilter(t("common.filter.title"), filterPanelNode);
+    useQuickFilter(t("common.filter.title"), filterPanelNode, [filterPanelNode]);
 
     return (
         <MainLayout>

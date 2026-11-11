@@ -473,6 +473,7 @@ const zhCN = {
                 body: "Modal、Dialog、SideSheet、BottomSheet、SelectorModal 与 ImagePreviewModal 共享同一套无障碍叠层生命周期，多层嵌套时按栈顶顺序响应 Escape 与系统返回手势。",
             },
         },
+        uiDesign: "UI设计",
     },
     leave: {
         title: "即将离开 ARCR.cc",

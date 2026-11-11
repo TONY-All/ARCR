@@ -473,6 +473,7 @@ const jaJP = {
                 body: "Modal、Dialog、SideSheet、BottomSheet、SelectorModal、ImagePreviewModal が同一のフォーカス・履歴スタックを共有します。",
             },
         },
+        uiDesign: "UIデザイン",
     },
     leave: {
         title: "ARCR.cc から外部サイトへ移動します",

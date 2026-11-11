@@ -4,7 +4,7 @@ import React from "react";
 import { useI18n } from "@/contexts/I18nContext";
 import { localizePath } from "@/lib/localized-path";
 
-const SAFE_DOMAINS = ["arcr.cc", "localhost", "127.0.0.1", "0.0.0.0"];
+const SAFE_DOMAINS = ["arcr.cc", "star.moe", "pjsk.moe", "localhost", "127.0.0.1", "0.0.0.0"];
 
 function isSafeHref(href: string): boolean {
     if (

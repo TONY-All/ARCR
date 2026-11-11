@@ -53,9 +53,6 @@ export default function MainNavbar({
                         className="focus-ring state-layer flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5"
                     >
                         <BrandLogo className="h-[18px] w-auto text-primary sm:h-5" />
-                        <span className="hidden rounded-full bg-secondary-container px-1.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-on-secondary-container sm:inline-block">
-                            .CC
-                        </span>
                     </LocalizedLink>
 
                     <div className="hidden min-w-0 md:block">

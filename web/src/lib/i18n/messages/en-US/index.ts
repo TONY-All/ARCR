@@ -473,6 +473,7 @@ const enUS = {
                 body: "Modal, Dialog, SideSheet, BottomSheet, SelectorModal, and ImagePreviewModal share a single focus-trap and history-aware stack.",
             },
         },
+        uiDesign: "UI Design",
     },
     leave: {
         title: "Leaving ARCR.cc",

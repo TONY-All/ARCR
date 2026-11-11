@@ -169,9 +169,11 @@ export function getFilterIconStateClasses(
     return selected ? selectedState : unselectedState;
 }
 
-/** The switch alone shows the state; a filled row only when on reads as a different kind of item. */
+/** Active rows highlight with a tonal tint alongside the switch state. */
 export function getFilterToggleStateClasses(selected: boolean) {
-    return selected ? "text-on-surface" : "text-on-surface-variant";
+    return selected
+        ? "bg-primary-container/55 text-on-primary-container font-medium"
+        : "text-on-surface-variant hover:bg-surface-container-high/55";
 }
 
 export const FilterDrawerContext = React.createContext<boolean>(false);

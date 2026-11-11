@@ -2,6 +2,8 @@
 
 import React from "react";
 import BrandLogo from "@/components/common/BrandLogo";
+import StarMoeLogo from "@/components/common/StarMoeLogo";
+import ExternalLink from "@/components/ExternalLink";
 import MainLayout from "@/components/MainLayout";
 import { Button, PageContainer, PageHeader, SectionCard } from "@/components/md3";
 import { mdFilterList, mdInfo, mdLayers, mdPalette } from "@/components/md3/icons";
@@ -48,13 +50,26 @@ export default function AboutClient() {
                         </SectionCard>
                     </div>
 
-                    <div className="flex flex-wrap gap-3">
-                        <Button href="/items" variant="filled" icon={mdFilterList}>
-                            {t("home.hero.browseItems")}
-                        </Button>
-                        <Button href="/design-system" variant="tonal" icon={mdLayers}>
-                            {t("home.hero.openDesignSystem")}
-                        </Button>
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                        <div className="flex flex-wrap gap-3">
+                            <Button href="/items" variant="filled" icon={mdFilterList}>
+                                {t("home.hero.browseItems")}
+                            </Button>
+                            <Button href="/design-system" variant="tonal" icon={mdLayers}>
+                                {t("home.hero.openDesignSystem")}
+                            </Button>
+                        </div>
+
+                        <div className="inline-flex items-center gap-1.5 type-label-m text-on-surface-variant">
+                            <span>{t("about.uiDesign")}</span>
+                            <ExternalLink
+                                href="https://star.moe"
+                                className="focus-ring inline-flex items-center gap-1.5 rounded-sm font-medium text-on-surface transition-colors hover:text-primary"
+                            >
+                                <StarMoeLogo className="h-4 w-auto text-primary" />
+                                <span>StarMoe</span>
+                            </ExternalLink>
+                        </div>
                     </div>
                 </div>
             </PageContainer>

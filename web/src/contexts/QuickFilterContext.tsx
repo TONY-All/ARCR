@@ -233,19 +233,22 @@ export function useQuickFilterContext() {
  * @param content  The filter JSX to show inside the filter drawer
  * @param deps  Dependency array — content is re-registered when deps change
  */
-export function useQuickFilter(title: string, content: React.ReactNode, deps: React.DependencyList = []) {
+export function useQuickFilter(title: string, content: React.ReactNode, deps?: React.DependencyList) {
     const registry = useContext(QuickFilterRegistryContext);
     const registerFilters = registry?.registerFilters;
     const unregisterFilters = registry?.unregisterFilters;
 
+    const effectDeps = deps
+        ? [registerFilters, unregisterFilters, title, ...deps]
+        : [registerFilters, unregisterFilters, title, content];
+
     React.useEffect(() => {
         if (!registerFilters || !unregisterFilters) return;
         registerFilters(title, content);
-        // `content` is a fresh JSX element on every render, so it is excluded
-        // from the dep list on purpose; callers pass `deps` to declare what
-        // actually changed.
+        // When `deps` is omitted, callers pass a memoized `content` element so
+        // tracking `content` directly re-registers whenever filter state changes.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [registerFilters, unregisterFilters, title, ...deps]);
+    }, effectDeps);
 
     // Separate effect so unmount cleanup does not run on every deps change.
     React.useEffect(() => {

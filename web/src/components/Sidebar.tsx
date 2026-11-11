@@ -131,9 +131,6 @@ export default function Sidebar({ isOpen, onClose, isDesktopCollapsed }: Sidebar
                                     className="flex items-center gap-2"
                                 >
                                     <BrandLogo className="h-5 w-auto text-primary" />
-                                    <span className="rounded-full bg-secondary-container px-1.5 py-0.5 font-mono text-[10px] font-semibold text-on-secondary-container">
-                                        .CC
-                                    </span>
                                 </LocalizedLink>
                                 <IconButton
                                     icon={mdClose}

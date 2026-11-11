@@ -58,7 +58,7 @@ export default function ReservedModuleView({ moduleKey, iconPath }: ReservedModu
         </BaseFilters>
     ), [activeTag, searchQuery, t]);
 
-    useQuickFilter(t("common.filter.title"), filterNode);
+    useQuickFilter(t("common.filter.title"), filterNode, [filterNode]);
 
     return (
         <MainLayout>

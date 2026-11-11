@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import BrandLogo from "@/components/common/BrandLogo";
+import StarMoeLogo from "@/components/common/StarMoeLogo";
+import ExternalLink from "@/components/ExternalLink";
 import LocalizedLink from "@/components/LocalizedLink";
 import {
     BottomSheet,
@@ -31,6 +33,7 @@ import { getAppVersion, getGitCommitSha } from "@/lib/app-version";
 import type { ColorSchemePreference } from "@/lib/colorScheme";
 import { SUPPORTED_UI_LOCALES, UI_LOCALE_LABELS, type UiLocale } from "@/lib/i18n/locales";
 import { THEME_SEEDS, THEME_SEED_GROUPS, type ThemeSeedId } from "@/lib/theme-seeds";
+import { THEME_CURSOR_PREVIEW_TYPES, getThemeCursorDataUri } from "@/lib/themeCursor";
 
 interface SettingsPanelProps {
     isOpen: boolean;
@@ -44,6 +47,7 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
     const {
         colorMode,
         seedId,
+        themeColor,
         isThemeCursorEnabled,
         isShowSpoiler,
         compactDensity,
@@ -155,19 +159,50 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
 
                     <Divider />
 
-                    {/* Theme cursor toggle */}
-                    <div className="flex items-center justify-between gap-4 rounded-md3-md bg-surface-container p-3.5">
-                        <div className="min-w-0">
-                            <div className="type-title-s text-on-surface">{t("settings.visual.themeCursor")}</div>
-                            <p className="mt-0.5 type-body-s text-on-surface-variant">
-                                {t("settings.visual.themeCursorDesc")}
-                            </p>
+                    {/* Theme cursor toggle + live ARCR tactical cursor preview */}
+                    <div className="space-y-3 rounded-md3-md bg-surface-container p-3.5">
+                        <div className="flex items-center justify-between gap-4">
+                            <div className="min-w-0">
+                                <div className="type-title-s text-on-surface">{t("settings.visual.themeCursor")}</div>
+                                <p className="mt-0.5 type-body-s text-on-surface-variant">
+                                    {t("settings.visual.themeCursorDesc")}
+                                </p>
+                            </div>
+                            <Switch
+                                checked={isThemeCursorEnabled}
+                                onCheckedChange={setThemeCursorEnabled}
+                                aria-label={t("settings.visual.themeCursor")}
+                            />
                         </div>
-                        <Switch
-                            checked={isThemeCursorEnabled}
-                            onCheckedChange={setThemeCursorEnabled}
-                            aria-label={t("settings.visual.themeCursor")}
-                        />
+
+                        <div className="grid grid-cols-6 gap-1.5 pt-1">
+                            {THEME_CURSOR_PREVIEW_TYPES.map((cursorType) => (
+                                <div
+                                    key={cursorType}
+                                    title={cursorType}
+                                    className={cn(
+                                        "flex flex-col items-center justify-center gap-1 rounded-md3-sm bg-surface-container-high/80 py-2 transition-opacity",
+                                        cursorType === "pointer" && "cursor-pointer",
+                                        cursorType === "text" && "cursor-text",
+                                        cursorType === "grab" && "cursor-grab",
+                                        cursorType === "zoom-in" && "cursor-zoom-in",
+                                        cursorType === "not-allowed" && "cursor-not-allowed",
+                                        !isThemeCursorEnabled && "opacity-45",
+                                    )}
+                                >
+                                    <img
+                                        src={getThemeCursorDataUri(cursorType, themeColor)}
+                                        alt={cursorType}
+                                        width={24}
+                                        height={24}
+                                        className="h-6 w-6 select-none"
+                                    />
+                                    <span className="font-mono text-[10px] text-on-surface-variant">
+                                        {cursorType === "not-allowed" ? "lock" : cursorType}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
                     </div>
                 </div>
             )}
@@ -242,6 +277,16 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
                         <div className="flex items-center justify-between py-3">
                             <span className="type-body-m text-on-surface-variant">{t("settings.about.architecture")}</span>
                             <span className="type-label-m text-primary">{t("settings.about.architectureValue")}</span>
+                        </div>
+                        <div className="flex items-center justify-between py-3">
+                            <span className="type-body-m text-on-surface-variant">{t("about.uiDesign")}</span>
+                            <ExternalLink
+                                href="https://star.moe"
+                                className="focus-ring inline-flex items-center gap-1.5 rounded-sm type-label-m text-on-surface transition-colors hover:text-primary"
+                            >
+                                <StarMoeLogo className="h-3.5 w-auto text-primary" />
+                                <span>StarMoe</span>
+                            </ExternalLink>
                         </div>
                     </div>
 
