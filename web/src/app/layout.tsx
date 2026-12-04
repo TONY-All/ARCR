@@ -1,4 +1,14 @@
-import "@fontsource-variable/roboto-flex";
+// ARC typefaces (DESIGN.md 3.1): latin subset only, just the weights in use.
+// CJK comes from the platform fonts (see styles/arc-tokens.css).
+import "@fontsource/prompt/latin-700.css";
+import "@fontsource/prompt/latin-900.css";
+import "@fontsource/urbanist/latin-500.css";
+import "@fontsource/urbanist/latin-700.css";
+import "@fontsource/urbanist/latin-900.css";
+import "@fontsource/barlow/latin-500.css";
+import "@fontsource/barlow/latin-600.css";
+import "@fontsource/barlow/latin-700.css";
+import "@fontsource/jetbrains-mono/latin-700.css";
 import "./globals.css";
 
 import type { Viewport } from "next";
@@ -8,10 +18,9 @@ import RootHeadScripts from "@/components/RootHeadScripts";
 import { UI_LOCALE_HTML_LANG } from "@/lib/i18n/locales";
 import { serializeJsonLd } from "@/lib/json-ld";
 import { uiLocaleToRouteLocale } from "@/lib/locale-routing";
-import { MD3_DEFAULT_SURFACE } from "@/styles/md3-default-surface.generated";
 import { generateRootMetadata, getRequestSeoLocale, getSiteBaseUrl } from "@/lib/seo-metadata";
 import { generateWebsiteJsonLd } from "@/lib/structured-data";
-import { DEFAULT_SEED_ID } from "@/lib/theme-seeds";
+import { ARC_PAGE_BACKGROUND } from "@/lib/colorScheme";
 
 export const generateMetadata = generateRootMetadata;
 
@@ -19,16 +28,16 @@ export const viewport: Viewport = {
     width: "device-width",
     initialScale: 1,
     themeColor: [
-        { media: "(prefers-color-scheme: light)", color: MD3_DEFAULT_SURFACE.light },
-        { media: "(prefers-color-scheme: dark)", color: MD3_DEFAULT_SURFACE.dark },
+        { media: "(prefers-color-scheme: light)", color: ARC_PAGE_BACKGROUND.light },
+        { media: "(prefers-color-scheme: dark)", color: ARC_PAGE_BACKGROUND.dark },
     ],
 };
 
 /**
- * Synchronous inline bootstrap script preventing first-paint flash of wrong
- * theme or seed before React hydration completes.
+ * Synchronous inline bootstrap script preventing a first-paint flash of the
+ * wrong theme or density before React hydration completes.
  */
-const THEME_BOOTSTRAP_SCRIPT = `(function(){try{var d=document.documentElement;var m=localStorage.getItem("arcr-color-scheme");var dark=m==="dark"||(m!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var t=dark?"dark":"light";d.dataset.theme=t;d.style.colorScheme=t;var s=localStorage.getItem("arcr-theme-seed");if(s){d.dataset.seed=s;}var c=localStorage.getItem("arcr-theme-cursor");if(c==="false"){d.dataset.themeCursor="off";}}catch(e){}})();`;
+const THEME_BOOTSTRAP_SCRIPT = `(function(){try{var d=document.documentElement;var m=localStorage.getItem("arcr-color-scheme");var dark=m==="dark"||(m!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var t=dark?"dark":"light";d.dataset.theme=t;d.style.colorScheme=t;if(localStorage.getItem("arcr-compact-density")==="true"){d.dataset.density="compact";}var c=localStorage.getItem("arcr-theme-cursor");if(c==="false"){d.dataset.themeCursor="off";}}catch(e){}})();`;
 
 export default async function RootLayout({
     children,
@@ -43,7 +52,6 @@ export default async function RootLayout({
         <html
             lang={UI_LOCALE_HTML_LANG[initialLocale]}
             data-ui-locale={initialLocale}
-            data-seed={DEFAULT_SEED_ID}
             data-theme="dark"
             suppressHydrationWarning
         >

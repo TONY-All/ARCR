@@ -1,0 +1,729 @@
+/* ==========================================================================
+   ARC design tokens (see web/DESIGN.md)
+   --------------------------------------------------------------------------
+   One fixed palette, two role sets (dark is the default, light is opt-in via
+   <html data-theme="light">), plus two surface contexts that re-declare the
+   roles for the subtree:
+     data-surface="card"     cream card: dark text, light-mode roles
+     data-surface="inverse"  blue-black block: light text, dark-mode roles
+   Components and pages reference ROLES (--ar-c-*), never the palette.
+
+   Every size token is `game value × --ar-scale`. The scale is set once on the
+   root: 0.8 by default, 0.75 below 840px, 0.7 with the compact density
+   setting (<html data-density="compact">).
+
+   Tailwind entries live in the @theme block at the bottom:
+     bg-ar-card, text-ar-fg-muted, border-ar-line, bg-rarity-epic …
+     font-display / font-ui / font-body / font-mono
+     rounded-ar-{xs|sm|md|lg|xl|pill}, shadow-ar-overlay, ease-ar-standard
+     type-ar-{h1…h6|subheader|button|body|body-long|details|caption|mono}
+   ========================================================================== */
+
+/* ── CJK faces ────────────────────────────────────────────────────────────
+   CJK text uses the platform fonts, wrapped in families that only have a 400
+   and a 700 face so 500 falls back to 400 and 600/900 to 700 instead of the
+   variable system fonts rendering Medium or Black. Only CJK code points are
+   claimed, so Latin text keeps the web fonts. */
+@font-face {
+    font-family: "ARCR CJK";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: local("PingFang SC Regular"), local("PingFangSC-Regular"),
+        local("Hiragino Sans GB W3"), local("HiraginoSansGB-W3"),
+        local("Microsoft YaHei UI"), local("MicrosoftYaHeiUI"),
+        local("Microsoft YaHei"), local("MicrosoftYaHei"),
+        local("Noto Sans CJK SC Regular"), local("NotoSansCJKsc-Regular"),
+        local("Noto Sans SC Regular"), local("NotoSansSC-Regular"),
+        local("Source Han Sans SC Regular"), local("SourceHanSansSC-Regular");
+    unicode-range: U+2E80-2FFF, U+3000-303F, U+3040-30FF, U+3100-312F, U+31F0-31FF, U+3200-33FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF, U+20000-2FA1F;
+}
+
+@font-face {
+    font-family: "ARCR CJK";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: local("PingFang SC Semibold"), local("PingFangSC-Semibold"),
+        local("Hiragino Sans GB W6"), local("HiraginoSansGB-W6"),
+        local("Microsoft YaHei UI Bold"), local("MicrosoftYaHeiUI-Bold"),
+        local("Microsoft YaHei Bold"), local("MicrosoftYaHei-Bold"),
+        local("Noto Sans CJK SC Bold"), local("NotoSansCJKsc-Bold"),
+        local("Noto Sans SC Bold"), local("NotoSansSC-Bold"),
+        local("Source Han Sans SC Bold"), local("SourceHanSansSC-Bold");
+    unicode-range: U+2E80-2FFF, U+3000-303F, U+3040-30FF, U+3100-312F, U+31F0-31FF, U+3200-33FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF, U+20000-2FA1F;
+}
+
+@font-face {
+    font-family: "ARCR CJK JP";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: local("Hiragino Sans W3"), local("HiraginoSans-W3"),
+        local("Hiragino Kaku Gothic ProN W3"), local("HiraKakuProN-W3"),
+        local("Yu Gothic UI Regular"), local("YuGothicUI-Regular"),
+        local("Meiryo UI"), local("MeiryoUI"),
+        local("Noto Sans CJK JP Regular"), local("NotoSansCJKjp-Regular"),
+        local("Noto Sans JP Regular"), local("NotoSansJP-Regular"),
+        local("Source Han Sans JP Regular"), local("SourceHanSansJP-Regular");
+    unicode-range: U+2E80-2FFF, U+3000-303F, U+3040-30FF, U+3100-312F, U+31F0-31FF, U+3200-33FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF, U+20000-2FA1F;
+}
+
+@font-face {
+    font-family: "ARCR CJK JP";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: local("Hiragino Sans W6"), local("HiraginoSans-W6"),
+        local("Hiragino Kaku Gothic ProN W6"), local("HiraKakuProN-W6"),
+        local("Yu Gothic UI Bold"), local("YuGothicUI-Bold"),
+        local("Meiryo UI Bold"), local("MeiryoUI-Bold"),
+        local("Noto Sans CJK JP Bold"), local("NotoSansCJKjp-Bold"),
+        local("Noto Sans JP Bold"), local("NotoSansJP-Bold"),
+        local("Source Han Sans JP Bold"), local("SourceHanSansJP-Bold");
+    unicode-range: U+2E80-2FFF, U+3000-303F, U+3040-30FF, U+3100-312F, U+31F0-31FF, U+3200-33FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF, U+20000-2FA1F;
+}
+
+/* Full-width ！（）：；？ from Japanese fonts: their glyphs sit centered in the
+   em box, which reads better next to uppercase Latin on Chinese pages. */
+@font-face {
+    font-family: "ARCR CJK Punct";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: local("Hiragino Sans W3"), local("HiraginoSans-W3"),
+        local("Yu Gothic UI Regular"), local("YuGothicUI-Regular"),
+        local("Noto Sans CJK JP Regular"), local("NotoSansCJKjp-Regular");
+    unicode-range: U+FF01, U+FF08-FF09, U+FF1A-FF1B, U+FF1F;
+}
+
+@font-face {
+    font-family: "ARCR CJK Punct";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: local("Hiragino Sans W6"), local("HiraginoSans-W6"),
+        local("Yu Gothic UI Bold"), local("YuGothicUI-Bold"),
+        local("Noto Sans CJK JP Bold"), local("NotoSansCJKjp-Bold");
+    unicode-range: U+FF01, U+FF08-FF09, U+FF1A-FF1B, U+FF1F;
+}
+
+/* ── Fixed tokens ──────────────────────────────────────────────────────── */
+:root {
+    /* Palette (DESIGN.md 2.1). Fixed across themes; reference roles instead. */
+    --ar-primary: #F9EEDF;
+    --ar-secondary: #090C19;
+    --ar-tertiary: #2E3241;
+    --ar-secondary-dark: #606676;
+    --ar-secondary-mid: #A4A5AA;
+    --ar-secondary-light: #CEC1B0;
+    --ar-secondary-pale: #EBDECB;
+    --ar-complementary: #FFBC13;
+    --ar-positive: #3F92AC;
+    --ar-negative: #FF3026;
+    --ar-negative-dark: #BA1A1A;
+    --ar-highlight: #FD4B10;
+    /* Paper white: the light theme's card and field fill. */
+    --ar-paper: #FFFCF7;
+    /* Item tile well, the same in both themes. */
+    --ar-tile-well: #0F1524;
+
+    /* Rarity (DESIGN.md 2.2): data, always paired with a name or tier number. */
+    --ar-rarity-common: #6C6C6C;
+    --ar-rarity-uncommon: #26BF57;
+    --ar-rarity-rare: #00A9F2;
+    --ar-rarity-epic: #CC3099;
+    --ar-rarity-legendary: #FFC600;
+    --ar-rarity-amplified: #E88629;
+
+    /* Opacity steps */
+    --ar-op-locked: 0.4;
+    --ar-op-backplate: 0.6;
+    --ar-op-backplate-emphasis: 0.8;
+
+    /* Radii (DESIGN.md 4.1). Kept on whole pixels rather than scaled: a corner
+       under 4px looks soft once it is scaled down. */
+    --ar-radius-xs: 2px;
+    --ar-radius-sm: 4px;
+    --ar-radius-md: 8px;
+    --ar-radius-lg: 12px;
+    --ar-radius-xl: 28px;
+    --ar-radius-pill: 9999px;
+
+    /* Motion (DESIGN.md 7.1): one curve, four durations. */
+    --ar-dur-micro: 150ms;
+    --ar-dur-fast: 250ms;
+    --ar-dur-standard: 300ms;
+    --ar-dur-swap: 500ms;
+    --ar-ease-standard: cubic-bezier(0.333, 0, 0.667, 1);
+    --ar-ease-emphasis: cubic-bezier(0.333, 1.1, 0.667, 1);
+
+    /* Blur (DESIGN.md 6.1) */
+    --ar-blur-card: 4px;
+    --ar-blur-options: 8px;
+    --ar-blur-modal: 10px;
+    --ar-blur-fullscreen: 20px;
+
+    /* Hover glow (DESIGN.md 6.4): a 2px ring 4px outside the host. */
+    --ar-glow-offset: 4px;
+    --ar-glow-width: 2px;
+    /* Length of one repeat of the band along its direction. */
+    --ar-glow-period: 160px;
+    --ar-glow-duration: 2s;
+    --ar-glow-wobble: 3s;
+
+    /* Typefaces (DESIGN.md 3.1). CJK goes through the two-weight families above,
+       then the named platform fonts in case local() matching is unavailable. */
+    --ar-font-cjk: "ARCR CJK Punct", "ARCR CJK", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC";
+    --ar-font-system: system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
+    --ar-font-display: "Prompt", var(--ar-font-cjk), var(--ar-font-system);
+    --ar-font-ui: "Urbanist", var(--ar-font-cjk), var(--ar-font-system);
+    --ar-font-body: "Barlow", var(--ar-font-cjk), var(--ar-font-system);
+    --ar-font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, var(--ar-font-cjk), monospace;
+
+    /* Scale (DESIGN.md 5.1) */
+    --ar-scale: 0.8;
+}
+
+:root[data-ui-locale="ja-JP"] {
+    --ar-font-cjk: "ARCR CJK JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo UI", "Meiryo", "Noto Sans CJK JP", "Source Han Sans JP";
+}
+
+:root[data-ui-locale="zh-TW"] {
+    --ar-font-cjk: "PingFang TC", "Microsoft JhengHei UI", "Microsoft JhengHei", "Noto Sans CJK TC", "Source Han Sans TC";
+}
+
+:root[data-ui-locale="ko-KR"] {
+    --ar-font-cjk: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Source Han Sans K";
+}
+
+/* compact / medium windows */
+@media (max-width: 839.98px) {
+    :root {
+        --ar-scale: 0.75;
+    }
+}
+
+/* Compact density setting: wins over the window rule (higher specificity). */
+:root[data-density="compact"] {
+    --ar-scale: 0.7;
+}
+
+/* ── Scaled sizes ──────────────────────────────────────────────────────────
+   Declared on the root next to --ar-scale so they resolve against it. Values
+   are the game's 1920 canvas numbers (DESIGN.md 3.2 / 5.3). */
+:root {
+    /* Control heights */
+    --ar-h-tag: calc(24px * var(--ar-scale));
+    --ar-h-keycap: calc(30px * var(--ar-scale));
+    --ar-h-compact: calc(40px * var(--ar-scale));
+    --ar-h-button: calc(56px * var(--ar-scale));
+    --ar-h-row: calc(56px * var(--ar-scale));
+    --ar-h-topbar: calc(64px * var(--ar-scale));
+    --ar-h-action: calc(80px * var(--ar-scale));
+    --ar-size-tile: calc(96px * var(--ar-scale));
+
+    /* Type sizes */
+    --ar-text-h1: calc(53.33px * var(--ar-scale));
+    --ar-text-h2: calc(40px * var(--ar-scale));
+    --ar-text-h3: calc(32px * var(--ar-scale));
+    --ar-text-h4: calc(24px * var(--ar-scale));
+    --ar-text-h5: calc(20px * var(--ar-scale));
+    --ar-text-h6: calc(17.33px * var(--ar-scale));
+    --ar-text-subheader: calc(20px * var(--ar-scale));
+    --ar-text-button: calc(20px * var(--ar-scale));
+    /* The pack's body is 24; web body copy reads large at that size, 20 → 16px. */
+    --ar-text-body: calc(20px * var(--ar-scale));
+    --ar-text-details: calc(18.67px * var(--ar-scale));
+    --ar-text-caption: calc(16px * var(--ar-scale));
+    --ar-text-input-key: calc(18.67px * var(--ar-scale));
+
+    /* Line heights */
+    --ar-lh-h1: 1.15;
+    --ar-lh-h2: 1.2;
+    --ar-lh-h3: 1.25;
+    --ar-lh-ui: 1.2;
+    --ar-lh-h5: 1.4;
+    --ar-lh-body: 1.5;
+    --ar-lh-body-long: 1.7;
+    --ar-lh-details: 1.4;
+    --ar-lh-caption: 1.3;
+    --ar-lh-mono: 1.32;
+}
+
+/* ── Roles: dark (default, the game's own values) ────────────────────────
+   [data-surface="inverse"] re-declares the dark set inside a light page, for
+   blocks that stay dark in both themes (dialog button bar, snackbar). */
+:root,
+:root[data-theme="dark"],
+[data-surface="inverse"] {
+    --ar-c-bg: #090C19;
+    --ar-c-bg-rgb: 9 12 25;
+    --ar-c-fg: #F9EEDF;
+    --ar-c-fg-rgb: 249 238 223;
+    --ar-c-fg-subtle: #EBDECB;
+    --ar-c-fg-muted: #A4A5AA;
+    --ar-c-accent-text: #FFBC13;
+    --ar-c-line: #606676;
+    --ar-c-line-faint: rgb(249 238 223 / 0.2);
+    --ar-c-panel: rgb(9 12 25 / 0.8);
+    --ar-c-panel-glass: rgb(9 12 25 / 0.6);
+    --ar-c-card: #F9EEDF;
+    --ar-c-card-edge: transparent;
+    --ar-c-control: #2E3241;
+    --ar-c-control-fg: #CEC1B0;
+    --ar-c-contrast: #F9EEDF;
+    --ar-c-contrast-fg: #090C19;
+    --ar-c-ghost: rgb(249 238 223 / 0.4);
+    --ar-c-field: rgb(9 12 25 / 0.6);
+    --ar-c-track: rgb(249 238 223 / 0.6);
+    --ar-c-key: #F9EEDF;
+    --ar-c-key-fg: #000000;
+    --ar-c-switch-on: #F9EEDF;
+    --ar-c-switch-knob: #090C19;
+    --ar-c-spinner: rgb(249 238 223 / 0.4);
+    --ar-c-bar-fade: rgb(1 1 4 / 0.99);
+    --ar-c-bar-band: rgb(0 0 0 / 0.6);
+    --ar-c-scrim: rgb(9 12 25 / 0.92);
+    /* Backdrop under modals: the blur alone does not separate flat pages. */
+    --ar-c-backdrop: rgb(9 12 25 / 0.5);
+
+    /* Layer ladder: page bg with 4 / 7 / 10% of fg mixed in, then Tertiary. */
+    --ar-c-layer-1: #131521;
+    --ar-c-layer-2: #1A1C27;
+    --ar-c-layer-3: #21232D;
+    --ar-c-layer-4: #2E3241;
+
+    /* Status text and tints. Text values keep ≥ 4.5:1 on the page and tint. */
+    --ar-c-positive-text: #3F92AC;
+    --ar-c-negative-text: #FF3026;
+    --ar-c-highlight-text: #FD4B10;
+    --ar-c-positive-tint: rgb(63 146 172 / 0.16);
+    --ar-c-negative-tint: rgb(255 48 38 / 0.16);
+    --ar-c-highlight-tint: rgb(253 75 16 / 0.16);
+    --ar-c-accent-tint: rgb(255 188 19 / 0.14);
+
+    /* Heading highlighter (.brand-mark): amber thinned until fg reads on it. */
+    --ar-c-brand-mark: #6B5217;
+
+    /* Overlay halo (DESIGN.md 6.2) */
+    --ar-shadow-overlay: 0 0 4px 0 rgb(0 0 0 / 0.25);
+
+    color-scheme: dark;
+}
+
+/* ── Roles: light ─────────────────────────────────────────────────────────
+   Also the role set of a cream card ([data-surface="card"]) in either theme. */
+:root[data-theme="light"],
+[data-surface="card"] {
+    --ar-c-bg: #F9EEDF;
+    --ar-c-bg-rgb: 249 238 223;
+    --ar-c-fg: #090C19;
+    --ar-c-fg-rgb: 9 12 25;
+    --ar-c-fg-subtle: #3B4050;
+    --ar-c-fg-muted: #606676;
+    --ar-c-accent-text: #8A5A00;
+    --ar-c-line: #CEC1B0;
+    --ar-c-line-faint: rgb(9 12 25 / 0.12);
+    --ar-c-panel: #EBDECB;
+    --ar-c-panel-glass: rgb(249 238 223 / 0.72);
+    --ar-c-card: #FFFCF7;
+    --ar-c-card-edge: #CEC1B0;
+    --ar-c-control: #CEC1B0;
+    --ar-c-control-fg: #090C19;
+    --ar-c-contrast: #090C19;
+    --ar-c-contrast-fg: #F9EEDF;
+    --ar-c-ghost: rgb(9 12 25 / 0.08);
+    --ar-c-field: #FFFCF7;
+    --ar-c-track: rgb(9 12 25 / 0.12);
+    --ar-c-key: #090C19;
+    --ar-c-key-fg: #F9EEDF;
+    --ar-c-switch-on: #090C19;
+    --ar-c-switch-knob: #F9EEDF;
+    --ar-c-spinner: rgb(9 12 25 / 0.4);
+    --ar-c-bar-fade: rgb(249 238 223 / 0.97);
+    --ar-c-bar-band: rgb(249 238 223 / 0.6);
+    --ar-c-scrim: rgb(249 238 223 / 0.92);
+    --ar-c-backdrop: rgb(249 238 223 / 0.5);
+
+    /* Page bg with 3 / 6 / 9% of fg mixed in, then SecondaryLight. */
+    --ar-c-layer-1: #F2E7D9;
+    --ar-c-layer-2: #EBE0D3;
+    --ar-c-layer-3: #E3DACD;
+    --ar-c-layer-4: #CEC1B0;
+
+    /* Darkened status text for the light page (≥ 5:1 on #F9EEDF). */
+    --ar-c-positive-text: #1F6B82;
+    --ar-c-negative-text: #BA1A1A;
+    --ar-c-highlight-text: #B33A00;
+    --ar-c-positive-tint: rgb(63 146 172 / 0.16);
+    --ar-c-negative-tint: rgb(255 48 38 / 0.14);
+    --ar-c-highlight-tint: rgb(253 75 16 / 0.14);
+    --ar-c-accent-tint: rgb(255 188 19 / 0.22);
+
+    --ar-c-brand-mark: #FDD065;
+
+    --ar-shadow-overlay: 0 0 4px 0 rgb(9 12 25 / 0.14);
+
+    color-scheme: light;
+}
+
+/* A cream card's own fill is the page theme's card color: warm cream on the
+   dark page, paper white (with a 1px edge) on the light one. */
+[data-surface="card"] {
+    --ar-c-bg: #F9EEDF;
+    --ar-c-bg-rgb: 249 238 223;
+}
+
+:root[data-theme="light"] [data-surface="card"] {
+    --ar-c-bg: #FFFCF7;
+    --ar-c-bg-rgb: 255 252 247;
+}
+
+[data-surface="inverse"] {
+    --ar-c-bg: #090C19;
+    --ar-c-bg-rgb: 9 12 25;
+}
+
+@layer base {
+    /* Content inside a surface context inherits that context's text color. */
+    [data-surface] {
+        color: var(--ar-c-fg);
+    }
+}
+
+/* ── Components ───────────────────────────────────────────────────────── */
+@layer components {
+    /* Hover glow (DESIGN.md 6.4)
+       <button class="ar-glow …">label<span class="ar-glow-fx" aria-hidden="true"></span></button>
+       Shows on hover / keyboard focus / data-glow="on" without a fade. The host
+       and its ancestors must not clip (no overflow: hidden). Set
+       --ar-glow-host-radius to the host's corner radius (default 8px). */
+    .ar-glow {
+        position: relative;
+        --ar-glow-host-radius: var(--ar-radius-md);
+    }
+
+    .ar-glow-pill {
+        --ar-glow-host-radius: var(--ar-radius-pill);
+    }
+
+    .ar-glow > .ar-glow-fx {
+        position: absolute;
+        inset: calc(-1 * var(--ar-glow-offset));
+        z-index: 3;
+        display: none;
+        box-sizing: border-box;
+        padding: var(--ar-glow-width);
+        overflow: hidden;
+        border-radius: calc(var(--ar-glow-host-radius) + var(--ar-glow-offset));
+        pointer-events: none;
+        /* Ring: the whole box minus its content box (prefixes added at build). */
+        mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+        mask-clip: content-box, border-box;
+        mask-composite: exclude;
+    }
+
+    /* The band: a repeating 6-stop gradient that scrolls toward the top left,
+       one period every 2s, with a 3s speed swell. Compositor-only transforms. */
+    .ar-glow > .ar-glow-fx::before {
+        content: "";
+        position: absolute;
+        inset: calc(-1.5 * var(--ar-glow-period));
+        background-image: repeating-linear-gradient(
+            120deg,
+            #090C19 0,
+            #5B1890 calc(var(--ar-glow-period) * 0.2),
+            #A65BFF calc(var(--ar-glow-period) * 0.34),
+            #2FD8FF calc(var(--ar-glow-period) * 0.46),
+            #F9EEDF calc(var(--ar-glow-period) * 0.58),
+            #F9EEDF calc(var(--ar-glow-period) * 0.9),
+            #090C19 var(--ar-glow-period)
+        );
+        animation:
+            ar-glow-phase var(--ar-glow-duration) linear infinite,
+            ar-glow-wobble var(--ar-glow-wobble) linear infinite;
+    }
+
+    @media (hover: hover) {
+        .ar-glow:hover > .ar-glow-fx {
+            display: block;
+        }
+    }
+
+    .ar-glow:focus-visible > .ar-glow-fx,
+    .ar-glow:has(:focus-visible) > .ar-glow-fx,
+    .ar-glow[data-glow="on"] > .ar-glow-fx,
+    .ar-glow[data-shortcut-focused="true"] > .ar-glow-fx {
+        display: block;
+    }
+
+    .ar-glow:disabled > .ar-glow-fx,
+    .ar-glow[aria-disabled="true"] > .ar-glow-fx {
+        display: none;
+    }
+
+    /* Keyboard focus on a glow host: the solid ring hugs the host and the band
+       runs just outside it (DESIGN.md 6.5). */
+    .ar-glow:focus-visible,
+    .ar-glow[data-shortcut-focused="true"] {
+        outline: 2px solid var(--ar-c-fg);
+        outline-offset: 0;
+    }
+
+    /* Keycap (DESIGN.md 8.8): light on dark pages, dark on light pages and
+       cream cards; black with cream text inside buttons. */
+    .ar-keycap {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        min-width: var(--ar-h-keycap);
+        height: var(--ar-h-keycap);
+        padding: 0 calc(7px * var(--ar-scale));
+        border-radius: var(--ar-radius-sm);
+        background-color: var(--ar-c-key);
+        color: var(--ar-c-key-fg);
+        font-family: var(--ar-font-ui);
+        font-size: var(--ar-text-input-key);
+        font-weight: 700;
+        line-height: 1;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    .ar-keycap--dark,
+    button .ar-keycap {
+        background-color: #000000;
+        color: var(--ar-primary);
+    }
+
+    /* Rarity (DESIGN.md 2.2). The class sets --ar-rarity / --ar-rarity-fg; on
+       its own it also paints a rarity block (zero specificity, so item tiles
+       and utilities override the fill). */
+    .ar-rarity-1 { --ar-rarity: var(--ar-rarity-common); --ar-rarity-fg: var(--ar-primary); }
+    .ar-rarity-2 { --ar-rarity: var(--ar-rarity-uncommon); --ar-rarity-fg: var(--ar-secondary); }
+    .ar-rarity-3 { --ar-rarity: var(--ar-rarity-rare); --ar-rarity-fg: var(--ar-secondary); }
+    .ar-rarity-4 { --ar-rarity: var(--ar-rarity-epic); --ar-rarity-fg: var(--ar-primary); }
+    .ar-rarity-5 { --ar-rarity: var(--ar-rarity-legendary); --ar-rarity-fg: var(--ar-secondary); }
+    .ar-rarity-6 { --ar-rarity: var(--ar-rarity-amplified); --ar-rarity-fg: var(--ar-secondary); }
+
+    :where(.ar-rarity-1, .ar-rarity-2, .ar-rarity-3, .ar-rarity-4, .ar-rarity-5, .ar-rarity-6) {
+        background-color: var(--ar-rarity);
+        color: var(--ar-rarity-fg);
+    }
+
+    /* Item tile (DESIGN.md 8.11)
+       <div class="ar-item-tile ar-rarity-3 ar-glow">
+         <img class="ar-item-tile-icon" …>
+         <div class="ar-item-tile-bar"><Icon …/><span class="ar-item-tile-qty">×10</span></div>
+         <span class="ar-glow-fx" aria-hidden="true"></span>
+       </div>
+       Selected: data-selected="true" (or aria-selected / aria-pressed). */
+    :where(.ar-item-tile) {
+        --ar-rarity: var(--ar-rarity-common);
+    }
+
+    .ar-item-tile {
+        position: relative;
+        display: inline-grid;
+        flex: none;
+        place-items: center;
+        box-sizing: border-box;
+        width: var(--ar-size-tile);
+        height: var(--ar-size-tile);
+        border-radius: var(--ar-radius-md);
+        background-color: var(--ar-tile-well);
+        background-image: linear-gradient(to top, color-mix(in srgb, var(--ar-rarity) 22%, transparent), transparent 40%);
+        box-shadow: inset 0 0 0 1.5px var(--ar-rarity);
+        color: var(--ar-primary);
+        --ar-glow-host-radius: var(--ar-radius-md);
+    }
+
+    .ar-item-tile[data-selected="true"],
+    .ar-item-tile[aria-selected="true"],
+    .ar-item-tile[aria-pressed="true"] {
+        outline: 2px solid var(--ar-c-fg);
+        outline-offset: 0;
+    }
+
+    .ar-item-tile-icon {
+        width: calc(70px * var(--ar-scale));
+        height: calc(70px * var(--ar-scale));
+        object-fit: contain;
+    }
+
+    .ar-item-tile-bar {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: calc(4px * var(--ar-scale));
+        box-sizing: border-box;
+        height: calc(24px * var(--ar-scale));
+        padding: 0 calc(6px * var(--ar-scale));
+        color: var(--ar-primary);
+        font-family: var(--ar-font-body);
+        font-size: var(--ar-text-caption);
+        font-weight: 600;
+        line-height: 1;
+    }
+
+    .ar-item-tile-qty {
+        margin-left: auto;
+        font-family: var(--ar-font-mono);
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Empty slot: transparent, 1px line, a faint plus in the middle. */
+    .ar-item-tile--empty {
+        background-color: transparent;
+        background-image:
+            linear-gradient(rgb(96 102 118 / 0.4) 0 0),
+            linear-gradient(rgb(96 102 118 / 0.4) 0 0);
+        background-position: center;
+        background-repeat: no-repeat;
+        background-size: 2px 36%, 36% 2px;
+        box-shadow: inset 0 0 0 1px var(--ar-c-line);
+    }
+}
+
+@keyframes ar-glow-phase {
+    from { transform: translate(0, 0); }
+    to { transform: translate(calc(var(--ar-glow-period) * -0.866), calc(var(--ar-glow-period) * -0.5)); }
+}
+
+/* Speed swell: up to a quarter period ahead, easing back over 3s. */
+@keyframes ar-glow-wobble {
+    0%, 100% { translate: calc(var(--ar-glow-period) * -0.2165) calc(var(--ar-glow-period) * -0.125); }
+    16.67%, 83.33% { translate: calc(var(--ar-glow-period) * -0.1624) calc(var(--ar-glow-period) * -0.0938); }
+    33.33%, 66.67% { translate: calc(var(--ar-glow-period) * -0.0541) calc(var(--ar-glow-period) * -0.0313); }
+    50% { translate: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    /* The ring still shows as the hover / focus indicator; the band stands still. */
+    .ar-glow > .ar-glow-fx::before {
+        animation: none !important;
+    }
+}
+
+/* ── Type scale (DESIGN.md 3.2) ───────────────────────────────────────────
+   Uppercase only changes Latin letters; source copy stays in normal case. */
+@utility type-ar-h1 { font-family: var(--ar-font-display); font-size: var(--ar-text-h1); line-height: var(--ar-lh-h1); font-weight: 900; letter-spacing: 0; text-transform: uppercase; }
+@utility type-ar-h2 { font-family: var(--ar-font-display); font-size: var(--ar-text-h2); line-height: var(--ar-lh-h2); font-weight: 900; letter-spacing: 0; text-transform: uppercase; }
+@utility type-ar-h3 { font-family: var(--ar-font-display); font-size: var(--ar-text-h3); line-height: var(--ar-lh-h3); font-weight: 900; letter-spacing: 0; text-transform: uppercase; }
+@utility type-ar-h4 { font-family: var(--ar-font-ui); font-size: var(--ar-text-h4); line-height: var(--ar-lh-ui); font-weight: 900; letter-spacing: 0; text-transform: uppercase; }
+@utility type-ar-h5 { font-family: var(--ar-font-display); font-size: var(--ar-text-h5); line-height: var(--ar-lh-h5); font-weight: 700; letter-spacing: 0; text-transform: none; }
+@utility type-ar-h6 { font-family: var(--ar-font-ui); font-size: var(--ar-text-h6); line-height: var(--ar-lh-ui); font-weight: 700; letter-spacing: 0; text-transform: uppercase; }
+@utility type-ar-subheader { font-family: var(--ar-font-ui); font-size: var(--ar-text-subheader); line-height: var(--ar-lh-ui); font-weight: 700; letter-spacing: 0; text-transform: uppercase; }
+@utility type-ar-button { font-family: var(--ar-font-ui); font-size: var(--ar-text-button); line-height: 1; font-weight: 700; letter-spacing: 0; text-transform: uppercase; }
+@utility type-ar-body { font-family: var(--ar-font-body); font-size: var(--ar-text-body); line-height: var(--ar-lh-body); font-weight: 500; letter-spacing: 0; text-transform: none; }
+@utility type-ar-body-long { font-family: var(--ar-font-body); font-size: var(--ar-text-body); line-height: var(--ar-lh-body-long); font-weight: 500; letter-spacing: 0; text-transform: none; }
+@utility type-ar-details { font-family: var(--ar-font-body); font-size: var(--ar-text-details); line-height: var(--ar-lh-details); font-weight: 500; letter-spacing: 0; text-transform: none; }
+@utility type-ar-caption { font-family: var(--ar-font-body); font-size: var(--ar-text-caption); line-height: var(--ar-lh-caption); font-weight: 600; letter-spacing: 0; text-transform: none; }
+/* Numbers: counts, weights, timers, shortcuts. Size follows the surrounding level. */
+@utility type-ar-mono { font-family: var(--ar-font-mono); line-height: var(--ar-lh-mono); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Durations as utilities: duration-ar-micro … duration-ar-swap. */
+@utility duration-ar-micro { transition-duration: var(--ar-dur-micro); }
+@utility duration-ar-fast { transition-duration: var(--ar-dur-fast); }
+@utility duration-ar-standard { transition-duration: var(--ar-dur-standard); }
+@utility duration-ar-swap { transition-duration: var(--ar-dur-swap); }
+
+/* ── Tailwind theme ───────────────────────────────────────────────────── */
+@theme inline {
+    /* Roles */
+    --color-ar-bg: var(--ar-c-bg);
+    --color-ar-fg: var(--ar-c-fg);
+    --color-ar-fg-subtle: var(--ar-c-fg-subtle);
+    --color-ar-fg-muted: var(--ar-c-fg-muted);
+    --color-ar-accent-text: var(--ar-c-accent-text);
+    --color-ar-line: var(--ar-c-line);
+    --color-ar-line-faint: var(--ar-c-line-faint);
+    --color-ar-panel: var(--ar-c-panel);
+    --color-ar-panel-glass: var(--ar-c-panel-glass);
+    --color-ar-card: var(--ar-c-card);
+    --color-ar-card-edge: var(--ar-c-card-edge);
+    --color-ar-control: var(--ar-c-control);
+    --color-ar-control-fg: var(--ar-c-control-fg);
+    --color-ar-contrast: var(--ar-c-contrast);
+    --color-ar-contrast-fg: var(--ar-c-contrast-fg);
+    --color-ar-ghost: var(--ar-c-ghost);
+    --color-ar-field: var(--ar-c-field);
+    --color-ar-track: var(--ar-c-track);
+    --color-ar-key: var(--ar-c-key);
+    --color-ar-key-fg: var(--ar-c-key-fg);
+    --color-ar-switch-on: var(--ar-c-switch-on);
+    --color-ar-switch-knob: var(--ar-c-switch-knob);
+    --color-ar-spinner: var(--ar-c-spinner);
+    --color-ar-bar-fade: var(--ar-c-bar-fade);
+    --color-ar-bar-band: var(--ar-c-bar-band);
+    --color-ar-scrim: var(--ar-c-scrim);
+    --color-ar-backdrop: var(--ar-c-backdrop);
+    --color-ar-layer-1: var(--ar-c-layer-1);
+    --color-ar-layer-2: var(--ar-c-layer-2);
+    --color-ar-layer-3: var(--ar-c-layer-3);
+    --color-ar-layer-4: var(--ar-c-layer-4);
+    --color-ar-positive-text: var(--ar-c-positive-text);
+    --color-ar-negative-text: var(--ar-c-negative-text);
+    --color-ar-highlight-text: var(--ar-c-highlight-text);
+    --color-ar-positive-tint: var(--ar-c-positive-tint);
+    --color-ar-negative-tint: var(--ar-c-negative-tint);
+    --color-ar-highlight-tint: var(--ar-c-highlight-tint);
+    --color-ar-accent-tint: var(--ar-c-accent-tint);
+
+    /* Palette (fixed; prefer roles) */
+    --color-ar-primary: var(--ar-primary);
+    --color-ar-secondary: var(--ar-secondary);
+    --color-ar-tertiary: var(--ar-tertiary);
+    --color-ar-secondary-dark: var(--ar-secondary-dark);
+    --color-ar-secondary-mid: var(--ar-secondary-mid);
+    --color-ar-secondary-light: var(--ar-secondary-light);
+    --color-ar-secondary-pale: var(--ar-secondary-pale);
+    --color-ar-complementary: var(--ar-complementary);
+    --color-ar-positive: var(--ar-positive);
+    --color-ar-negative: var(--ar-negative);
+    --color-ar-negative-dark: var(--ar-negative-dark);
+    --color-ar-highlight: var(--ar-highlight);
+    --color-ar-paper: var(--ar-paper);
+    --color-ar-tile-well: var(--ar-tile-well);
+
+    /* Rarity */
+    --color-rarity-common: var(--ar-rarity-common);
+    --color-rarity-uncommon: var(--ar-rarity-uncommon);
+    --color-rarity-rare: var(--ar-rarity-rare);
+    --color-rarity-epic: var(--ar-rarity-epic);
+    --color-rarity-legendary: var(--ar-rarity-legendary);
+    --color-rarity-amplified: var(--ar-rarity-amplified);
+
+    /* Typefaces */
+    --font-display: var(--ar-font-display);
+    --font-ui: var(--ar-font-ui);
+    --font-body: var(--ar-font-body);
+    --font-mono: var(--ar-font-mono);
+
+    /* Shape */
+    --radius-ar-xs: var(--ar-radius-xs);
+    --radius-ar-sm: var(--ar-radius-sm);
+    --radius-ar-md: var(--ar-radius-md);
+    --radius-ar-lg: var(--ar-radius-lg);
+    --radius-ar-xl: var(--ar-radius-xl);
+    --radius-ar-pill: var(--ar-radius-pill);
+
+    /* Effects */
+    --shadow-ar-overlay: var(--ar-shadow-overlay);
+    --blur-ar-card: var(--ar-blur-card);
+    --blur-ar-options: var(--ar-blur-options);
+    --blur-ar-modal: var(--ar-blur-modal);
+    --blur-ar-fullscreen: var(--ar-blur-fullscreen);
+
+    /* Motion */
+    --ease-ar-standard: var(--ar-ease-standard);
+    --ease-ar-emphasis: var(--ar-ease-emphasis);
+}

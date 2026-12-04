@@ -9,7 +9,6 @@ import {
     BottomSheet,
     Button,
     Divider,
-    Icon,
     SegmentedButton,
     SideSheet,
     Switch,
@@ -17,7 +16,6 @@ import {
     cn,
 } from "@/components/md3";
 import {
-    mdCheck,
     mdDarkMode,
     mdDesktopWindows,
     mdInfo,
@@ -32,7 +30,6 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { getAppVersion, getGitCommitSha } from "@/lib/app-version";
 import type { ColorSchemePreference } from "@/lib/colorScheme";
 import { SUPPORTED_UI_LOCALES, UI_LOCALE_LABELS, type UiLocale } from "@/lib/i18n/locales";
-import { THEME_SEEDS, THEME_SEED_GROUPS, type ThemeSeedId } from "@/lib/theme-seeds";
 import { THEME_CURSOR_PREVIEW_TYPES, getThemeCursorDataUri } from "@/lib/themeCursor";
 
 interface SettingsPanelProps {
@@ -46,13 +43,11 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
     const { locale, setLocale, t } = useI18n();
     const {
         colorMode,
-        seedId,
         themeColor,
         isThemeCursorEnabled,
         isShowSpoiler,
         compactDensity,
         setColorMode,
-        setSeedId,
         setThemeCursorEnabled,
         setShowSpoiler,
         setCompactDensity,
@@ -104,57 +99,6 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
                                 label: UI_LOCALE_LABELS[loc],
                             }))}
                         />
-                    </section>
-
-                    <Divider />
-
-                    {/* 12 HCT Dynamic Color Seeds */}
-                    <section className="space-y-3">
-                        <div>
-                            <h3 className="type-title-s text-on-surface">{t("settings.visual.themeSeed")}</h3>
-                            <p className="mt-0.5 type-body-s text-on-surface-variant">
-                                {t("settings.visual.themeSeedDesc")}
-                            </p>
-                        </div>
-
-                        {THEME_SEED_GROUPS.map((group) => (
-                            <div key={group.id} className="space-y-2">
-                                <div className="type-label-m text-on-surface-variant">
-                                    {t(group.labelKey)}
-                                </div>
-                                <div className="grid grid-cols-2 gap-2">
-                                    {group.seeds.map((id: ThemeSeedId) => {
-                                        const hex = THEME_SEEDS[id];
-                                        const selected = seedId === id;
-                                        return (
-                                            <button
-                                                key={id}
-                                                type="button"
-                                                onClick={() => setSeedId(id)}
-                                                className={cn(
-                                                    "state-layer focus-ring flex cursor-pointer items-center gap-2.5 rounded-md3-md px-3 py-2 text-left transition-colors",
-                                                    selected
-                                                        ? "bg-secondary-container text-on-secondary-container ring-1 ring-primary"
-                                                        : "bg-surface-container text-on-surface hover:bg-surface-container-high",
-                                                )}
-                                            >
-                                                <span
-                                                    className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full shadow-xs"
-                                                    style={{ backgroundColor: hex }}
-                                                >
-                                                    {selected && (
-                                                        <Icon path={mdCheck} size={13} className="text-white drop-shadow-xs" />
-                                                    )}
-                                                </span>
-                                                <span className="truncate type-label-m">
-                                                    {t(`settings.visual.seeds.${id}`)}
-                                                </span>
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        ))}
                     </section>
 
                     <Divider />

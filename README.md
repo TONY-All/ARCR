@@ -48,8 +48,8 @@ web/src
 │   ├── common/          # Universal Modal, SelectorModal, ImagePreviewModal, BaseFilters, FallbackImage
 │   └── …                # AppShell, MainNavbar, Sidebar, FilterDrawer, CommandPalette, SettingsPanel
 ├── contexts/            # Theme, i18n, QuickFilter, Sidebar, Breadcrumb
-├── lib/                 # i18n dictionaries, search parser, navigation, SEO, theme seeds
-├── styles/              # md3-tokens.css, generated md3-schemes.css / md3-loading.css
+├── lib/                 # i18n dictionaries, search parser, navigation, SEO, color scheme, motion
+├── styles/              # arc-tokens.css (ARC palette/roles/scale), md3-schemes.css + md3-tokens.css (MD3 → ARC aliases)
 └── proxy.ts             # Locale negotiation, canonical redirects, cache policy
 ```
 
@@ -69,11 +69,19 @@ terms, quoted phrases, field filters (`tier:3-5`), ranges, and wildcards.
 
 ### Theming
 
-- 12 HCT seeds (`web/src/lib/theme-seeds.json`, default `arc-cyan`) generate real MD3 schemes.
-- Regenerate with `npm run generate:md3` (schemes, loading shapes, and the icon subset).
-- The ARCR wordmark (`BrandLogo`) is inline SVG driven by `currentColor`, so it tracks the active
-  seed and light/dark mode automatically; `public/icon.svg` is the standalone app icon.
-- A blocking inline script on `<html>` applies the stored theme/seed before first paint.
+- A fixed ARC-inspired palette (see `web/DESIGN.md`): dark (default), light, or follow the system.
+  `web/src/styles/arc-tokens.css` holds the palette, the dark/light role colors (`--ar-c-*`), the
+  layer ladder, `data-surface="card"` / `"inverse"` contexts, sizes scaled by `--ar-scale`, the
+  hover glow, and the `type-ar-*` scale. Fonts are Prompt, Urbanist, Barlow and JetBrains Mono
+  (Fontsource, latin subset); CJK uses the platform fonts at 400/700.
+- The MD3 utilities pages already use (`bg-surface-container`, `text-on-surface-variant`,
+  `rounded-md3-*`, `type-*` …) are static aliases of the ARC roles (`md3-schemes.css`,
+  `md3-tokens.css`); nothing is generated from seed colors any more.
+- `npm run generate:md3` regenerates the Material Symbols icon subset.
+- The ARCR wordmark (`BrandLogo`) is inline SVG driven by `currentColor`, so it follows light/dark
+  mode automatically; `public/icon.svg` is the standalone app icon.
+- A blocking inline script on `<html>` applies the stored theme and compact density
+  (`data-density="compact"`) before first paint.
 
 ## Reserved data slots
 
