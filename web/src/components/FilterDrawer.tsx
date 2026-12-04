@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { stripRouteLocale } from "@/lib/localized-path";
 import { useQuickFilterContext } from "@/contexts/QuickFilterContext";
 import { useI18n } from "@/contexts/I18nContext";
-import { md3SpatialDefault, reducedMotionFade } from "@/lib/motion";
+import { arEaseStandard, md3SpatialDefault, reducedMotionFade } from "@/lib/motion";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { Icon, IconButton, cn } from "@/components/md3";
 import { mdClose, mdFilterList, mdLeftPanelClose, mdLeftPanelOpen } from "@/components/md3/icons";
@@ -24,7 +24,10 @@ import { isKeyboardEventComposing } from "@/lib/shortcuts";
 export const FILTER_DRAWER_ID = "filter-drawer";
 
 /** Scrim fade. Shorter than the panel, so dismissal never lags behind. */
-const SCRIM_TRANSITION = { type: "tween", duration: 0.2, ease: [0.2, 0, 0, 1] } as const;
+const SCRIM_TRANSITION = { type: "tween", duration: 0.2, ease: arEaseStandard } as const;
+
+/** Sheet exit: the entry mirrored at 2/3 of its duration (DESIGN.md 7.2). */
+const SHEET_EXIT = { type: "tween", duration: 0.2, ease: arEaseStandard } as const;
 
 interface FilterDrawerProps {
     /** Whether the primary left navigation sidebar is currently open. */
@@ -32,11 +35,12 @@ interface FilterDrawerProps {
 }
 
 /**
- * FilterDrawer — the single home for every page's filter panel (MD3 side sheet).
+ * FilterDrawer — the single home for every page's filter panel (DESIGN.md 9.1).
  *
- * - `>= 1600px (xlarge)`: standard (docked) side sheet, flush beside the navigation
- *   drawer and below the top app bar. The content column is pushed over by
- *   `--dual-rail-w` (see MainLayout); no scrim, no focus trap.
+ * - `>= 1600px (xlarge)`: docked pane, a dark `layer-1` panel flush beside the
+ *   navigation drawer and below the top app bar, edged by a faint 1px line on the
+ *   left. The content column is pushed over by `--dual-rail-w` (see MainLayout);
+ *   no scrim, no focus trap. Collapsing narrows it to `--filter-rail-w` in place.
  * - `640–1599px`: modal side sheet with a scrim, on the right edge beside the FAB
  *   that opens it (FilterTabHandle); the navigation drawer stays where it is.
  * - `< 640px`: modal bottom sheet with a drag handle (swipe down to dismiss).
@@ -209,16 +213,13 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
             {/* Drag handle (bottom sheet only) */}
             {isModal && (
                 <div className="flex shrink-0 cursor-grab justify-center pb-1 pt-3 active:cursor-grabbing sm:hidden" aria-hidden="true">
-                    <span className="h-1 w-8 rounded-full bg-on-surface-variant/40" />
+                    <span className="h-1 w-8 rounded-full bg-ar-line" />
                 </div>
             )}
 
-            {/* Header */}
-            <div className="flex h-14 shrink-0 items-center gap-2 pl-5 pr-2 sm:h-16">
-                <Icon path={mdFilterList} size={24} className="text-primary" />
-                <h2 id={titleId} className="min-w-0 flex-1 truncate type-title-m">
-                    {resolvedTitle}
-                </h2>
+            {/* Title bar, side sheet style: close / collapse button, a 1px divider, the
+                title. The 8px inset leaves room for the button's hover glow. */}
+            <div className="flex h-[var(--ar-h-topbar)] shrink-0 items-center gap-3 border-b border-ar-line-faint pl-2 pr-5">
                 <IconButton
                     ref={collapseRef}
                     icon={isModal ? mdClose : mdLeftPanelClose}
@@ -230,6 +231,10 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
                         else collapseDocked();
                     }}
                 />
+                <span aria-hidden="true" className="h-5 w-px shrink-0 bg-ar-line" />
+                <h2 id={titleId} className="min-w-0 flex-1 truncate type-ar-h5 text-ar-fg">
+                    {resolvedTitle}
+                </h2>
             </div>
 
             {/* The one and only mount point for page filters. */}
@@ -239,7 +244,7 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
                     data-filter-drawer-body="true"
                     onScroll={handleBodyScroll}
                     onPointerDownCapture={isModal && isCompact ? (e) => e.stopPropagation() : undefined}
-                    className="min-h-0 flex-grow overflow-y-auto overscroll-contain px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-1"
+                    className="min-h-0 flex-grow overflow-y-auto overscroll-contain px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4"
                 >
                     {filterContent}
                 </div>
@@ -254,7 +259,7 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
                 {isModal && (
                     <motion.div
                         key="filter-drawer-scrim"
-                        className="fixed inset-0 z-[115] bg-scrim/32 touch-none"
+                        className="fixed inset-0 z-[115] touch-none bg-ar-backdrop"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
@@ -272,9 +277,15 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
                 {shouldShow && isModal && (
                     <motion.aside
                         key="filter-drawer-modal"
-                        initial={reducedMotion ? { opacity: 0 } : isCompact ? { y: "100%" } : { x: "100%", opacity: 0 }}
-                        animate={reducedMotion ? { opacity: 1 } : isCompact ? { y: 0 } : { x: 0, opacity: 1 }}
-                        exit={reducedMotion ? { opacity: 0 } : isCompact ? { y: "100%" } : { x: "100%", opacity: 0 }}
+                        initial={reducedMotion ? { opacity: 0 } : isCompact ? { y: "100%" } : { x: "100%" }}
+                        animate={reducedMotion ? { opacity: 1 } : isCompact ? { y: 0 } : { x: 0 }}
+                        exit={
+                            reducedMotion
+                                ? { opacity: 0 }
+                                : isCompact
+                                  ? { y: "100%", transition: SHEET_EXIT }
+                                  : { x: "100%", transition: SHEET_EXIT }
+                        }
                         transition={reducedMotion ? reducedMotionFade : md3SpatialDefault}
                         drag={isCompact && !reducedMotion ? "y" : false}
                         dragConstraints={{ top: 0, bottom: 0 }}
@@ -287,10 +298,14 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
                         aria-modal={true}
                         aria-labelledby={titleId}
                         className={cn(
-                            "fixed z-[120] flex flex-col overflow-hidden text-on-surface glass-thick",
-                            // compact: bottom sheet; medium: modal side sheet on the right edge
-                            "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-md3-xl",
-                            "sm:inset-x-auto sm:bottom-0 sm:right-0 sm:top-0 sm:max-h-none sm:w-[min(var(--filter-drawer-w),calc(100vw-3.5rem))] sm:rounded-none sm:rounded-l-md3-lg",
+                            // Opaque dark panel: no backdrop blur, so the sheet costs no extra
+                            // backdrop-filter layer on mobile. No overflow-hidden: the header
+                            // button glows past its own box.
+                            "fixed z-[120] flex flex-col bg-ar-layer-1 text-ar-fg",
+                            // compact: bottom sheet, top corners rounded 12, faint top edge
+                            "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-ar-lg border-t border-ar-line-faint",
+                            // medium: side sheet on the right edge, 1px line on its left
+                            "sm:inset-x-auto sm:bottom-0 sm:right-0 sm:top-0 sm:max-h-none sm:w-[min(var(--filter-drawer-w),calc(100vw-3.5rem))] sm:rounded-none sm:rounded-l-ar-lg sm:border-l sm:border-t-0 sm:border-ar-line",
                         )}
                     >
                         {sheet}
@@ -298,26 +313,31 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
                 )}
             </AnimatePresence>
 
-            {/* Docked pane: stays mounted and narrows to a rail in place when collapsed. Its width
-                eases exactly like the content column's margin in MainLayout, so the pane's edge and
-                the content move as one; the sheet fades out before the rail's contents fade in. */}
+            {/* Docked pane: stays mounted and narrows to a rail in place when collapsed. It spans
+                exactly the gutter MainLayout reserves (--filter-drawer-w open, --filter-rail-w
+                collapsed) and its width eases like the content column's padding, so the pane's edge
+                and the content move as one; the sheet fades out before the rail's contents fade in.
+                It draws no left edge of its own: the Sidebar's right 1px line already separates
+                them. It clips the fixed-width sheet while the pane narrows, with an 8px clip margin so
+                the hover glow of the buttons near its edges is not cut off (browsers without
+                overflow-clip-margin clip at the edge, as overflow-hidden would). */}
             {showDocked && (
                 <aside
                     id={FILTER_DRAWER_ID}
                     role="complementary"
                     aria-labelledby={titleId}
                     className={cn(
-                        "glass fixed bottom-3 top-[calc(var(--app-bar-h)+0.75rem)] z-[58] overflow-hidden rounded-md3-xl text-on-surface",
-                        "transition-[width,left] duration-400 ease-md3-emphasized motion-reduce:transition-none",
-                        isSidebarOpen ? "left-[calc(var(--sidebar-w)+0.75rem)]" : "left-3",
-                        isOpen ? "w-[calc(var(--filter-drawer-w)-1.5rem)]" : "w-14",
+                        "fixed bottom-0 top-[var(--app-bar-h)] z-[58] overflow-clip [overflow-clip-margin:8px] bg-ar-layer-1 text-ar-fg",
+                        "transition-[width,left] duration-ar-standard ease-ar-standard motion-reduce:transition-none",
+                        isSidebarOpen ? "left-[var(--sidebar-w)]" : "left-0",
+                        isOpen ? "w-[var(--filter-drawer-w)]" : "w-[var(--filter-rail-w)]",
                     )}
                 >
                     {/* Fixed width, so the sheet is clipped rather than reflowed while the pane narrows. */}
                     <div
                         inert={!isOpen}
                         className={cn(
-                            "flex h-full w-[calc(var(--filter-drawer-w)-1.5rem)] flex-col transition-opacity ease-md3-standard",
+                            "flex h-full w-[var(--filter-drawer-w)] flex-col transition-opacity ease-ar-standard",
                             isOpen ? "opacity-100 delay-100 duration-200" : "opacity-0 duration-100",
                         )}
                     >
@@ -333,19 +353,23 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
                         aria-label={t("common.filter.expand")}
                         title={t("common.filter.expand")}
                         className={cn(
-                            "state-layer focus-ring absolute inset-y-0 left-0 flex w-14 cursor-pointer flex-col items-center rounded-md3-xl text-on-surface-variant transition-opacity ease-md3-standard",
+                            // A rail reads like a nav item: hover changes the fill and text, no glow.
+                            // The focus ring is drawn inside, clear of the pane's clip.
+                            "absolute inset-y-0 left-0 flex w-[calc(var(--filter-rail-w)-1px)] cursor-pointer flex-col items-center text-ar-fg-muted",
+                            "transition-[opacity,color,background-color] ease-ar-standard hover:bg-ar-layer-2 hover:text-ar-fg",
+                            "focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ar-fg",
                             isOpen ? "opacity-0 duration-100" : "opacity-100 delay-100 duration-200",
                         )}
                     >
                         {/* Same height as the sheet's header, so expand sits where collapse was. */}
-                        <span className="flex h-16 shrink-0 items-center">
+                        <span className="flex h-[var(--ar-h-topbar)] shrink-0 items-center">
                             <Icon path={mdLeftPanelOpen} size={24} />
                         </span>
-                        <Icon path={mdFilterList} size={20} className="text-primary" />
-                        <span className="mt-2 max-h-[60%] overflow-hidden type-label-l [writing-mode:vertical-rl]">{resolvedTitle}</span>
+                        <Icon path={mdFilterList} size={20} className="mt-3" />
+                        <span className="mt-2 max-h-[60%] overflow-hidden type-ar-button [writing-mode:vertical-rl]">{resolvedTitle}</span>
                     </button>
                 </aside>
             )}
         </>
     );
-    }
+}

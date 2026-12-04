@@ -5,7 +5,7 @@ import { useI18n } from "@/contexts/I18nContext";
 import { isKeyboardEventComposing } from "@/lib/shortcuts";
 import { Icon } from "@/components/md3/Icon";
 import { cn, withOverrides } from "@/components/md3/cn";
-import { mdFilterList, mdKeyboardArrowDown, mdRestartAlt, mdSearch, mdArrowDownward } from "@/components/md3/icons";
+import { mdFilterList, mdKeyboardArrowDown, mdRestartAlt, mdSearch, mdArrowDownward, mdCheck, mdClose } from "@/components/md3/icons";
 
 // ============================================================================
 // Types
@@ -132,20 +132,24 @@ function FilterSearchInput({ value, onChange, placeholder }: FilterSearchInputPr
             onCompositionStart={handleCompositionStart}
             onCompositionEnd={handleCompositionEnd}
             onKeyDown={handleKeyDown}
-            className="h-10 w-full rounded-md3-md bg-surface-container-high pl-10 pr-10 type-body-m text-on-surface placeholder:text-on-surface-variant caret-primary outline-none transition-shadow duration-150 focus:shadow-[inset_0_0_0_2px_var(--md-sys-color-primary)]"
+            // Search capsule (DESIGN.md 8.4): field fill, 1px line; focus thickens it to a 2px fg
+            // line (border + inset shadow, so the text does not shift).
+            className="h-[var(--ar-h-button)] w-full rounded-ar-pill border border-ar-line bg-ar-field pl-11 pr-11 type-ar-details text-ar-fg caret-ar-fg outline-none transition-[border-color,box-shadow] duration-ar-micro ease-ar-standard placeholder:text-ar-fg-muted focus:border-ar-fg focus:shadow-[inset_0_0_0_1px_var(--ar-c-fg)]"
         />
     );
 }
 
 /**
- * MD3 filter chip state classes (shared by filter panels across pages).
- * Unselected chips are filled, not outlined: a panel of hairline boxes reads as
- * one flat sheet, while filled chips sit on it like the search field does.
+ * Filter chip state classes (DESIGN.md 8.3), shared by filter panels across pages.
+ * 28px tall in filter panels so they are easy to hit, 2px corners, uppercase
+ * caption text. Unselected: 1px line, muted text. Selected: the game's selected
+ * fill (#CEC1B0) with blue-black text in both themes. Hover is the glow ring, so
+ * the chip needs an `ar-glow-fx` child (FilterButton and the sort chips add one).
  */
 const MD3_CHIP_BASE =
-    "state-layer focus-ring relative inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md3-sm border px-3 py-1 type-label-l cursor-pointer transition-colors duration-150 ease-md3-standard";
-const MD3_CHIP_SELECTED = `${MD3_CHIP_BASE} border-transparent bg-primary-container text-on-primary-container`;
-const MD3_CHIP_UNSELECTED = `${MD3_CHIP_BASE} border-transparent bg-surface-container-high text-on-surface`;
+    "ar-glow focus-ring relative inline-flex min-h-7 cursor-pointer items-center justify-center gap-1.5 rounded-ar-xs border px-2.5 py-1 font-body text-[length:var(--ar-text-caption)] font-semibold leading-[var(--ar-lh-caption)] uppercase [--ar-glow-host-radius:var(--ar-radius-xs)] transition-[color,background-color,border-color,filter] duration-ar-micro ease-ar-standard active:brightness-[0.85]";
+const MD3_CHIP_SELECTED = `${MD3_CHIP_BASE} border-transparent bg-ar-secondary-light text-ar-secondary`;
+const MD3_CHIP_UNSELECTED = `${MD3_CHIP_BASE} border-ar-line bg-transparent text-ar-fg-muted`;
 
 export function getFilterChipStateClasses(
     selected: boolean,
@@ -163,17 +167,43 @@ export function getFilterIconStateClasses(
     selectedClassName?: string,
     unselectedClassName?: string
 ) {
-    const selectedState = selectedClassName ?? cn(MD3_CHIP_SELECTED, "ring-2 ring-primary ring-offset-1 ring-offset-surface-card");
+    // Selected icon chips add the 2px fg frame of a selected item tile (DESIGN.md 8.11).
+    const selectedState = selectedClassName ?? cn(MD3_CHIP_SELECTED, "ring-2 ring-ar-fg");
     const unselectedState = unselectedClassName ?? MD3_CHIP_UNSELECTED;
 
     return selected ? selectedState : unselectedState;
 }
 
-/** Active rows highlight with a tonal tint alongside the switch state. */
+/** Setting-row label color: full fg when on, one step down when off (hover is the glow). */
 export function getFilterToggleStateClasses(selected: boolean) {
-    return selected
-        ? "bg-primary-container/55 text-on-primary-container font-medium"
-        : "text-on-surface-variant hover:bg-surface-container-high/55";
+    return selected ? "text-ar-fg" : "text-ar-fg-subtle";
+}
+
+/** Counts: Mono digits, thousands always grouped with commas (DESIGN.md 3.2). */
+function formatCount(value: number) {
+    return value.toLocaleString("en-US");
+}
+
+/** "12/300 items" or "300 items", digits in Mono. */
+function FilterCount({ filtered, total, unit }: { filtered: number; total: number; unit?: string }) {
+    return (
+        <span>
+            <span className="type-ar-mono">
+                {filtered === total ? formatCount(total) : `${formatCount(filtered)}/${formatCount(total)}`}
+            </span>
+            {unit ? ` ${unit}` : ""}
+        </span>
+    );
+}
+
+/** Group heading in the settings style: text, then a 1px rule filling the row (DESIGN.md 9.1). */
+function FilterGroupLabel({ children, className }: { children: React.ReactNode; className?: string }) {
+    return (
+        <label className={cn("mb-3 flex items-center gap-3 type-ar-subheader text-ar-fg", className)}>
+            <span className="shrink-0">{children}</span>
+            <span aria-hidden="true" className="h-px min-w-4 flex-1 bg-ar-line-faint" />
+        </label>
+    );
 }
 
 export const FilterDrawerContext = React.createContext<boolean>(false);
@@ -241,21 +271,18 @@ export default function BaseFilters({
     };
 
     // Shared filter inner content (Search, Sort, Custom sections, Reset)
-    const countText = filteredCount === totalCount
-        ? `${totalCount}${countUnit ? ` ${countUnit}` : ""}`
-        : `${filteredCount} / ${totalCount}${countUnit ? ` ${countUnit}` : ""}`;
-
     const filterControls = (
-        <div className={compact ? "space-y-3 workspace-compact-filters" : "space-y-5"}>
+        <div className={compact ? "space-y-3 workspace-compact-filters" : "space-y-6"}>
             {/* Filter item count summary if provided */}
             {totalCount > 0 && (
-                <div className="flex min-h-8 items-center justify-between px-0.5 type-label-l text-on-surface-variant">
-                    <span>{countText}</span>
+                <div className="flex min-h-[var(--ar-h-compact)] items-center justify-between type-ar-details text-ar-fg-muted">
+                    <FilterCount filtered={filteredCount} total={totalCount} unit={countUnit} />
                     {hasActiveFilters && onReset && (
+                        // Text button (DESIGN.md 8.1): muted, fg on hover, no glow.
                         <button
                             type="button"
                             onClick={onReset}
-                            className="state-layer focus-ring -mr-2 h-8 cursor-pointer rounded-full px-3 type-label-l text-primary"
+                            className="focus-ring -mr-3 h-[var(--ar-h-compact)] cursor-pointer rounded-ar-pill px-3 type-ar-button text-ar-fg-muted transition-colors duration-ar-micro ease-ar-standard hover:text-ar-fg"
                         >
                             {t("common.filter.reset")}
                         </button>
@@ -266,11 +293,13 @@ export default function BaseFilters({
             {/* Search */}
             {showSearch && onSearchChange && (
                 <div>
-                    <label className={compact ? "sr-only" : "mb-2 block px-1 type-title-s text-on-surface"}>
-                        {t("common.filter.search")}
-                    </label>
+                    {compact ? (
+                        <label className="sr-only">{t("common.filter.search")}</label>
+                    ) : (
+                        <FilterGroupLabel>{t("common.filter.search")}</FilterGroupLabel>
+                    )}
                     <div className="relative">
-                        <Icon path={mdSearch} size={20} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" />
+                        <Icon path={mdSearch} size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ar-fg-muted" />
                         <FilterSearchInput
                             placeholder={resolvedSearchPlaceholder}
                             value={searchQuery ?? ""}
@@ -283,11 +312,13 @@ export default function BaseFilters({
                                 aria-label={t("search.syntax.title")}
                                 aria-expanded={showSearchHelp}
                                 className={cn(
-                                    "state-layer focus-ring absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full type-label-l",
-                                    showSearchHelp ? "bg-primary text-on-primary" : "text-on-surface-variant",
+                                    "ar-glow ar-glow-pill focus-ring absolute right-1.5 top-1/2 flex size-[var(--ar-h-compact)] -translate-y-1/2 cursor-pointer items-center justify-center rounded-ar-pill type-ar-button transition-colors duration-ar-micro ease-ar-standard",
+                                    // Open: the selected fill, the same in both themes.
+                                    showSearchHelp ? "bg-ar-secondary-light text-ar-secondary" : "text-ar-fg-muted hover:text-ar-fg",
                                 )}
                             >
                                 ?
+                                <span className="ar-glow-fx" aria-hidden="true" />
                             </button>
                         )}
                     </div>
@@ -302,9 +333,7 @@ export default function BaseFilters({
             {/* Sort Options */}
             {sortOptions && sortOptions.length > 0 && onSortChange && (
                 <div>
-                    <label className="mb-2 block px-1 type-title-s text-on-surface">
-                        {t("common.filter.sort")}
-                    </label>
+                    <FilterGroupLabel>{t("common.filter.sort")}</FilterGroupLabel>
                     <div className={`grid gap-2 ${sortOptions.length <= 2 ? "grid-cols-2" : sortOptions.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
                         {sortOptions.map((opt) => {
                             const active = sortBy === opt.id;
@@ -320,19 +349,20 @@ export default function BaseFilters({
                                     <span
                                         aria-hidden
                                         className={cn(
-                                            "grid transition-[grid-template-columns,opacity] duration-[250ms] ease-md3-emphasized-decelerate motion-reduce:transition-none",
+                                            "grid transition-[grid-template-columns,opacity] duration-ar-fast ease-ar-standard motion-reduce:transition-none",
                                             active ? "grid-cols-[1fr] opacity-100" : "grid-cols-[0fr] opacity-0",
                                         )}
                                     >
                                         <span className="overflow-hidden">
                                             <Icon
                                                 path={mdArrowDownward}
-                                                size={18}
-                                                className={cn("mr-1 transition-transform duration-[350ms] ease-md3-spatial motion-reduce:transition-none", sortOrder === "asc" && "rotate-180")}
+                                                size={16}
+                                                className={cn("mr-1 transition-transform duration-ar-standard ease-ar-standard motion-reduce:transition-none", sortOrder === "asc" && "rotate-180")}
                                             />
                                         </span>
                                     </span>
                                     <span className="truncate">{opt.label}</span>
+                                    <span className="ar-glow-fx" aria-hidden="true" />
                                 </button>
                             );
                         })}
@@ -345,13 +375,15 @@ export default function BaseFilters({
 
             {/* Reset Button */}
             {!compact && hasActiveFilters && onReset && (
+                // Outlined button (DESIGN.md 8.1): transparent, 1px line, fg text, glow on hover.
                 <button
                     type="button"
                     onClick={onReset}
-                    className="state-layer focus-ring flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-outline-variant type-label-l text-on-surface-variant"
+                    className="ar-glow ar-glow-pill focus-ring flex h-[var(--ar-h-button)] w-full cursor-pointer items-center justify-center gap-2 rounded-ar-pill border border-ar-line type-ar-button text-ar-fg transition-[filter] duration-100 ease-ar-standard active:brightness-[0.85]"
                 >
-                    <Icon path={mdRestartAlt} size={18} />
+                    <Icon path={mdRestartAlt} size={20} />
                     {t("common.filter.reset")}
+                    <span className="ar-glow-fx" aria-hidden="true" />
                 </button>
             )}
         </div>
@@ -366,31 +398,32 @@ export default function BaseFilters({
         );
     }
 
-    // 2. Standalone Card variant (For in-page static layouts like Information page)
+    // 2. Standalone Card variant (For in-page static layouts like Information page).
+    // Outlined dark panel (DESIGN.md 8.2): layer-1 fill, 1px line, 12px corners. No
+    // overflow-hidden, so the chips inside keep their hover glow.
     return (
-        <div data-shortcut-filters="true" className="overflow-hidden rounded-md3-xl bg-surface-card border border-outline-variant/70 text-on-surface">
+        <div data-shortcut-filters="true" className="rounded-ar-lg border border-ar-line bg-ar-layer-1 text-ar-fg">
             {/* Header — clickable on mobile to toggle collapse */}
             <div
                 className="flex cursor-pointer select-none items-center justify-between gap-2 px-5 py-4 lg:cursor-default"
                 onClick={toggleCollapsed}
             >
-                <h2 className="flex items-center gap-2 type-title-m text-on-surface">
-                    <Icon path={mdFilterList} size={24} className="text-primary" />
+                <h2 className="flex items-center gap-2 type-ar-h4 text-ar-fg">
+                    <Icon path={mdFilterList} size={24} className="text-ar-fg-subtle" />
                     {resolvedTitle}
                     {hasActiveFilters && mobileCollapsed && (
-                        <span className="h-2 w-2 rounded-full bg-primary lg:hidden" />
+                        // Amber dot: the one "something changed here" marker.
+                        <span className="h-2 w-2 rounded-full bg-ar-complementary lg:hidden" />
                     )}
                 </h2>
                 <div className="flex items-center gap-2">
-                    <span className="type-label-m text-on-surface-variant">
-                        {filteredCount === totalCount
-                            ? `${totalCount}${countUnit ? ` ${countUnit}` : ""}`
-                            : `${filteredCount} / ${totalCount}`}
+                    <span className="type-ar-caption text-ar-fg-muted">
+                        <FilterCount filtered={filteredCount} total={totalCount} unit={countUnit} />
                     </span>
                     <Icon
                         path={mdKeyboardArrowDown}
                         size={24}
-                        className={cn("text-on-surface-variant transition-transform duration-300 ease-md3-spatial lg:hidden", !mobileCollapsed && "rotate-180")}
+                        className={cn("text-ar-fg-muted transition-transform duration-ar-standard ease-ar-standard motion-reduce:transition-none lg:hidden", !mobileCollapsed && "rotate-180")}
                     />
                 </div>
             </div>
@@ -402,51 +435,50 @@ export default function BaseFilters({
                 </div>
             </div>
 
-            {/* "Tap to expand" hint bar — mobile only, shown when collapsed */}
+            {/* "Tap to expand" hint bar — mobile only, shown when collapsed. A list-row style
+                button: the fill changes on hover, no glow. */}
             {mobileCollapsed && (
                 <button
                     type="button"
                     data-filter-collapse-pad="true"
-                    className="state-layer flex w-full cursor-pointer select-none items-center justify-center gap-1 border-t border-outline-variant py-2.5 type-label-l text-on-surface-variant lg:hidden"
+                    className="focus-ring flex h-[var(--ar-h-row)] w-full cursor-pointer select-none items-center justify-center gap-1 rounded-b-ar-lg border-t border-ar-line-faint type-ar-button text-ar-fg-muted transition-colors duration-ar-micro ease-ar-standard hover:bg-ar-layer-2 hover:text-ar-fg lg:hidden"
                     onClick={toggleCollapsed}
                 >
-                    <Icon path={mdKeyboardArrowDown} size={18} />
+                    <Icon path={mdKeyboardArrowDown} size={20} />
                     {t("common.filter.expand")}
                 </button>
             )}
         </div>
     );
-    }
+}
 
-    // ============================================================================
-    // Helper Components for custom filter sections
-    // ============================================================================
+// ============================================================================
+// Helper Components for custom filter sections
+// ============================================================================
 
-    interface FilterSectionProps {
+interface FilterSectionProps {
     label: string;
     children: React.ReactNode;
-    }
+}
 
-    export function FilterSection({ label, children }: FilterSectionProps) {
+export function FilterSection({ label, children }: FilterSectionProps) {
     return (
         <div>
-            <label className="mb-2 block px-1 type-title-s text-on-surface">
-                {label}
-            </label>
+            <FilterGroupLabel>{label}</FilterGroupLabel>
             {children}
         </div>
     );
-    }
+}
 
-    interface FilterButtonProps {
+interface FilterButtonProps {
     selected: boolean;
     onClick: () => void;
     children: React.ReactNode;
     className?: string;
     style?: React.CSSProperties;
-    }
+}
 
-    export function FilterButton({ selected, onClick, children, className = "", style }: FilterButtonProps) {
+export function FilterButton({ selected, onClick, children, className = "", style }: FilterButtonProps) {
     return (
         <button
             type="button"
@@ -455,23 +487,39 @@ export default function BaseFilters({
             className={cn(getFilterChipStateClasses(selected), className)}
             style={style}
         >
+            {/* Leading check when selected (DESIGN.md 8.3). It grows in rather than
+                popping, so the neighbours in a wrapped row slide aside. */}
+            <span
+                aria-hidden
+                className={cn(
+                    "-mr-1.5 grid transition-[grid-template-columns,opacity] duration-ar-micro ease-ar-standard motion-reduce:transition-none",
+                    selected ? "grid-cols-[1fr] opacity-100" : "grid-cols-[0fr] opacity-0",
+                )}
+            >
+                <span className="overflow-hidden">
+                    <Icon path={mdCheck} size={16} className="mr-1.5" />
+                </span>
+            </span>
             {children}
+            <span className="ar-glow-fx" aria-hidden="true" />
         </button>
     );
-    }
+}
 
-    interface FilterToggleProps {
+interface FilterToggleProps {
     selected: boolean;
     onClick: () => void;
     label: string;
-    }
+}
 
-    /**
-     * Compact list row with a trailing switch, sized for filter panels. The row
-     * reaches 8px past its column on each side, so the label lines up with the
-     * section labels while the hover layer keeps some room around it.
-     */
-    export function FilterToggle({ selected, onClick, label }: FilterToggleProps) {
+/**
+ * Setting row with a trailing switch (DESIGN.md 8.5): a 44px capsule on the field
+ * fill with a 1px line, the name on the left, the switch on the right, and the
+ * hover glow around the row. The switch is 52×32 game units (42×26 by default):
+ * track `control` when off and `switch-on` when on, a knob that slides in 100ms
+ * linear, and a 16px ✕ / ✓ in the free end of the track.
+ */
+export function FilterToggle({ selected, onClick, label }: FilterToggleProps) {
     return (
         <button
             type="button"
@@ -479,25 +527,38 @@ export default function BaseFilters({
             aria-checked={selected}
             onClick={onClick}
             className={cn(
-                "state-layer focus-ring -mx-2 flex min-h-10 w-[calc(100%+1rem)] cursor-pointer items-center justify-between gap-3 rounded-md3-sm px-3 py-1 text-left transition-colors duration-150",
+                "ar-glow ar-glow-pill focus-ring flex min-h-[var(--ar-h-row)] w-full cursor-pointer items-center justify-between gap-3 rounded-ar-pill border border-ar-line bg-ar-field py-1 pl-4 pr-2.5 text-left transition-colors duration-ar-micro ease-ar-standard",
                 getFilterToggleStateClasses(selected),
             )}
         >
-            <span className="type-body-m">{label}</span>
+            <span className="type-ar-details">{label}</span>
             <span
                 aria-hidden
                 className={cn(
-                    "relative inline-flex h-6 w-10 shrink-0 items-center rounded-full border-2 transition-colors duration-200",
-                    selected ? "border-primary bg-primary" : "border-outline bg-surface-container-highest",
+                    "relative inline-flex h-[calc(32px*var(--ar-scale))] w-[calc(52px*var(--ar-scale))] shrink-0 items-center rounded-ar-pill transition-colors duration-100 ease-linear",
+                    selected ? "bg-ar-switch-on" : "bg-ar-control",
                 )}
             >
                 <span
                     className={cn(
-                        "absolute rounded-full transition-all duration-300 ease-md3-spatial",
-                        selected ? "left-[18px] size-4 bg-on-primary" : "left-1 size-3 bg-outline",
+                        "absolute inset-y-0 flex items-center",
+                        selected
+                            ? "left-[calc(4px*var(--ar-scale))] text-ar-switch-knob"
+                            : "right-[calc(4px*var(--ar-scale))] text-ar-fg-muted",
+                    )}
+                >
+                    <Icon path={selected ? mdCheck : mdClose} size={16} />
+                </span>
+                <span
+                    className={cn(
+                        "absolute top-1/2 size-[calc(24px*var(--ar-scale))] -translate-y-1/2 rounded-full transition-[left,background-color] duration-100 ease-linear motion-reduce:transition-none",
+                        selected
+                            ? "left-[calc(24px*var(--ar-scale))] bg-ar-switch-knob"
+                            : "left-[calc(4px*var(--ar-scale))] bg-ar-fg",
                     )}
                 />
             </span>
+            <span className="ar-glow-fx" aria-hidden="true" />
         </button>
     );
-    }
+}

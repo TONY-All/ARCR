@@ -28,10 +28,10 @@ interface MainLayoutProps {
 }
 
 /**
- * ARCR.cc primary application shell:
- * - Pure Material 3 neutral surface stage with restrained frosted-glass chrome
- * - Floating glass navbar + collapsible desktop sidebar / mobile drawer
- * - Responsive 3-mode universal FilterDrawer + shrinking Extended FAB (FilterTabHandle)
+ * ARCR.cc primary application shell (DESIGN.md 9.1):
+ * - Blue-black page with the full-width top bar and its fading backplate
+ * - Docked glass sidebar (collapsible on desktop) / modal drawer on mobile
+ * - Responsive 3-mode universal FilterDrawer + FilterTabHandle as its only entry
  * - Unified CommandPalette, SettingsPanel, and KeyboardShortcutsHelp overlays
  */
 export default function MainLayout({
@@ -100,7 +100,7 @@ export default function MainLayout({
 
     // Compute xlarge (>= 1600px) left offset when the docked filter rail is mounted alongside Sidebar
     const contentOffsetClasses = cn(
-        "transition-[padding-left] duration-300 ease-md3-spatial",
+        "transition-[padding-left] duration-ar-standard ease-ar-standard",
         hasFilters
             ? isFilterOpen
                 ? "lg:pl-[calc(var(--sidebar-w)+0.75rem)] xlarge:pl-[calc(var(--sidebar-w)+var(--filter-drawer-w))]"
@@ -110,8 +110,10 @@ export default function MainLayout({
 
     return (
         <div
-            style={{ "--sidebar-w": isDesktopCollapsed ? "5.25rem" : "17.25rem" } as React.CSSProperties}
-            className="relative flex min-h-screen flex-col bg-surface text-on-surface"
+            style={{
+                "--sidebar-w": isDesktopCollapsed ? "5.25rem" : "17.25rem",
+            } as React.CSSProperties}
+            className="relative flex min-h-screen flex-col bg-ar-bg text-ar-fg"
         >
             {showLoader && <ArcrLoader isLoading={isLoading} />}
 
@@ -134,7 +136,7 @@ export default function MainLayout({
             <FilterTabHandle isSidebarOpen={!isDesktopCollapsed} />
             <ScrollToTop />
 
-            <div className={cn("flex min-h-screen flex-1 flex-col pt-16", contentOffsetClasses)}>
+            <div className={cn("flex min-h-screen flex-1 flex-col pt-[var(--app-bar-h)]", contentOffsetClasses)}>
                 <main className="flex-1">{children}</main>
                 {!hideFooter && <MainFooter />}
             </div>

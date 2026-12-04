@@ -4,9 +4,14 @@ import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useQuickFilterContext } from "@/contexts/QuickFilterContext";
 import { useI18n } from "@/contexts/I18nContext";
 import { FILTER_DRAWER_ID } from "@/components/FilterDrawer";
-import { md3SpatialDefault, reducedMotionFade } from "@/lib/motion";
+import { arEaseEmphasis, arEaseStandard, reducedMotionFade } from "@/lib/motion";
 import { Icon, cn } from "@/components/md3";
 import { mdFilterList } from "@/components/md3/icons";
+
+/** Enter: the one 0.8 → 1 emphasis scale the motion rules allow (DESIGN.md 7.1). */
+const FAB_ENTER = { type: "tween", duration: 0.25, ease: arEaseEmphasis } as const;
+/** Exit mirrors the entry at 2/3 of its duration, on the standard curve. */
+const FAB_EXIT = { type: "tween", duration: 0.17, ease: arEaseStandard } as const;
 
 interface FilterTabHandleProps {
     /** Kept for API compatibility with MainLayout; the FAB is viewport-anchored. */
@@ -14,13 +19,14 @@ interface FilterTabHandleProps {
 }
 
 /**
- * Quick-filter entry point — an MD3 Extended FAB anchored bottom-right.
+ * Quick-filter entry point — an extended FAB anchored bottom-right (DESIGN.md 8.1):
+ * a cream contrast capsule with dark text and the 4px overlay halo, glowing on hover.
  *
  * Shown when the page has registered filters, the filter sheet is not already
  * open (the open sheet carries its own close / collapse button) and the sheet
  * is not docked (a collapsed docked sheet leaves its own rail to reopen from).
- * Collapses to an icon-only FAB while the user is scrolling down, and extends
- * again when scrolling up — the standard M3 extended-FAB behaviour.
+ * Collapses to a 44px circle while the user is scrolling down, and extends
+ * again when scrolling up.
  */
 export default function FilterTabHandle(_props: FilterTabHandleProps) {
     const { t } = useI18n();
@@ -60,24 +66,27 @@ export default function FilterTabHandle(_props: FilterTabHandleProps) {
                     key="filter-fab"
                     type="button"
                     onClick={handleClick}
-                    initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.6 }}
+                    initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.8 }}
                     animate={reduced ? { opacity: 1 } : { opacity: 1, scale: 1 }}
-                    exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.6 }}
-                    transition={reduced ? reducedMotionFade : md3SpatialDefault}
+                    exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.8, transition: FAB_EXIT }}
+                    transition={reduced ? reducedMotionFade : FAB_ENTER}
                     aria-controls={FILTER_DRAWER_ID}
                     aria-expanded={isOpen}
                     aria-label={t("common.filter.openQuickFilter")}
                     title={t("common.filter.openQuickFilter")}
                     data-filter-fab="true"
                     className={cn(
-                        "state-layer focus-ring fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[70] flex h-14 cursor-pointer items-center gap-3 overflow-hidden rounded-md3-lg",
-                        "bg-primary-container text-on-primary-container shadow-elev-3 hover:shadow-elev-4 sm:bottom-6 sm:right-6",
-                        "transition-[padding,width,box-shadow] duration-300 ease-md3-spatial-fast",
-                        extended ? "px-4" : "w-14 justify-center px-0",
+                        // Glow host: nothing on or around it may clip (no overflow-hidden).
+                        "ar-glow ar-glow-pill focus-ring fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[70] flex h-[var(--ar-h-button)] cursor-pointer items-center justify-center gap-2 rounded-ar-pill sm:bottom-6 sm:right-6",
+                        "bg-ar-contrast text-ar-contrast-fg shadow-ar-overlay",
+                        // Press: no shape change, the fill dims to 85% for 100ms.
+                        "transition-[padding,width,filter] duration-100 ease-ar-standard active:brightness-[0.85]",
+                        extended ? "px-5" : "w-[var(--ar-h-button)] px-0",
                     )}
                 >
-                    <Icon path={mdFilterList} size={24} />
-                    {extended && <span className="max-w-[12rem] truncate whitespace-nowrap type-label-l">{label}</span>}
+                    <Icon path={mdFilterList} size={20} />
+                    {extended && <span className="max-w-[12rem] truncate whitespace-nowrap type-ar-button">{label}</span>}
+                    <span className="ar-glow-fx" aria-hidden="true" />
                 </motion.button>
             )}
         </AnimatePresence>

@@ -29,16 +29,31 @@ function ExpandButton({
             ref={ref}
             type="button"
             onClick={onClick}
-            className="state-layer focus-ring flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-on-surface-variant"
+            className={cn(
+                "focus-ring relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-ar-fg-muted",
+                "transition-colors duration-ar-micro ease-ar-standard hover:bg-ar-layer-3 hover:text-ar-fg",
+                // Touch: a transparent 40px hit area around the 24px button (DESIGN.md 5.3).
+                "pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-['']",
+            )}
             aria-label={ariaLabel}
             aria-haspopup={ariaHaspopup}
             aria-expanded={ariaExpanded}
             aria-controls={ariaControls}
         >
-            <Icon path={mdKeyboardArrowDown} size={18} className={cn("transition-transform duration-300 ease-md3-spatial", ariaExpanded && "rotate-180")} />
+            <Icon path={mdKeyboardArrowDown} size={16} className={cn("transition-transform duration-ar-fast ease-ar-standard motion-reduce:transition-none", ariaExpanded && "rotate-180")} />
         </button>
     );
 }
+
+/** Divider between levels: a 1×12 vertical line (DESIGN.md 9.1). */
+function Separator() {
+    return <span aria-hidden="true" className="mx-1 h-3 w-px shrink-0 bg-ar-line" />;
+}
+
+/* Level text: uppercase caption; links brighten on hover, the current page is fg. */
+const LEVEL = "shrink-0 type-ar-caption uppercase";
+const LEVEL_LINK = cn(LEVEL, "focus-ring rounded-ar-sm px-1 text-ar-fg-muted transition-colors duration-ar-micro ease-ar-standard hover:text-ar-fg");
+const LEVEL_CURRENT = cn(LEVEL, "px-1 text-ar-fg");
 
 /**
  * Inline breadcrumb shown next to the top-bar logo.
@@ -70,10 +85,10 @@ export default function Breadcrumb() {
     const groupMatch = findGroupByHref(routePathname);
     if (groupMatch) {
         return (
-            <div className="flex items-center gap-1.5 min-w-0">
-                <span className="shrink-0 text-outline">/</span>
+            <div className="flex items-center min-w-0 gap-1">
+                <Separator />
                 <div className="relative flex items-center gap-0.5">
-                    <span className="shrink-0 type-label-l text-on-surface">
+                    <span className={LEVEL_CURRENT}>
                         {getGroupLabel(groupMatch.href)}
                     </span>
                     <Menu
@@ -89,9 +104,9 @@ export default function Breadcrumb() {
                 </div>
 
                 {/* Secondary navigation shortcut */}
-                <span className="shrink-0 text-outline">/</span>
+                <Separator />
                 <div className="relative flex items-center gap-0.5">
-                    <span className="shrink-0 type-label-l text-on-surface-variant">…</span>
+                    <span className={cn(LEVEL, "px-1 text-ar-fg-muted")}>…</span>
                     <Menu
                         items={groupMatch.items.map((navItem) => ({
                             key: navItem.href,
@@ -114,13 +129,13 @@ export default function Breadcrumb() {
     const detail = detailNode || detailName;
 
     return (
-        <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex items-center min-w-0 gap-1">
             {/* First level: group label with dropdown. */}
-            <span className="shrink-0 text-outline">/</span>
+            <Separator />
             <div className="relative flex items-center gap-0.5">
                     <Link
                         href={group.href}
-                        className="shrink-0 rounded-full px-1 type-label-l text-on-surface-variant transition-colors hover:text-primary"
+                        className={LEVEL_LINK}
                     >
                         {getGroupLabel(group.href)}
                     </Link>
@@ -137,17 +152,17 @@ export default function Breadcrumb() {
             </div>
 
             {/* Second level: item label with dropdown. */}
-            <span className="shrink-0 text-outline">/</span>
+            <Separator />
             <div className="relative flex items-center gap-0.5">
                 {isDetailPage ? (
                     <Link
                         href={item.href}
-                        className="shrink-0 rounded-full px-1 type-label-l text-on-surface-variant transition-colors hover:text-primary"
+                        className={LEVEL_LINK}
                     >
                         {getItemLabel(item.href)}
                     </Link>
                 ) : (
-                    <span className="shrink-0 type-label-l text-on-surface">
+                    <span className={LEVEL_CURRENT}>
                         {getItemLabel(item.href)}
                     </span>
                 )}
@@ -166,8 +181,8 @@ export default function Breadcrumb() {
             {/* Third level: detail label without dropdown. */}
             {isDetailPage && detail && (
                 <>
-                    <span className="shrink-0 text-outline">/</span>
-                    <span className="inline-block max-w-[120px] truncate align-middle type-label-l text-on-surface sm:max-w-[200px]">
+                    <Separator />
+                    <span className="inline-block max-w-[120px] truncate px-1 align-middle type-ar-caption uppercase text-ar-fg sm:max-w-[200px]">
                         {detail}
                     </span>
                 </>

@@ -4,7 +4,7 @@ import MainLayout from "@/components/MainLayout";
 import { useBreadcrumb } from "@/contexts/BreadcrumbContext";
 import { useI18n } from "@/contexts/I18nContext";
 import { useEffect } from "react";
-import { Card, PageContainer, PageHeader } from "@/components/md3";
+import { Card, Icon, PageContainer, PageHeader } from "@/components/md3";
 import type { NavGroupData } from "@/lib/navigation";
 import { NAV_GROUP_LABEL_KEYS, NAV_ITEM_DESCRIPTION_KEYS, NAV_ITEM_LABEL_KEYS } from "@/lib/navigation";
 
@@ -32,11 +32,24 @@ export default function BreadcrumbGroupPage({ group }: BreadcrumbGroupPageProps)
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {group.items.map((item) => (
-                        <Card key={item.href} href={item.href} variant="filled" interactive className="group p-5">
-                            <h3 className="type-title-m text-on-surface transition-colors group-hover:text-primary">
-                                {getItemLabel(item.href)}
-                            </h3>
-                            <p className="mt-1 type-body-m text-on-surface-variant">
+                        <Card key={item.href} href={item.href} variant="filled" interactive className="p-5">
+                            {/* Clickable dark panel: the card's glow is the hover cue, text keeps its color. */}
+                            <div className="flex items-center gap-3">
+                                {item.iconPath && (
+                                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ar-control text-ar-control-fg">
+                                        <Icon path={item.iconPath} size={20} />
+                                    </span>
+                                )}
+                                <h3 className="min-w-0 flex-1 truncate type-ar-h4 text-ar-fg">
+                                    {getItemLabel(item.href)}
+                                </h3>
+                                {item.reserved && (
+                                    <span className="flex h-5 shrink-0 items-center rounded-ar-xs px-1.5 type-ar-caption uppercase text-ar-fg-muted ring-1 ring-inset ring-ar-line">
+                                        {t("common.placeholder.badge")}
+                                    </span>
+                                )}
+                            </div>
+                            <p className="mt-3 type-ar-details text-ar-fg-subtle">
                                 {getItemDescription(item.href)}
                             </p>
                         </Card>

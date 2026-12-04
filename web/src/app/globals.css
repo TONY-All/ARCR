@@ -5,7 +5,8 @@
 
 /* Layout rails shared by MainLayout / Sidebar / FilterDrawer (docked panes). */
 :root {
-  --app-bar-h: 4rem;
+  /* Top bar follows the scale (DESIGN.md 5.3). */
+  --app-bar-h: var(--ar-h-topbar);
   --sidebar-w: 17.25rem;
   --filter-drawer-w: 20rem;
   --sidebar-edge: var(--sidebar-w);
@@ -53,15 +54,6 @@ body {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-
-/* Outlined text field labels mask the outline with the nearest container's fill. */
-.bg-surface { --md3-tf-label-bg: var(--md-sys-color-surface); }
-.bg-surface-card { --md3-tf-label-bg: var(--md-sys-color-surface-card); }
-.bg-surface-container-lowest { --md3-tf-label-bg: var(--md-sys-color-surface-container-lowest); }
-.bg-surface-container-low { --md3-tf-label-bg: var(--md-sys-color-surface-container-low); }
-.bg-surface-container { --md3-tf-label-bg: var(--md-sys-color-surface-container); }
-.bg-surface-container-high { --md3-tf-label-bg: var(--md-sys-color-surface-container-high); }
-.bg-surface-container-highest { --md3-tf-label-bg: var(--md-sys-color-surface-container-highest); }
 
 :root.theme-switching,
 :root.theme-switching *,
@@ -113,10 +105,13 @@ body {
   animation: fade-in var(--ar-dur-standard) var(--ar-ease-standard) forwards;
 }
 
-/* Keyboard list navigation highlight: the same ring as focus (DESIGN.md 6.5). */
-[data-shortcut-focused="true"] {
-  outline: 2px solid var(--ar-c-fg);
-  outline-offset: 2px;
+/* Keyboard list navigation highlight: the same ring as focus (DESIGN.md 6.5).
+   Layered so a utility (e.g. an inset ring inside a scroll pane) can override it. */
+@layer components {
+  [data-shortcut-focused="true"] {
+    outline: 2px solid var(--ar-c-fg);
+    outline-offset: 2px;
+  }
 }
 
 button[data-shortcut-load-more="true"]::after {

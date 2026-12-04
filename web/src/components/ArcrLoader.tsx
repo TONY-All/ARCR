@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import BrandLogo from "@/components/common/BrandLogo";
 import { useI18n } from "@/contexts/I18nContext";
 
 interface ArcrLoaderProps {
@@ -9,9 +10,15 @@ interface ArcrLoaderProps {
     minDuration?: number;
 }
 
+/** Delay between loading finishing and the fade-out starting. */
+const EXIT_DELAY_MS = 150;
+/** Fade-out length (DESIGN.md 8.9). */
+const EXIT_MS = 200;
+
 /**
- * Full-screen startup progress overlay masking `/logo.svg` (1757×296)
- * with Material 3 Dynamic Color primary fill.
+ * Full-screen startup overlay (DESIGN.md 8.9): the page background, the ARCR
+ * wordmark centered, an indeterminate linear progress bar below it. Stays up
+ * for at least `minDuration` ms, then fades out over 200ms.
  */
 export default function ArcrLoader({
     isLoading = true,
@@ -19,78 +26,47 @@ export default function ArcrLoader({
     minDuration = 900,
 }: ArcrLoaderProps) {
     const { t } = useI18n();
-    const [progress, setProgress] = useState(0);
+    const mountedAt = useRef(0);
     const [isExiting, setIsExiting] = useState(false);
     const [isHidden, setIsHidden] = useState(false);
 
     useEffect(() => {
-        const startTime = Date.now();
-        let rafId: number;
-
-        const tick = () => {
-            const elapsed = Date.now() - startTime;
-            const target = isLoading
-                ? Math.min(88, (elapsed / minDuration) * 88)
-                : 100;
-
-            setProgress((prev) => {
-                const diff = target - prev;
-                const next = prev + diff * 0.16;
-                return Math.abs(diff) < 0.5 ? target : next;
-            });
-
-            if (target < 100) {
-                rafId = requestAnimationFrame(tick);
-            }
-        };
-
-        rafId = requestAnimationFrame(tick);
-        return () => cancelAnimationFrame(rafId);
-    }, [isLoading, minDuration]);
+        mountedAt.current = Date.now();
+    }, []);
 
     useEffect(() => {
-        if (!isLoading && progress >= 99) {
-            const exitTimer = setTimeout(() => {
-                setIsExiting(true);
-                const hideTimer = setTimeout(() => {
-                    setIsHidden(true);
-                    onComplete?.();
-                }, 320);
-                return () => clearTimeout(hideTimer);
-            }, 150);
-            return () => clearTimeout(exitTimer);
-        }
-    }, [isLoading, progress, onComplete]);
+        if (isLoading) return;
+        let hideTimer: ReturnType<typeof setTimeout> | undefined;
+        const wait = Math.max(EXIT_DELAY_MS, minDuration - (Date.now() - mountedAt.current));
+        const exitTimer = setTimeout(() => {
+            setIsExiting(true);
+            hideTimer = setTimeout(() => {
+                setIsHidden(true);
+                onComplete?.();
+            }, EXIT_MS);
+        }, wait);
+        return () => {
+            clearTimeout(exitTimer);
+            if (hideTimer) clearTimeout(hideTimer);
+        };
+    }, [isLoading, minDuration, onComplete]);
 
     if (isHidden) return null;
 
-    const maskStyle: React.CSSProperties = {
-        WebkitMaskImage: "url(/logo.svg)",
-        WebkitMaskSize: "contain",
-        WebkitMaskRepeat: "no-repeat",
-        WebkitMaskPosition: "center",
-        maskImage: "url(/logo.svg)",
-        maskSize: "contain",
-        maskRepeat: "no-repeat",
-        maskPosition: "center",
-    };
-
     return (
         <div
-            className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-surface transition-opacity duration-300 ${
+            role="status"
+            aria-live="polite"
+            aria-busy={!isExiting}
+            className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-ar-bg text-ar-fg transition-opacity duration-200 ease-ar-standard ${
                 isExiting ? "pointer-events-none opacity-0" : "opacity-100"
             }`}
         >
-            <div className="relative w-64 sm:w-80" style={{ aspectRatio: "1757 / 296" }}>
-                <div className="absolute inset-0 bg-secondary-container" style={maskStyle} />
-                <div
-                    className="absolute inset-0 transition-[clip-path] duration-100 ease-out"
-                    style={{ clipPath: `inset(0 ${100 - progress}% 0 0)` }}
-                >
-                    <div className="h-full w-full bg-primary" style={maskStyle} />
-                </div>
+            <BrandLogo className="h-auto w-56 text-ar-fg sm:w-72" />
+            <div aria-hidden="true" className="relative mt-8 h-1.5 w-56 overflow-hidden rounded-[3px] bg-ar-track sm:w-72">
+                <div className="md3-linear-indeterminate absolute inset-y-0 rounded-[3px] bg-ar-fg" />
             </div>
-            <p className="mt-6 animate-pulse type-label-m text-on-surface-variant">
+            <p className="mt-4 type-ar-caption uppercase text-ar-fg-muted">
                 {t("layout.loader.initializing")}
             </p>
         </div>

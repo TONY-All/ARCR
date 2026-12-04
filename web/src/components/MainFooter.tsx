@@ -6,46 +6,51 @@ import BrandLogo from "@/components/common/BrandLogo";
 import { useI18n } from "@/contexts/I18nContext";
 import { getAppVersion, getGitCommitSha } from "@/lib/app-version";
 
+/* Footer links behave like navigation tabs: no glow, hover brightens the text. */
+const LINK_CLASS =
+    "focus-ring rounded-ar-sm type-ar-h6 text-ar-fg-muted transition-colors duration-ar-micro ease-ar-standard hover:text-ar-fg";
+
+/**
+ * Site footer (DESIGN.md 9.1): wordmark and the unofficial / not-affiliated
+ * disclaimer on the left, links on the right, build version in mono below.
+ */
 export default function MainFooter() {
     const { t } = useI18n();
     const version = getAppVersion();
     const commit = getGitCommitSha();
 
     return (
-        <footer className="mt-auto border-t border-outline-variant/60 bg-surface-container-lowest/70 px-4 py-8 sm:px-6">
-            <div className="mx-auto flex max-w-6xl flex-col gap-6">
-                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                    <div className="flex flex-col gap-1.5">
-                        <div className="flex items-center gap-2">
-                            <BrandLogo className="h-4 w-auto text-primary" />
-                            <span className="font-mono text-xs font-semibold text-on-surface-variant">
-                                ARCR.CC
-                            </span>
-                        </div>
-                        <p className="type-body-s text-on-surface-variant">
+        <footer className="mt-auto border-t border-ar-line px-4 pb-8 pt-10 sm:px-6">
+            <div className="mx-auto flex max-w-[1440px] flex-col gap-8">
+                <div className="flex flex-col justify-between gap-6 md:flex-row md:items-start">
+                    <div className="flex max-w-2xl flex-col gap-3">
+                        <BrandLogo className="h-5 w-auto self-start text-ar-fg" />
+                        <p className="type-ar-h6 text-ar-fg-subtle">
                             {t("layout.footer.tagline")}
+                        </p>
+                        <p className="type-ar-details text-ar-fg-muted">
+                            {t("layout.footer.disclaimer")}
                         </p>
                     </div>
 
-                    <nav className="flex flex-wrap items-center gap-x-5 gap-y-2 type-label-m text-on-surface-variant">
-                        <LocalizedLink href="/items" className="transition-colors hover:text-primary">
+                    <nav className="flex flex-wrap items-center gap-x-6 gap-y-3 md:justify-end md:pt-1">
+                        <LocalizedLink href="/items" className={LINK_CLASS}>
                             {t("layout.footer.links.items")}
                         </LocalizedLink>
-                        <LocalizedLink href="/loadout" className="transition-colors hover:text-primary">
+                        <LocalizedLink href="/loadout" className={LINK_CLASS}>
                             {t("layout.footer.links.loadout")}
                         </LocalizedLink>
-                        <LocalizedLink href="/design-system" className="transition-colors hover:text-primary">
+                        <LocalizedLink href="/design-system" className={LINK_CLASS}>
                             {t("layout.footer.links.designSystem")}
                         </LocalizedLink>
-                        <LocalizedLink href="/about" className="transition-colors hover:text-primary">
+                        <LocalizedLink href="/about" className={LINK_CLASS}>
                             {t("layout.footer.links.about")}
                         </LocalizedLink>
                     </nav>
                 </div>
 
-                <div className="flex flex-col justify-between gap-2 border-t border-outline-variant/50 pt-4 type-body-s text-on-surface-variant sm:flex-row sm:items-center">
-                    <p>{t("layout.footer.disclaimer")}</p>
-                    <p className="shrink-0 font-mono text-xs text-outline">
+                <div className="flex items-center border-t border-ar-line-faint pt-4">
+                    <p className="type-ar-mono text-xs text-ar-fg-muted">
                         {version} · {commit}
                     </p>
                 </div>
