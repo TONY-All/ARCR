@@ -6,11 +6,11 @@ import { mdCheck } from "./icons";
 import { isKeyboardEventComposing } from "@/lib/shortcuts";
 
 /* ==========================================================================
-   SegmentedButton: 2–5 options, single or multi select. A 40px neutral track
-   whose selected segments fill with the spotlight color, sized like the chips.
-   ConnectedButtonGroup (M3 Expressive): adjacent toggle buttons 2 apart
-   whose inner corners are 8, 4 while pressed; the selected item morphs to a
-   full pill.
+   SegmentedButton / ConnectedButtonGroup (DESIGN.md 8.6): 2–5 options, single
+   or multi select. Both draw the same ARC control: a 1px c-line pill split by
+   1px lines; the selected segments fill with SecondaryLight, blue-black text
+   and a check. No glow (segments sit 0px apart, the ring would cover the
+   neighbours) and no press morph. Arrow keys move between options.
    ========================================================================== */
 
 /**
@@ -33,7 +33,7 @@ export interface SegmentOption<T extends string = string> {
 interface SegmentedBaseProps<T extends string> {
     options: ReadonlyArray<SegmentOption<T>>;
     className?: string;
-    /** Show a checkmark on selected segments (default false: the filled segment already says it). */
+    /** Show a check on selected segments in place of their icon (default true). */
     showCheckmark?: boolean;
     density?: 0 | -1 | -2;
     /** Icon-only segments (e.g. a grid/list view switch): string labels become the accessible name and tooltip. */
@@ -55,19 +55,15 @@ type MultiProps<T extends string> = SegmentedBaseProps<T> & {
 
 export type SegmentedButtonProps<T extends string> = SingleProps<T> | MultiProps<T>;
 
-const DENSITY = { 0: "h-10", [-1]: "h-9", [-2]: "h-8" } as const;
-// The full shape is half the height and not `rounded-full`: a radius far beyond
-// what shows cannot be interpolated, the morph would happen within one frame.
-const CONNECTED_FULL = {
-    0: { all: "rounded-md3-lg-inc", left: "rounded-l-md3-lg-inc", right: "rounded-r-md3-lg-inc" },
-    [-1]: { all: "rounded-[18px]", left: "rounded-l-[18px]", right: "rounded-r-[18px]" },
-    [-2]: { all: "rounded-md3-lg", left: "rounded-l-md3-lg", right: "rounded-r-md3-lg" },
-} as const;
-
 // Set on the group, outline included, so a segmented button lines up with a
-// field of the same density. Segments stretch to fill it, and grow with it when
-// a parent stretches the group (e.g. `items-stretch` beside a taller field).
-const SEGMENT_DENSITY = { 0: "min-h-10", [-1]: "min-h-9", [-2]: "min-h-8" } as const;
+// button or field of the same height: 0 → 44 (standard), -1 → 38, -2 → 32
+// (compact). Segments stretch to fill it, and grow with it when a parent
+// stretches the group (e.g. `items-stretch` beside a taller field).
+const SEGMENT_DENSITY = {
+    0: "[--seg-h:var(--ar-h-button)]",
+    [-1]: "[--seg-h:calc(48px*var(--ar-scale))]",
+    [-2]: "[--seg-h:var(--ar-h-compact)]",
+} as const;
 
 function moveOptionFocus(e: React.KeyboardEvent<HTMLDivElement>, nodes: HTMLButtonElement[], vertical = false) {
     if (e.defaultPrevented || isKeyboardEventComposing(e.nativeEvent)) return null;
@@ -92,8 +88,9 @@ function onSegmentKeyDown<T extends string>(e: React.KeyboardEvent<HTMLDivElemen
     if (option) props.onValueChange(option.value);
 }
 
-export function SegmentedButton<T extends string>(props: SegmentedButtonProps<T>) {
-    const { options, className, showCheckmark = false, density = 0, iconOnly = false } = props;
+/** The shared segment row; `fill` is the layout of an unsized group. */
+function renderSegments<T extends string>(props: SegmentedButtonProps<T>, fill: string) {
+    const { options, className, showCheckmark = true, density = 0, iconOnly = false } = props;
     const isSelected = (v: T) => (props.multiple ? props.value.includes(v) : props.value === v);
     const tabStopValue = options.find((opt) => !opt.disabled && isSelected(opt.value))?.value ?? options.find((opt) => !opt.disabled)?.value;
     const toggle = (v: T) => {
@@ -104,15 +101,23 @@ export function SegmentedButton<T extends string>(props: SegmentedButtonProps<T>
             props.onValueChange(v);
         }
     };
+    const iconSize = density === -2 ? 16 : 20;
     return (
         <div
             role={props.multiple ? "group" : "radiogroup"}
             aria-label={props["aria-label"]}
             onKeyDown={(e) => onSegmentKeyDown(e, props)}
-            className={withOverrides(segmentLayout(className, "inline-flex w-full"), "gap-0.5 rounded-md3-md bg-surface-container-high p-1", SEGMENT_DENSITY[density], className)}
+            className={withOverrides(
+                segmentLayout(className, fill),
+                SEGMENT_DENSITY[density],
+                "min-h-[var(--seg-h)] rounded-ar-pill border border-ar-line divide-x divide-ar-line",
+                className,
+            )}
         >
-            {options.map((opt) => {
+            {options.map((opt, i) => {
                 const selected = isSelected(opt.value);
+                const first = i === 0;
+                const last = i === options.length - 1;
                 const name = iconOnly && typeof opt.label === "string" ? opt.label : undefined;
                 return (
                     <button
@@ -127,21 +132,29 @@ export function SegmentedButton<T extends string>(props: SegmentedButtonProps<T>
                         tabIndex={opt.disabled ? -1 : props.multiple || opt.value === tabStopValue ? 0 : -1}
                         onClick={() => toggle(opt.value)}
                         className={cn(
-                            "state-layer focus-ring relative flex min-w-0 items-center justify-center gap-1.5 rounded-md3-sm type-label-l",
-                            iconOnly ? "w-10 flex-none" : "flex-1 px-3",
-                            "cursor-pointer transition-colors duration-150 ease-md3-standard",
-                            selected ? "bg-primary-container text-on-primary-container" : "text-on-surface-variant hover:text-on-surface",
-                            opt.disabled && "pointer-events-none opacity-38",
+                            "relative flex min-w-0 cursor-pointer select-none items-center justify-center gap-1.5",
+                            "font-ui font-bold uppercase leading-none [-webkit-tap-highlight-color:transparent]",
+                            density === -2 ? "text-[length:var(--ar-text-caption)]" : "text-[length:var(--ar-text-button)]",
+                            "transition-colors duration-ar-micro ease-ar-standard",
+                            iconOnly ? "w-[var(--seg-h)] flex-none" : "flex-1 px-3",
+                            // the outer segments follow the pill; inner corners meet the dividers
+                            first && last ? "rounded-ar-pill" : first ? "rounded-s-ar-pill" : last ? "rounded-e-ar-pill" : null,
+                            // focus ring inside the segment: the neighbours sit flush against it
+                            "focus-visible:outline-2 focus-visible:-outline-offset-4",
+                            selected
+                                ? "bg-ar-secondary-light text-ar-secondary focus-visible:outline-ar-secondary"
+                                : "text-ar-fg-muted hover:text-ar-fg focus-visible:outline-ar-fg",
+                            opt.disabled && "pointer-events-none text-ar-fg/40",
                         )}
                     >
                         {iconOnly ? (
-                            opt.icon && <Icon path={opt.icon} size={20} />
+                            opt.icon && <Icon path={opt.icon} size={iconSize} />
                         ) : (
                             <>
                                 {selected && showCheckmark ? (
-                                    <Icon path={mdCheck} size={18} />
+                                    <Icon path={mdCheck} size={iconSize} />
                                 ) : opt.icon ? (
-                                    <Icon path={opt.icon} size={18} />
+                                    <Icon path={opt.icon} size={iconSize} />
                                 ) : null}
                                 <span className="truncate">{opt.label}</span>
                             </>
@@ -153,63 +166,21 @@ export function SegmentedButton<T extends string>(props: SegmentedButtonProps<T>
     );
 }
 
-/* ── Connected button group (Expressive) ─────────────────────────────── */
+export function SegmentedButton<T extends string>(props: SegmentedButtonProps<T>) {
+    return renderSegments(props, "inline-flex w-full");
+}
+
+/* ── Connected button group: the same control, a block-level row ───────── */
 
 export function ConnectedButtonGroup<T extends string>(props: SegmentedButtonProps<T>) {
-    const { options, className, density = 0 } = props;
-    const full = CONNECTED_FULL[density];
-    const isSelected = (v: T) => (props.multiple ? props.value.includes(v) : props.value === v);
-    const tabStopValue = options.find((opt) => !opt.disabled && isSelected(opt.value))?.value ?? options.find((opt) => !opt.disabled)?.value;
-    const toggle = (v: T) => {
-        if (props.multiple) {
-            const next = props.value.includes(v) ? props.value.filter((x) => x !== v) : [...props.value, v];
-            props.onValueChange(next);
-        } else {
-            props.onValueChange(v);
-        }
-    };
-    return (
-        <div role={props.multiple ? "group" : "radiogroup"} aria-label={props["aria-label"]} onKeyDown={(e) => onSegmentKeyDown(e, props)} className={withOverrides(segmentLayout(className, "flex w-full"), "gap-0.5", className)}>
-            {options.map((opt, i) => {
-                const selected = isSelected(opt.value);
-                const first = i === 0;
-                const last = i === options.length - 1;
-                return (
-                    <button
-                        key={opt.value}
-                        type="button"
-                        role={props.multiple ? undefined : "radio"}
-                        aria-checked={props.multiple ? undefined : selected}
-                        aria-pressed={props.multiple ? selected : undefined}
-                        disabled={opt.disabled}
-                        tabIndex={opt.disabled ? -1 : props.multiple || opt.value === tabStopValue ? 0 : -1}
-                        onClick={() => toggle(opt.value)}
-                        className={cn(
-                            "state-layer focus-ring relative flex min-w-0 flex-1 items-center justify-center gap-2 px-4 type-label-l",
-                            "cursor-pointer transition-[border-radius,background-color] duration-300 ease-md3-standard",
-                            DENSITY[density],
-                            selected ? "bg-secondary text-on-secondary" : "bg-secondary-container text-on-secondary-container",
-                            selected ? full.all
-                                : first && last ? full.all
-                                : first ? cn(full.left, "rounded-r-md3-sm")
-                                : last ? cn(full.right, "rounded-l-md3-sm")
-                                : "rounded-md3-sm",
-                            // pressed: the inner corners tighten, selected or not
-                            first && last ? null : first ? "active:rounded-r-md3-xs" : last ? "active:rounded-l-md3-xs" : "active:rounded-md3-xs",
-                            opt.disabled && "pointer-events-none opacity-38",
-                        )}
-                    >
-                        {opt.icon && <Icon path={opt.icon} size={18} />}
-                        <span className="truncate">{opt.label}</span>
-                    </button>
-                );
-            })}
-        </div>
-    );
+    return renderSegments(props, "flex w-full");
 }
 
 /* ==========================================================================
-   Tabs (M3 primary / secondary) with animated active indicator.
+   Tabs (DESIGN.md 8.6): 32px tall, Urbanist 700 uppercase. Unselected tabs are
+   muted and brighten on hover; the selected one is fg with a 2px fg pill frame
+   that slides between tabs (250ms smoothstep). No glow, no underline. The
+   primary / secondary variants look the same in ARC; both stay for callers.
    ========================================================================== */
 
 export interface TabItem<T extends string = string> {
@@ -241,18 +212,24 @@ export function Tabs<T extends string>({
     "aria-label": ariaLabel,
 }: TabsProps<T>) {
     const listRef = useRef<HTMLDivElement>(null);
-    const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
+    const [frame, setFrame] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
 
     useLayoutEffect(() => {
         const list = listRef.current;
         if (!list) return;
         const update = () => {
             const active = list.querySelector<HTMLElement>('[aria-selected="true"]');
-            if (!active) return setIndicator(null);
-            const content = variant === "primary" ? active.querySelector<HTMLElement>("[data-tab-content]") ?? active : active;
+            if (!active) return setFrame(null);
+            // the frame hugs the label pill, not the (possibly stretched) tab
+            const content = active.querySelector<HTMLElement>("[data-tab-content]") ?? active;
             const listRect = list.getBoundingClientRect();
             const r = content.getBoundingClientRect();
-            setIndicator({ left: r.left - listRect.left + list.scrollLeft, width: r.width });
+            setFrame({
+                left: r.left - listRect.left + list.scrollLeft,
+                top: r.top - listRect.top + list.scrollTop,
+                width: r.width,
+                height: r.height,
+            });
         };
         update();
         const ro = new ResizeObserver(update);
@@ -269,13 +246,15 @@ export function Tabs<T extends string>({
     };
 
     return (
-        <div className={withOverrides("relative border-b border-surface-variant", className)}>
+        <div className={withOverrides("relative", className)}>
             <div
                 ref={listRef}
                 role="tablist"
                 aria-label={ariaLabel}
                 onKeyDown={onKeyDown}
-                className={cn("relative flex", scrollable ? "scrollbar-hide overflow-x-auto" : "")}
+                // 4px of room around the labels for the focus ring, which a
+                // scrolling row would otherwise cut off
+                className={cn("relative flex py-1", scrollable ? "scrollbar-hide overflow-x-auto px-1" : "")}
             >
                 {items.map((item) => {
                     const selected = item.value === value;
@@ -290,24 +269,25 @@ export function Tabs<T extends string>({
                             disabled={item.disabled}
                             onClick={() => onValueChange(item.value)}
                             className={cn(
-                                // the focus ring inside the tab: a scrolling tab row would cut one drawn outside it
-                                "state-layer focus-ring relative flex shrink-0 cursor-pointer items-center justify-center px-4 type-title-s focus-visible:outline-offset-[-3px]",
-                                scrollable ? "" : "flex-1",
-                                variant === "primary" && item.icon ? "h-16" : "h-12",
-                                selected ? (variant === "primary" ? "text-primary" : "text-on-surface") : "text-on-surface-variant",
-                                item.disabled && "pointer-events-none opacity-38",
+                                "group/tab relative flex shrink-0 cursor-pointer select-none items-center justify-center",
+                                "[-webkit-tap-highlight-color:transparent] focus-visible:outline-none",
+                                "transition-colors duration-ar-micro ease-ar-standard",
+                                scrollable ? "" : "min-w-0 flex-1",
+                                selected ? "text-ar-fg" : "text-ar-fg-muted hover:text-ar-fg",
+                                // locked: muted at 40%
+                                item.disabled && "pointer-events-none text-ar-fg-muted/40",
                             )}
                         >
                             <span
                                 data-tab-content
                                 className={cn(
-                                    "flex items-center gap-1",
-                                    variant === "primary" && item.icon ? "flex-col" : "flex-row gap-2",
+                                    "flex h-[var(--ar-h-compact)] min-w-0 items-center gap-2 rounded-ar-pill px-[calc(18px*var(--ar-scale))] type-ar-subheader",
+                                    "group-focus-visible/tab:outline-2 group-focus-visible/tab:outline-offset-2 group-focus-visible/tab:outline-ar-fg",
                                 )}
                             >
                                 {item.icon && (
-                                    <span className="relative">
-                                        <Icon path={item.icon} size={24} />
+                                    <span className="relative flex">
+                                        <Icon path={item.icon} size={20} />
                                         {item.badge}
                                     </span>
                                 )}
@@ -317,14 +297,14 @@ export function Tabs<T extends string>({
                         </button>
                     );
                 })}
-                {indicator && (
+                {frame && (
                     <span
                         aria-hidden
                         className={cn(
-                            "pointer-events-none absolute bottom-0 bg-primary transition-[left,width] duration-300 ease-md3-spatial",
-                            variant === "primary" ? "h-[3px] rounded-t-[3px]" : "h-0.5",
+                            "pointer-events-none absolute rounded-ar-pill shadow-[inset_0_0_0_2px_var(--ar-c-fg)]",
+                            "transition-[left,top,width,height] duration-ar-fast ease-ar-standard motion-reduce:transition-none",
                         )}
-                        style={{ left: indicator.left, width: indicator.width }}
+                        style={{ left: frame.left, top: frame.top, width: frame.width, height: frame.height }}
                     />
                 )}
             </div>

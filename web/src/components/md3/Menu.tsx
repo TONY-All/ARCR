@@ -10,7 +10,8 @@ import { isKeyboardEventComposing } from "@/lib/shortcuts";
 import { OverlayParentContext, useOverlay } from "./useOverlay";
 
 /* ==========================================================================
-   M3 Menu: anchored popup list (surface-container, 4px radius… Expressive 16px).
+   Menu (DESIGN.md 8.7): anchored popup list on a dark layer-3 surface, 8
+   corners, a faint 1px line and the overlay halo; fades in with a 4px drop.
    Uses a portal + fixed positioning so it escapes overflow:hidden parents.
    ========================================================================== */
 
@@ -153,7 +154,7 @@ export function Menu({ anchor, items, align = "start", matchAnchorWidth, classNa
                         tabIndex={-1}
                         onKeyDown={onMenuKeyDown}
                         className={withOverrides(
-                            "md3-menu-enter fixed z-[300] max-h-[min(60vh,420px)] min-w-[112px] max-w-[280px] overflow-y-auto rounded-md3-lg bg-surface-container py-2 text-on-surface shadow-elev-2",
+                            "md3-menu-enter fixed z-[300] max-h-[min(60vh,420px)] min-w-[112px] max-w-[280px] overflow-y-auto rounded-ar-md border border-ar-line-faint bg-ar-layer-3 p-1 text-ar-fg shadow-ar-overlay",
                             className,
                         )}
                         style={{
@@ -168,23 +169,28 @@ export function Menu({ anchor, items, align = "start", matchAnchorWidth, classNa
                     >
                         {items.map((item) => (
                             <React.Fragment key={item.key}>
-                                {item.dividerBefore && <div role="separator" className="my-2 h-px bg-outline-variant" />}
+                                {item.dividerBefore && <div role="separator" className="-mx-1 my-1 h-px bg-ar-line-faint" />}
                                 {(() => {
                                     const content = (
                                         <>
                                             {item.icon ? (
-                                                <Icon path={item.icon} size={24} className={item.selected ? "" : "text-on-surface-variant"} />
+                                                <Icon path={item.icon} size={20} className={item.selected ? "" : "text-ar-fg-muted"} />
                                             ) : item.selected !== undefined ? (
-                                                <span className="w-6">{item.selected && <Icon path={mdCheck} size={24} />}</span>
+                                                <span className="w-5">{item.selected && <Icon path={mdCheck} size={20} />}</span>
                                             ) : null}
                                             <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                                            {item.trailing && <span className="text-on-surface-variant">{item.trailing}</span>}
+                                            {item.trailing && <span className="type-ar-caption text-ar-fg-muted">{item.trailing}</span>}
                                         </>
                                     );
                                     const itemClassName = cn(
-                                        "state-layer flex h-12 w-full items-center gap-3 px-3 text-left type-label-l outline-none focus-visible:bg-on-surface/10",
-                                        item.selected ? "bg-secondary-container text-on-secondary-container" : "text-on-surface",
-                                        item.disabled ? "pointer-events-none opacity-38" : "cursor-pointer",
+                                        // 36 high, 4 corners; hover and the keyboard highlight are layer 4, the
+                                        // selected item gets a 2px amber bar on its leading edge. No glow (too dense).
+                                        "relative flex h-9 w-full items-center gap-3 rounded-ar-sm px-3 text-left type-ar-details outline-none",
+                                        "transition-colors duration-ar-micro ease-ar-standard hover:bg-ar-layer-4 focus-visible:bg-ar-layer-4",
+                                        item.selected
+                                            ? "text-ar-fg before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-ar-complementary"
+                                            : "text-ar-fg-subtle hover:text-ar-fg focus-visible:text-ar-fg",
+                                        item.disabled ? "pointer-events-none opacity-40" : "cursor-pointer",
                                     );
                                     const commonProps = {
                                         role: item.selected === undefined ? "menuitem" : "menuitemradio",

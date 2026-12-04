@@ -3,15 +3,18 @@ import React from "react";
 import LocalizedLink from "@/components/LocalizedLink";
 import { cn, withOverrides } from "./cn";
 import { Icon } from "./Icon";
+import { mdCheck } from "./icons";
 
 /* ==========================================================================
-   M3 Expressive buttons
-   - Button: filled | tonal | outlined | text | elevated
-   - Sizes: xs (32) | s (40, default) | m (56) | l (96) | xl (136)
-   - Shape: round (default) | square; pressed state morphs the corner radius.
-     Only buttons with a container morph: on a text button or a standard icon
-     button the only thing showing the shape is the pressed state layer, which
-     would turn into a grey square on a round button.
+   ARC buttons (DESIGN.md 8.1)
+   - Button: filled | tonal | outlined | text | elevated (MD3 names, ARC looks)
+   - Sizes: xs (28) | s (32, compact, default) | m (44, standard) | l (56) |
+     xl (64, the large action button). Heights follow --ar-scale.
+   - Shape: round (pill, default) | square (8px rounded rectangle, 12px on xl).
+     No shape morph: pressing only darkens the fill.
+   - Hover / keyboard focus show the glow ring (.ar-glow, DESIGN.md 6.4); the
+     fill and text color stay put. Text buttons have no glow, they brighten
+     their text instead.
    ========================================================================== */
 
 export type ButtonVariant = "filled" | "tonal" | "outlined" | "text" | "elevated";
@@ -19,58 +22,74 @@ export type ButtonSize = "xs" | "s" | "m" | "l" | "xl";
 export type ButtonShape = "round" | "square";
 export type ButtonColor = "primary" | "secondary" | "tertiary" | "error";
 
-// The round shape is half the button's height and not `rounded-full`: a radius
-// far beyond what shows cannot be interpolated, the morph to the square shape
-// would happen within its last frame. The curve has no overshoot, as the
-// reference has none for a button's shape (Compose: DefaultEffects).
-const BASE =
-    "state-layer focus-ring relative isolate inline-flex select-none items-center justify-center gap-2 whitespace-nowrap " +
-    "cursor-pointer transition-[border-radius,background-color,box-shadow,color] duration-200 ease-md3-standard " +
-    "disabled:cursor-not-allowed aria-disabled:cursor-not-allowed";
+// The hit area grows to 40×40 on touch screens without changing what shows
+// (DESIGN.md 5.3). Drawn with ::before: ::after is taken by the load-more keycap.
+const TOUCH_TARGET =
+    "pointer-coarse:before:absolute pointer-coarse:before:left-1/2 pointer-coarse:before:top-1/2 " +
+    "pointer-coarse:before:h-full pointer-coarse:before:min-h-10 pointer-coarse:before:w-full pointer-coarse:before:min-w-10 " +
+    "pointer-coarse:before:-translate-x-1/2 pointer-coarse:before:-translate-y-1/2";
 
-const SIZE: Record<ButtonSize, { box: string; round: string; square: string; pressed: string; icon: number }> = {
-    xs: { box: "h-8 px-3 type-label-l", round: "rounded-md3-lg", square: "rounded-md3-md", pressed: "active:rounded-md3-sm", icon: 20 },
-    s: { box: "h-10 px-4 type-label-l", round: "rounded-md3-lg-inc", square: "rounded-md3-md", pressed: "active:rounded-md3-sm", icon: 20 },
-    m: { box: "h-14 px-6 type-title-m", round: "rounded-md3-xl", square: "rounded-md3-lg", pressed: "active:rounded-md3-md", icon: 24 },
-    l: { box: "h-24 px-12 type-headline-s", round: "rounded-md3-xxl", square: "rounded-md3-xl", pressed: "active:rounded-md3-lg", icon: 32 },
-    xl: { box: "h-[136px] px-16 type-headline-l", round: "rounded-[68px]", square: "rounded-md3-xl", pressed: "active:rounded-md3-lg", icon: 40 },
+const BASE =
+    "focus-ring relative isolate inline-flex select-none items-center justify-center gap-2 whitespace-nowrap " +
+    "font-ui uppercase leading-none [-webkit-tap-highlight-color:transparent] " +
+    "cursor-pointer transition-[background-color,box-shadow,color] duration-100 ease-ar-standard " +
+    "disabled:cursor-not-allowed aria-disabled:cursor-not-allowed " +
+    TOUCH_TARGET;
+
+// Pressed: the fill at 85% brightness. An inset shadow sits between the fill and
+// the label, so only the fill darkens.
+const PRESS = "active:shadow-[inset_0_0_0_999px_rgb(0_0_0/0.15)]";
+
+// Label sizes: ar-button (16) on standard buttons, 13 on compact ones, H4 on
+// the large ones (DESIGN.md 3.2).
+const TEXT_COMPACT = "text-[length:var(--ar-text-caption)]";
+const TEXT_BUTTON = "text-[length:var(--ar-text-button)]";
+const TEXT_LARGE = "text-[length:var(--ar-text-h4)]";
+
+const SIZE: Record<ButtonSize, { box: string; text: string; round: string; square: string; glow: string; icon: number }> = {
+    xs: { box: "h-[calc(35px*var(--ar-scale))] px-3 font-bold", text: TEXT_COMPACT, round: "rounded-ar-pill", square: "rounded-ar-md", glow: "ar-glow-pill", icon: 20 },
+    s: { box: "h-[var(--ar-h-compact)] px-4 font-bold", text: TEXT_COMPACT, round: "rounded-ar-pill", square: "rounded-ar-md", glow: "ar-glow-pill", icon: 20 },
+    m: { box: "h-[var(--ar-h-button)] px-6 font-bold", text: TEXT_BUTTON, round: "rounded-ar-pill", square: "rounded-ar-md", glow: "ar-glow-pill", icon: 20 },
+    l: { box: "h-[calc(70px*var(--ar-scale))] px-8 font-bold", text: TEXT_LARGE, round: "rounded-ar-pill", square: "rounded-ar-md", glow: "ar-glow-pill", icon: 24 },
+    // The large action button is a 12px rounded rectangle in either shape, so it
+    // reads as "move the flow forward" next to the pills.
+    xl: {
+        box: "h-[var(--ar-h-action)] px-10 font-black",
+        text: TEXT_LARGE,
+        round: "rounded-ar-lg",
+        square: "rounded-ar-lg",
+        glow: "[--ar-glow-host-radius:var(--ar-radius-lg)]",
+        icon: 28,
+    },
 };
 
 function variantClass(variant: ButtonVariant, color: ButtonColor, selected?: boolean): string {
+    // Selected toggle: SecondaryLight fill, blue-black text, trailing check.
+    if (selected === true) return cn("bg-ar-secondary-light text-ar-secondary", PRESS);
     const filled: Record<ButtonColor, string> = {
-        primary: "bg-primary text-on-primary",
-        secondary: "bg-secondary text-on-secondary",
-        tertiary: "bg-tertiary text-on-tertiary",
-        error: "bg-error text-on-error",
-    };
-    const tonal: Record<ButtonColor, string> = {
-        primary: "bg-primary-container text-on-primary-container",
-        secondary: "bg-secondary-container text-on-secondary-container",
-        tertiary: "bg-tertiary-container text-on-tertiary-container",
-        error: "bg-error-container text-on-error-container",
-    };
-    const text: Record<ButtonColor, string> = {
-        primary: "text-primary",
-        secondary: "text-secondary",
-        tertiary: "text-tertiary",
-        error: "text-error",
+        // Amber: the one primary action of a screen.
+        primary: "bg-ar-complementary text-ar-secondary",
+        // Contrast: cream on the dark page, blue-black on the light one.
+        secondary: "bg-ar-contrast text-ar-contrast-fg",
+        tertiary: "bg-ar-positive text-ar-secondary",
+        error: "bg-ar-negative text-ar-primary",
     };
     switch (variant) {
         case "filled":
-            if (selected === false) return "bg-surface-container text-on-surface-variant";
-            return cn(filled[color], "hover:shadow-elev-1 active:shadow-none");
+            // An unselected toggle steps down to the control fill: amber stays
+            // reserved for the one action that matters.
+            if (selected === false) return cn("bg-ar-control text-ar-fg", PRESS);
+            return cn(filled[color], PRESS);
         case "tonal":
-            if (selected === true) return filled[color];
-            return cn(tonal[color], "hover:shadow-elev-1 active:shadow-none");
+            return cn("bg-ar-control text-ar-fg", PRESS);
         case "outlined":
-            if (selected === true) return "bg-inverse-surface text-inverse-on-surface";
-            return cn("border border-outline bg-transparent", color === "primary" ? "text-on-surface" : text[color]);
+            return "border border-ar-line bg-transparent text-ar-fg";
         case "elevated":
-            if (selected === true) return filled[color];
-            return cn("bg-surface-container-low shadow-elev-1 hover:shadow-elev-2", text[color]);
+            // Ghost
+            return cn("bg-ar-ghost text-ar-fg", PRESS);
         case "text":
         default:
-            return cn("bg-transparent", text[color]);
+            return "bg-transparent text-ar-fg-muted hover:text-ar-fg";
     }
 }
 
@@ -98,6 +117,11 @@ interface ButtonOwnProps {
 
 export type ButtonProps = ButtonOwnProps & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "color">;
 
+/** Text buttons brighten on hover instead of showing the glow. */
+function hasGlow(variant: ButtonVariant) {
+    return variant !== "text";
+}
+
 export function buttonClassName({
     variant = "filled",
     size = "s",
@@ -108,17 +132,24 @@ export function buttonClassName({
     disabled,
 }: Pick<ButtonOwnProps, "variant" | "size" | "shape" | "color" | "selected" | "fullWidth"> & { disabled?: boolean }) {
     const s = SIZE[size];
-    // Selected toggle buttons swap to the square shape (M3 Expressive toggle morph).
-    const shapeClass = selected ? s.square : shape === "round" ? s.round : s.square;
+    // Danger buttons keep a 16px label at any size: cream on red only passes
+    // contrast as large text (DESIGN.md 12).
+    const danger = variant === "filled" && color === "error" && selected === undefined;
     return cn(
         BASE,
         s.box,
-        shapeClass,
-        !disabled && variant !== "text" && s.pressed,
+        danger && s.text === TEXT_COMPACT ? TEXT_BUTTON : s.text,
+        shape === "round" ? s.round : s.square,
+        hasGlow(variant) && cn("ar-glow", shape === "round" || size === "xl" ? s.glow : null),
         variantClass(variant, color, selected),
         fullWidth && "w-full",
         disabled && (variant === "text" || variant === "outlined" ? DISABLED_BARE : DISABLED),
     );
+}
+
+/** The empty span the glow ring is drawn in (DESIGN.md 6.4). */
+function GlowFx() {
+    return <span className="ar-glow-fx" aria-hidden="true" />;
 }
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -143,11 +174,14 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
 ) {
     const cls = withOverrides(buttonClassName({ variant, size, shape, color, selected, fullWidth, disabled }), className);
     const iconSize = SIZE[size].icon;
+    // A selected toggle ends in a check, which takes the trailing icon's place.
+    const trailing = selected === true ? mdCheck : trailingIcon;
     const content = (
         <>
             {icon && <Icon path={icon} size={iconSize} />}
             {children}
-            {trailingIcon && <Icon path={trailingIcon} size={iconSize} />}
+            {trailing && <Icon path={trailing} size={iconSize} />}
+            {hasGlow(variant) && <GlowFx />}
         </>
     );
     if (href && !disabled) {
@@ -174,22 +208,44 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
 /* ==========================================================================
    IconButton: standard | filled | tonal | outlined, sizes xs–xl,
    widths narrow | default | wide, optional toggle.
+   A round button is a circle (the "dot") centred in a larger hit box: 32 in 44
+   at the default size. Standard has no fill, filled / tonal sit on the control
+   fill, outlined is a 1px ring. The glow ring runs 4px outside the dot and the
+   focus ring hugs it.
    ========================================================================== */
 
 export type IconButtonVariant = "standard" | "filled" | "tonal" | "outlined";
 export type IconButtonWidth = "narrow" | "default" | "wide";
 
-const ICON_SIZE: Record<ButtonSize, { h: string; w: Record<IconButtonWidth, string>; icon: number; square: string }> = {
-    xs: { h: "h-8", w: { narrow: "w-7", default: "w-8", wide: "w-10" }, icon: 20, square: "rounded-md3-md" },
-    s: { h: "h-10", w: { narrow: "w-8", default: "w-10", wide: "w-13" }, icon: 24, square: "rounded-md3-md" },
-    m: { h: "h-14", w: { narrow: "w-12", default: "w-14", wide: "w-18" }, icon: 24, square: "rounded-md3-lg" },
-    l: { h: "h-24", w: { narrow: "w-16", default: "w-24", wide: "w-32" }, icon: 32, square: "rounded-md3-xl" },
-    xl: { h: "h-[136px]", w: { narrow: "w-26", default: "w-[136px]", wide: "w-46" }, icon: 40, square: "rounded-md3-xl" },
+// --ib-box: the hit box height; --ib-dot: the visible circle.
+const ICON_SIZE: Record<ButtonSize, { vars: string; icon: number }> = {
+    xs: { vars: "[--ib-box:var(--ar-h-compact)] [--ib-dot:calc(35px*var(--ar-scale))]", icon: 20 },
+    s: { vars: "[--ib-box:var(--ar-h-button)] [--ib-dot:var(--ar-h-compact)]", icon: 20 },
+    m: { vars: "[--ib-box:calc(70px*var(--ar-scale))] [--ib-dot:var(--ar-h-button)]", icon: 24 },
+    l: { vars: "[--ib-box:var(--ar-h-action)] [--ib-dot:calc(70px*var(--ar-scale))]", icon: 28 },
+    xl: { vars: "[--ib-box:calc(120px*var(--ar-scale))] [--ib-dot:var(--ar-h-action)]", icon: 32 },
 };
+
+const ICON_BOX_WIDTH: Record<IconButtonWidth, string> = {
+    // narrow: no side margin around the dot
+    narrow: "w-[var(--ib-dot)]",
+    default: "w-[var(--ib-box)]",
+    wide: "w-[calc(var(--ib-box)*1.5)]",
+};
+
+const ICON_DOT_WIDTH: Record<IconButtonWidth, string> = {
+    narrow: "w-[var(--ib-dot)]",
+    default: "w-[var(--ib-dot)]",
+    // a pill that keeps the same margin to the box on every side
+    wide: "w-[calc(var(--ib-box)*0.5_+_var(--ib-dot))]",
+};
+
+// The glow sits 4px outside the dot: the box edge minus the margin around the dot.
+const ICON_GLOW_OFFSET = "[--ar-glow-offset:calc(4px_-_(var(--ib-box)_-_var(--ib-dot))_/_2)]";
 
 export interface IconButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "color"> {
     icon: string;
-    /** Icon shown when `selected` is true (e.g. a filled variant). */
+    /** Icon shown when `selected` is true. Kept for compatibility; ARC marks selection with the frame and color, not a filled glyph. */
     selectedIcon?: string;
     /** Required accessible label (also used as title tooltip). */
     label: string;
@@ -201,22 +257,30 @@ export interface IconButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLBut
     href?: string;
 }
 
-function iconVariantClass(variant: IconButtonVariant, selected?: boolean): string {
+function iconDotClass(variant: IconButtonVariant, selected: boolean | undefined, disabled: boolean | undefined): string {
+    if (disabled) return variant === "standard" ? "" : "shadow-[inset_0_0_0_1px_var(--ar-c-line-faint)]";
+    if (selected === true) {
+        // Standard: a 2px fg frame, like a selected tab. Others: the selected fill.
+        return variant === "standard"
+            ? "shadow-[inset_0_0_0_2px_var(--ar-c-fg)]"
+            : "bg-ar-secondary-light group-active/ib:shadow-[inset_0_0_0_999px_rgb(0_0_0/0.15)]";
+    }
     switch (variant) {
         case "filled":
-            return selected === false ? "bg-surface-container text-primary" : "bg-primary text-on-primary";
         case "tonal":
-            return selected === true
-                ? "bg-secondary text-on-secondary"
-                : "bg-secondary-container text-on-secondary-container";
+            return "bg-ar-control group-active/ib:shadow-[inset_0_0_0_999px_rgb(0_0_0/0.15)]";
         case "outlined":
-            return selected === true
-                ? "bg-inverse-surface text-inverse-on-surface"
-                : "border border-outline-variant text-on-surface-variant";
+            return "shadow-[inset_0_0_0_1px_var(--ar-c-line)]";
         case "standard":
         default:
-            return selected === true ? "text-primary" : "text-on-surface-variant";
+            return "";
     }
+}
+
+function iconColorClass(variant: IconButtonVariant, selected: boolean | undefined, disabled: boolean | undefined): string {
+    if (disabled) return "text-ar-fg/40";
+    if (selected === true) return variant === "standard" ? "text-ar-fg" : "text-ar-secondary";
+    return "text-ar-control-fg";
 }
 
 export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
@@ -239,24 +303,47 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(f
     ref,
 ) {
     const s = ICON_SIZE[size];
-    // A selected toggle has the other shape: round becomes square, square becomes round.
-    const square = selected ? shape === "round" : shape === "square";
+    const round = shape === "round";
     const cls = withOverrides(
-        BASE,
-        "shrink-0 p-0",
-        s.h,
-        s.w[width],
-        square ? s.square : SIZE[size].round,
-        !disabled && variant !== "standard" && "active:rounded-md3-sm",
-        iconVariantClass(variant, selected),
-        disabled && (variant === "standard" ? "opacity-38 pointer-events-none" : variant === "outlined" ? DISABLED_BARE : DISABLED),
+        "group/ib relative isolate inline-flex shrink-0 cursor-pointer select-none items-center justify-center p-0",
+        "[-webkit-tap-highlight-color:transparent] transition-colors duration-100 ease-ar-standard",
+        // the focus ring is drawn on the dot, not the hit box
+        "focus-visible:outline-none",
+        s.vars,
+        "h-[var(--ib-box)]",
+        ICON_BOX_WIDTH[width],
+        round ? "rounded-ar-pill" : "rounded-ar-md",
+        !disabled && "ar-glow",
+        !disabled && round && "ar-glow-pill",
+        !disabled && width !== "narrow" && ICON_GLOW_OFFSET,
+        TOUCH_TARGET,
+        iconColorClass(variant, selected, disabled),
+        disabled && "pointer-events-none cursor-not-allowed",
         className,
     );
     const path = selected && selectedIcon ? selectedIcon : icon;
+    const content = (
+        <>
+            <span
+                aria-hidden="true"
+                className={cn(
+                    "pointer-events-none absolute left-1/2 top-1/2 h-[var(--ib-dot)] -translate-x-1/2 -translate-y-1/2",
+                    ICON_DOT_WIDTH[width],
+                    round ? "rounded-ar-pill" : "rounded-ar-md",
+                    "transition-[background-color,box-shadow] duration-100 ease-ar-standard",
+                    "group-focus-visible/ib:outline-2 group-focus-visible/ib:outline-offset-0 group-focus-visible/ib:outline-ar-fg",
+                    iconDotClass(variant, selected, disabled),
+                )}
+            />
+            {/* positioned so it paints above the dot */}
+            <Icon path={path} size={s.icon} className="relative" />
+            {!disabled && <GlowFx />}
+        </>
+    );
     if (href && !disabled) {
         return (
             <LocalizedLink href={href} className={cls} aria-label={label} title={title ?? label} {...rest as unknown as React.AnchorHTMLAttributes<HTMLAnchorElement>}>
-                <Icon path={path} size={s.icon} />
+                {content}
             </LocalizedLink>
         );
     }
@@ -271,32 +358,33 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(f
             aria-pressed={selected === undefined ? undefined : selected}
             {...rest}
         >
-            <Icon path={path} size={s.icon} />
+            {content}
         </button>
     );
 });
 
 /* ==========================================================================
-   FAB / Extended FAB (M3 Expressive: FAB 56, medium 80, large 96)
+   FAB / Extended FAB (DESIGN.md 8.1): a pill on the cream contrast fill with
+   the overlay halo; collapsed it is a 44 circle. Sizes s 44 · m 56 · l 64.
    ========================================================================== */
 
 export type FabSize = "s" | "m" | "l";
 export type FabColor = "primary" | "secondary" | "tertiary" | "primary-container" | "secondary-container" | "tertiary-container" | "surface";
 
 const FAB_COLOR: Record<FabColor, string> = {
-    primary: "bg-primary text-on-primary",
-    secondary: "bg-secondary text-on-secondary",
-    tertiary: "bg-tertiary text-on-tertiary",
-    "primary-container": "bg-primary-container text-on-primary-container",
-    "secondary-container": "bg-secondary-container text-on-secondary-container",
-    "tertiary-container": "bg-tertiary-container text-on-tertiary-container",
-    surface: "bg-surface-container-high text-primary",
+    primary: "bg-ar-complementary text-ar-secondary",
+    secondary: "bg-ar-contrast text-ar-contrast-fg",
+    tertiary: "bg-ar-positive text-ar-secondary",
+    "primary-container": "bg-ar-contrast text-ar-contrast-fg",
+    "secondary-container": "bg-ar-contrast text-ar-contrast-fg",
+    "tertiary-container": "bg-ar-contrast text-ar-contrast-fg",
+    surface: "bg-ar-contrast text-ar-contrast-fg",
 };
 
-const FAB_SIZE: Record<FabSize, { box: string; ext: string; radius: string; icon: number }> = {
-    s: { box: "h-14 w-14", ext: "h-14 px-4 type-title-m", radius: "rounded-md3-lg", icon: 24 },
-    m: { box: "h-20 w-20", ext: "h-20 px-6 type-title-l", radius: "rounded-md3-lg-inc", icon: 28 },
-    l: { box: "h-24 w-24", ext: "h-24 px-7 type-headline-s", radius: "rounded-md3-xl", icon: 36 },
+const FAB_SIZE: Record<FabSize, { box: string; ext: string; icon: number }> = {
+    s: { box: "h-[var(--ar-h-button)] w-[var(--ar-h-button)]", ext: cn("h-[var(--ar-h-button)] px-5", TEXT_BUTTON), icon: 20 },
+    m: { box: "h-[calc(70px*var(--ar-scale))] w-[calc(70px*var(--ar-scale))]", ext: cn("h-[calc(70px*var(--ar-scale))] px-6", TEXT_BUTTON), icon: 24 },
+    l: { box: "h-[var(--ar-h-action)] w-[var(--ar-h-action)]", ext: cn("h-[var(--ar-h-action)] px-7", TEXT_LARGE), icon: 28 },
 };
 
 export interface FabProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "color"> {
@@ -306,6 +394,7 @@ export interface FabProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElem
     extended?: boolean;
     size?: FabSize;
     color?: FabColor;
+    /** Drop the overlay halo (a FAB resting on a surface rather than floating). */
     lowered?: boolean;
 }
 
@@ -322,17 +411,18 @@ export const Fab = React.forwardRef<HTMLButtonElement, FabProps>(function Fab(
             title={extended ? undefined : label}
             className={withOverrides(
                 BASE,
-                "gap-3",
+                "ar-glow ar-glow-pill rounded-ar-pill font-bold",
                 extended ? s.ext : s.box,
-                s.radius,
                 FAB_COLOR[color],
-                lowered ? "shadow-elev-1 hover:shadow-elev-2" : "shadow-elev-3 hover:shadow-elev-4",
+                PRESS,
+                lowered ? "shadow-none" : "shadow-ar-overlay",
                 className,
             )}
             {...rest}
         >
             <Icon path={icon} size={s.icon} />
             {extended && <span>{label}</span>}
+            <GlowFx />
         </button>
     );
 });

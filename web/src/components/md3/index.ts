@@ -1,5 +1,6 @@
 /**
- * Material 3 (Expressive) component primitives.
+ * Component primitives, restyled in place in the ARC design language
+ * (web/DESIGN.md 8); file, export and prop names keep their MD3 origins.
  *
  * Usage:
  *   import { Button, Card, Chip, TextField, Icon } from "@/components/md3";
@@ -15,7 +16,7 @@ export type { ButtonProps, ButtonVariant, ButtonSize, ButtonShape, ButtonColor, 
 export { Card, Surface, cardClassName } from "./Card";
 export type { CardProps, CardVariant, SurfaceProps, SurfaceTone } from "./Card";
 export { Chip, chipClassName } from "./Chip";
-export type { ChipProps, ChipVariant } from "./Chip";
+export type { ChipProps, ChipVariant, ChipRarity } from "./Chip";
 export { TextField } from "./TextField";
 export type { TextFieldProps, TextFieldVariant } from "./TextField";
 export { Select } from "./Select";
@@ -27,7 +28,7 @@ export type { ButtonGroupProps } from "./ButtonGroup";
 export { SegmentedButton, ConnectedButtonGroup, Tabs } from "./Segmented";
 export type { SegmentOption, SegmentedButtonProps, TabItem, TabsProps } from "./Segmented";
 export { Dialog } from "./Dialog";
-export type { DialogProps, DialogSize } from "./Dialog";
+export type { DialogProps, DialogSize, DialogTone } from "./Dialog";
 export { BottomSheet, SideSheet } from "./Sheet";
 export type { SideSheetProps } from "./Sheet";
 export { LinearProgress, CircularProgress, LoadingIndicator } from "./Progress";

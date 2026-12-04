@@ -1,19 +1,22 @@
 "use client";
 import React, { useEffect, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import LocalizedLink from "@/components/LocalizedLink";
-import { md3SpatialDefault, reducedMotionFade } from "@/lib/motion";
+import { arEaseStandard } from "@/lib/motion";
+import { Button } from "./Button";
 import { cn, withOverrides } from "./cn";
 import { Icon } from "./Icon";
 
 /* ==========================================================================
-   Misc M3 primitives: List / ListItem, Divider, Badge, Tooltip, Snackbar.
+   Misc ARC primitives: List / ListItem, Divider, Badge, Tooltip, Snackbar
+   (DESIGN.md 8.3, 8.8, 8.10).
    ========================================================================== */
 
 /* ── List ─────────────────────────────────────────────────────────────── */
 
+/** Rows 1px apart on a faint line (DESIGN.md 8.10). */
 export function List({ className, ...rest }: React.HTMLAttributes<HTMLUListElement>) {
-    return <ul role="list" className={withOverrides("py-2", className)} {...rest} />;
+    return <ul role="list" className={withOverrides("divide-y divide-ar-line-faint py-2", className)} {...rest} />;
 }
 
 export interface ListItemProps {
@@ -33,6 +36,11 @@ export interface ListItemProps {
     className?: string;
 }
 
+/**
+ * A list row: 44 tall (56 with a second line). Hover lifts the fill to
+ * layer-2; selected is layer-3 with a 2px amber bar on the leading edge. No
+ * glow: rows sit flush, the ring would cover their neighbours.
+ */
 export function ListItem({
     headline,
     supportingText,
@@ -50,23 +58,28 @@ export function ListItem({
     const interactive = Boolean(href || onClick);
     const lines = (overline ? 1 : 0) + (supportingText ? 1 : 0);
     const cls = withOverrides(
-        "flex w-full items-center gap-4 px-4 text-left",
-        lines === 0 ? "min-h-14 py-2" : lines === 1 ? "min-h-[72px] py-2" : "min-h-[88px] py-3",
-        interactive && "state-layer focus-ring cursor-pointer",
-        selected ? "bg-secondary-container text-on-secondary-container" : "text-on-surface",
-        disabled && "pointer-events-none opacity-38",
+        "flex w-full items-center gap-3 px-4 text-left",
+        lines === 0 ? "min-h-[var(--ar-h-button)] py-1.5" : lines === 1 ? "min-h-[calc(70px*var(--ar-scale))] py-2" : "min-h-[calc(90px*var(--ar-scale))] py-2.5",
+        "transition-colors duration-ar-micro ease-ar-standard",
+        disabled ? "pointer-events-none text-ar-fg/40" : "text-ar-fg",
+        interactive && "cursor-pointer select-none [-webkit-tap-highlight-color:transparent]",
+        // focus ring inside the row: the rows above and below sit flush against it
+        interactive && "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ar-fg",
+        selected
+            ? "bg-ar-layer-3 shadow-[inset_2px_0_0_0_var(--ar-complementary)]"
+            : interactive && "hover:bg-ar-layer-2",
         className,
     );
     const content = (
         <>
-            {icon && <Icon path={icon} size={24} className={selected ? "" : "text-on-surface-variant"} />}
+            {icon && <Icon path={icon} size={20} className={selected ? "" : "text-ar-fg-muted"} />}
             {leading}
             <span className="min-w-0 flex-1">
-                {overline && <span className="block type-label-s text-on-surface-variant">{overline}</span>}
-                <span className="block truncate type-body-l">{headline}</span>
-                {supportingText && <span className="block type-body-m text-on-surface-variant">{supportingText}</span>}
+                {overline && <span className="block type-ar-caption uppercase text-ar-fg-muted">{overline}</span>}
+                <span className="block truncate type-ar-body">{headline}</span>
+                {supportingText && <span className="block type-ar-details text-ar-fg-muted">{supportingText}</span>}
             </span>
-            {trailingText && <span className="shrink-0 type-label-s text-on-surface-variant">{trailingText}</span>}
+            {trailingText && <span className="shrink-0 type-ar-caption text-ar-fg-muted">{trailingText}</span>}
             {trailing}
         </>
     );
@@ -99,25 +112,36 @@ export function ListItem({
 
 /* ── Divider ──────────────────────────────────────────────────────────── */
 
+/** 1px c-line; inside a cream card the role resolves to SecondaryLight. */
 export function Divider({ inset, vertical, className }: { inset?: boolean; vertical?: boolean; className?: string }) {
     return (
         <div
             role="separator"
             aria-orientation={vertical ? "vertical" : "horizontal"}
-            className={withOverrides(vertical ? "w-px self-stretch bg-outline-variant" : "h-px w-full bg-outline-variant", inset && !vertical && "ml-4", className)}
+            className={withOverrides(vertical ? "w-px self-stretch bg-ar-line" : "h-px w-full bg-ar-line", inset && !vertical && "ml-4", className)}
         />
     );
 }
 
 /* ── Badge ────────────────────────────────────────────────────────────── */
 
+/**
+ * New content / count marker: an amber pill with blue-black mono digits, 16
+ * tall. Without a value it is a small amber dot (the static new marker).
+ */
 export function Badge({ value, max = 999, className }: { value?: number | string; max?: number; className?: string }) {
     if (value === undefined || value === "") {
-        return <span aria-hidden className={withOverrides("inline-block h-1.5 w-1.5 rounded-full bg-error", className)} />;
+        return <span aria-hidden className={withOverrides("inline-block h-2 w-2 rounded-ar-pill bg-ar-complementary", className)} />;
     }
     const text = typeof value === "number" && value > max ? `${max}+` : String(value);
     return (
-        <span className={withOverrides("inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-error px-1 type-label-s text-on-error", className)}>
+        <span
+            className={withOverrides(
+                "inline-flex h-4 min-w-4 items-center justify-center rounded-ar-pill bg-ar-complementary px-1 text-ar-secondary",
+                "font-mono text-[11px] font-bold leading-none tabular-nums",
+                className,
+            )}
+        >
             {text}
         </span>
     );
@@ -125,6 +149,7 @@ export function Badge({ value, max = 999, className }: { value?: number | string
 
 /* ── Tooltip (plain) ──────────────────────────────────────────────────── */
 
+/** A small cream card: 4px corners, ar-caption, the overlay halo; 150ms fade. */
 export function Tooltip({
     label,
     children,
@@ -141,9 +166,10 @@ export function Tooltip({
             {children}
             <span
                 role="tooltip"
+                data-surface="card"
                 className={cn(
-                    "pointer-events-none absolute left-1/2 z-[250] -translate-x-1/2 whitespace-nowrap rounded-md3-xs bg-inverse-surface px-2 py-1 type-body-s text-inverse-on-surface",
-                    "opacity-0 transition-opacity delay-300 duration-150 group-focus-within/tt:opacity-100 group-hover/tt:opacity-100",
+                    "pointer-events-none absolute left-1/2 z-[250] -translate-x-1/2 whitespace-nowrap rounded-ar-sm bg-ar-bg px-3 py-1.5 type-ar-caption text-ar-fg shadow-ar-overlay",
+                    "opacity-0 transition-opacity delay-300 duration-ar-micro ease-ar-standard group-focus-within/tt:opacity-100 group-hover/tt:opacity-100",
                     side === "top" ? "bottom-full mb-1" : "top-full mt-1",
                 )}
             >
@@ -166,8 +192,16 @@ export interface SnackbarProps {
     className?: string;
 }
 
+// A plain 250ms fade in; out at 2/3 of that (DESIGN.md 7.2).
+const SNACKBAR_IN = { type: "tween", duration: 0.25, ease: arEaseStandard } as const;
+const SNACKBAR_OUT = { type: "tween", duration: 0.167, ease: arEaseStandard } as const;
+
+/**
+ * A dark bar in both themes (data-surface="inverse"): 8px corners, 1px
+ * SecondaryDark edge, centered 10% from the top of the screen. The message
+ * reads as an H4 in cream.
+ */
 export function Snackbar({ open, message, onClose, actionLabel, onAction, duration = 4000, className }: SnackbarProps) {
-    const reduced = useReducedMotion();
     const [mounted, setMounted] = useState(false);
     useEffect(() => {
         const raf = requestAnimationFrame(() => setMounted(true));
@@ -180,32 +214,34 @@ export function Snackbar({ open, message, onClose, actionLabel, onAction, durati
     }, [open, duration, onClose]);
     if (!mounted) return null;
     return (
-        <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-0 z-[260] flex justify-center p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[10vh] z-[260] flex justify-center px-4">
             <AnimatePresence>
                 {open && (
                     <motion.div
                         role="status"
-                        initial={reduced ? { opacity: 0 } : { opacity: 0, y: 24 }}
-                        animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
-                        exit={reduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
-                        transition={reduced ? reducedMotionFade : md3SpatialDefault}
+                        data-surface="inverse"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1, transition: SNACKBAR_IN }}
+                        exit={{ opacity: 0, transition: SNACKBAR_OUT }}
                         className={withOverrides(
-                            "pointer-events-auto flex min-h-12 w-full max-w-[560px] items-center gap-2 rounded-md3-xs bg-inverse-surface py-1 pl-4 pr-2 text-inverse-on-surface shadow-elev-3",
+                            "pointer-events-auto flex min-h-14 w-full max-w-[calc(720px*var(--ar-scale))] items-center gap-4 rounded-ar-md bg-ar-bg py-3 pl-6 pr-4 text-ar-fg",
+                            "shadow-[inset_0_0_0_1px_var(--ar-secondary-dark),var(--ar-shadow-overlay)]",
                             className,
                         )}
                     >
-                        <span className="flex-1 py-2 type-body-m">{message}</span>
+                        <span className="flex-1 py-1 type-ar-h4">{message}</span>
                         {actionLabel && onAction && (
-                            <button
-                                type="button"
+                            <Button
+                                variant="elevated"
+                                size="s"
+                                className="shrink-0"
                                 onClick={() => {
                                     onAction();
                                     onClose();
                                 }}
-                                className="state-layer focus-ring h-10 shrink-0 cursor-pointer rounded-full px-3 type-label-l text-inverse-primary"
                             >
                                 {actionLabel}
-                            </button>
+                            </Button>
                         )}
                     </motion.div>
                 )}

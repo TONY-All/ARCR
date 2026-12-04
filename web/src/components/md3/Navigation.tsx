@@ -5,13 +5,16 @@ import { cn, withOverrides } from "./cn";
 import { Icon } from "./Icon";
 
 /* ==========================================================================
-   M3 navigation primitives
-   - NavigationDrawerItem: 56px pill; the active indicator is glass-selected,
-                           since the drawer is a glass pane
-   - NavigationRailItem:   icon in 56×32 pill + label (collapsed rail)
-   - NavigationBar(Item):  bottom bar for compact windows (Expressive: 64px,
-                           horizontal items on medium widths)
+   Navigation primitives (DESIGN.md 9.1)
+   - NavigationDrawerItem: 40 high pill, Urbanist 700 uppercase; muted, fg on
+                           hover; the current page is fg text in a 2px fg
+                           pill frame (the tab language). No glow: too dense.
+   - NavigationRailItem:   collapsed rail, a 24 icon only (the label stays for
+                           assistive tech); the current page gets a 2px ring
+   - NavigationBar(Item):  bottom bar for compact windows
    - TopAppBar:            small / center-aligned / medium / large
+   Selection is shown by the frame and the text color, not a filled icon:
+   `activeIcon` is kept for compatibility and only used when there is no icon.
    ========================================================================== */
 
 interface NavItemBaseProps {
@@ -32,6 +35,14 @@ interface NavItemBaseProps {
     dataAttrs?: Record<`data-${string}`, string | number | boolean>;
 }
 
+/** 2px fg frame drawn inside the item, so selecting never shifts the layout. */
+const ACTIVE_FRAME = "shadow-[inset_0_0_0_2px_var(--ar-c-fg)]";
+const NAV_COLOR = "transition-colors duration-ar-micro ease-ar-standard";
+
+function navIcon(icon?: string, activeIcon?: string) {
+    return icon ?? activeIcon;
+}
+
 export function NavigationDrawerItem({
     href,
     label,
@@ -46,7 +57,7 @@ export function NavigationDrawerItem({
     dataAttrs,
     density = "standard",
 }: NavItemBaseProps & { density?: "standard" | "compact" }) {
-    const path = active && activeIcon ? activeIcon : icon;
+    const path = navIcon(icon, activeIcon);
     return (
         <LocalizedLink
             href={href}
@@ -54,44 +65,45 @@ export function NavigationDrawerItem({
             onClick={onClick}
             aria-current={active ? "page" : undefined}
             className={withOverrides(
-                "state-layer focus-ring flex items-center gap-3 rounded-full type-label-l",
-                density === "compact" ? "h-12 px-3 lg:h-10 [@media(any-pointer:coarse)]:min-h-12" : "h-14 pl-4 pr-6",
-                // The drawer is a glass pane: the active pill is the thinned seed, not the pale tint.
-                active ? "glass-selected text-on-surface" : "text-on-surface-variant",
+                "focus-ring flex h-10 items-center gap-3 rounded-ar-pill type-ar-subheader",
+                NAV_COLOR,
+                density === "compact" ? "px-3 [@media(any-pointer:coarse)]:min-h-11" : "pl-4 pr-5",
+                active ? cn("text-ar-fg", ACTIVE_FRAME) : "text-ar-fg-muted hover:text-ar-fg",
                 className,
             )}
             {...dataAttrs}
         >
-            {leading ?? (path && <Icon path={path} size={density === "compact" ? 20 : 24} />)}
+            {leading ?? (path && <Icon path={path} size={20} />)}
             <span className="min-w-0 flex-1 truncate">{label}</span>
-            {badge && <span className="type-label-l">{badge}</span>}
+            {badge && <span className="shrink-0 type-ar-caption text-ar-fg-muted">{badge}</span>}
         </LocalizedLink>
     );
 }
 
 export function NavigationRailItem({ href, label, icon, activeIcon, leading, active, badge, onClick, prefetch = false, className, dataAttrs }: NavItemBaseProps) {
-    const path = active && activeIcon ? activeIcon : icon;
+    const path = navIcon(icon, activeIcon);
     return (
         <LocalizedLink
             href={href}
             prefetch={prefetch}
             onClick={onClick}
             aria-current={active ? "page" : undefined}
-            className={withOverrides("group/rail focus-ring flex w-full flex-col items-center gap-1 rounded-md3-lg py-1", className)}
+            title={typeof label === "string" ? label : undefined}
+            className={withOverrides("group/rail flex w-full justify-center rounded-ar-pill outline-none", className)}
             {...dataAttrs}
         >
             <span
                 className={cn(
-                    "state-layer relative flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-200 ease-md3-standard",
-                    active ? "bg-secondary-container text-on-secondary-container" : "text-on-surface-variant",
+                    "relative flex size-10 items-center justify-center rounded-full",
+                    NAV_COLOR,
+                    "group-focus-visible/rail:outline-2 group-focus-visible/rail:outline-offset-2 group-focus-visible/rail:outline-ar-fg",
+                    active ? cn("text-ar-fg", ACTIVE_FRAME) : "text-ar-fg-muted group-hover/rail:text-ar-fg",
                 )}
             >
                 {leading ?? (path && <Icon path={path} size={24} />)}
                 {badge && <span className="absolute -right-0.5 -top-0.5">{badge}</span>}
             </span>
-            <span className={cn("max-w-full truncate px-1 text-center type-label-m", active ? "text-secondary" : "text-on-surface-variant")}>
-                {label}
-            </span>
+            <span className="sr-only">{label}</span>
         </LocalizedLink>
     );
 }
@@ -100,7 +112,7 @@ export function NavigationBar({ className, children, ...rest }: React.HTMLAttrib
     return (
         <nav
             className={withOverrides(
-                "flex h-16 items-stretch justify-around bg-surface-container text-on-surface pb-[env(safe-area-inset-bottom)] box-content",
+                "box-content flex h-16 items-stretch justify-around border-t border-ar-line-faint bg-ar-layer-1 pb-[env(safe-area-inset-bottom)] text-ar-fg",
                 className,
             )}
             {...rest}
@@ -123,22 +135,23 @@ export function NavigationBarItem({
     className,
     asButton,
 }: NavItemBaseProps & { asButton?: boolean }) {
-    const path = active && activeIcon ? activeIcon : icon;
+    const path = navIcon(icon, activeIcon);
     const inner = (
         <>
             <span
                 className={cn(
-                    "state-layer relative flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-200 ease-md3-standard",
-                    active ? "bg-secondary-container text-on-secondary-container" : "text-on-surface-variant",
+                    "relative flex h-8 w-14 items-center justify-center rounded-ar-pill",
+                    NAV_COLOR,
+                    active ? cn("text-ar-fg", ACTIVE_FRAME) : "text-ar-fg-muted group-hover/bar:text-ar-fg",
                 )}
             >
                 {leading ?? (path && <Icon path={path} size={24} />)}
                 {badge && <span className="absolute -right-0.5 -top-0.5">{badge}</span>}
             </span>
-            <span className={cn("max-w-full truncate type-label-m", active ? "text-secondary" : "text-on-surface-variant")}>{label}</span>
+            <span className={cn("max-w-full truncate type-ar-caption", active ? "text-ar-fg" : "text-ar-fg-muted")}>{label}</span>
         </>
     );
-    const cls = withOverrides("focus-ring flex min-w-0 flex-1 flex-col items-center justify-center gap-1 pt-1.5 pb-2 cursor-pointer", className);
+    const cls = withOverrides("group/bar focus-ring flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 pb-2 pt-1.5", className);
     if (asButton) {
         return (
             <button type="button" onClick={onClick} className={cls} aria-pressed={active}>
@@ -165,22 +178,22 @@ export interface TopAppBarProps {
     navigation?: React.ReactNode;
     /** Trailing action icon buttons. */
     actions?: React.ReactNode;
-    /** Elevated / scrolled state: switches to surface-container. */
+    /** Scrolled state: content runs under the bar, which moves up a layer. */
     scrolled?: boolean;
     className?: string;
     children?: React.ReactNode;
 }
 
 export function TopAppBar({ variant = "small", title, subtitle, navigation, actions, scrolled, className, children }: TopAppBarProps) {
-    const bg = scrolled ? "bg-surface-container" : "bg-surface";
+    const bg = scrolled ? "bg-ar-layer-1" : "bg-ar-bg";
     const row = (
-        <div className="flex h-16 items-center gap-1 px-1">
+        <div className="flex h-[var(--ar-h-topbar)] items-center gap-1 px-1">
             {navigation && <div className="flex shrink-0 items-center">{navigation}</div>}
             <div className={cn("min-w-0 flex-1", variant === "center" && "text-center", !navigation && "pl-3")}>
                 {(variant === "small" || variant === "center") && title && (
                     <>
-                        <div className="truncate type-title-l text-on-surface">{title}</div>
-                        {subtitle && <div className="truncate type-label-m text-on-surface-variant">{subtitle}</div>}
+                        <div className="truncate type-ar-h5 text-ar-fg">{title}</div>
+                        {subtitle && <div className="truncate type-ar-caption text-ar-fg-muted">{subtitle}</div>}
                     </>
                 )}
             </div>
@@ -188,12 +201,12 @@ export function TopAppBar({ variant = "small", title, subtitle, navigation, acti
         </div>
     );
     return (
-        <header className={withOverrides("w-full text-on-surface transition-colors duration-200 ease-md3-standard", bg, className)}>
+        <header className={withOverrides("w-full text-ar-fg transition-colors duration-ar-fast ease-ar-standard", bg, className)}>
             {row}
             {(variant === "medium" || variant === "large") && title && (
                 <div className={cn("px-4", variant === "medium" ? "pb-6" : "pb-7 pt-10")}>
-                    <h1 className={cn("text-on-surface", variant === "medium" ? "type-headline-s" : "type-display-s")}>{title}</h1>
-                    {subtitle && <p className="mt-1 type-title-m text-on-surface-variant">{subtitle}</p>}
+                    <h1 className={cn("text-ar-fg", variant === "medium" ? "type-ar-h3" : "type-ar-h2")}>{title}</h1>
+                    {subtitle && <p className="mt-1 type-ar-body text-ar-fg-subtle">{subtitle}</p>}
                 </div>
             )}
             {children}
