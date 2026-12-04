@@ -167,10 +167,21 @@
     /* Hover glow (DESIGN.md 6.4): a 2px ring 4px outside the host. */
     --ar-glow-offset: 4px;
     --ar-glow-width: 2px;
-    /* Length of one repeat of the band along its direction. */
-    --ar-glow-period: 160px;
     --ar-glow-duration: 2s;
     --ar-glow-wobble: 3s;
+    /* The band lives in the host's own UV space: one period spans the whole
+       ring box along direction d = (cos 2πA, −sin 2πA), A = −0.18 turn, so
+       every control shows exactly one sweep whatever its size. The band box
+       is 1 + 1.25·|d| of the ring box per axis (it must still cover the ring
+       after one period plus the quarter-period swell); the shift is −d over
+       the band size, in percent of the band itself. */
+    --ar-glow-band-w: 153.2224%;
+    --ar-glow-band-h: 213.1034%;
+    --ar-glow-tx: -27.7883%;
+    --ar-glow-ty: -42.4595%;
+    /* Site-drawn 6-colour band (DESIGN.md 6.4), stretched to the band box;
+       the gradient vector is −d scaled to the band, repeating once per period. */
+    --ar-glow-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1' preserveAspectRatio='none'><linearGradient id='g' gradientUnits='userSpaceOnUse' x1='0' y1='0' x2='-0.15744' y2='-0.46534' spreadMethod='repeat'><stop offset='0' stop-color='%23090C19'/><stop offset='0.2' stop-color='%23090C19'/><stop offset='0.3' stop-color='%235B1890'/><stop offset='0.4' stop-color='%23A65BFF'/><stop offset='0.48' stop-color='%232FD8FF'/><stop offset='0.6' stop-color='%23F9EEDF'/><stop offset='0.88' stop-color='%23F9EEDF'/><stop offset='1' stop-color='%23090C19'/></linearGradient><rect width='1' height='1' fill='url%28%23g%29'/></svg>");
 
     /* Typefaces (DESIGN.md 3.1). CJK goes through the two-weight families above,
        then the named platform fonts in case local() matching is unavailable. */
@@ -424,22 +435,17 @@
         mask-composite: exclude;
     }
 
-    /* The band: a repeating 6-stop gradient that scrolls toward the top left,
-       one period every 2s, with a 3s speed swell. Compositor-only transforms. */
+    /* The band: one sweep per host (UV space, see --ar-glow-band-*) that
+       scrolls toward the top left, one period every 2s, with a 3s speed
+       swell. Compositor-only transforms; rasterised only on resize. */
     .ar-glow > .ar-glow-fx::before {
         content: "";
         position: absolute;
-        inset: calc(-1.5 * var(--ar-glow-period));
-        background-image: repeating-linear-gradient(
-            120deg,
-            #090C19 0,
-            #5B1890 calc(var(--ar-glow-period) * 0.2),
-            #A65BFF calc(var(--ar-glow-period) * 0.34),
-            #2FD8FF calc(var(--ar-glow-period) * 0.46),
-            #F9EEDF calc(var(--ar-glow-period) * 0.58),
-            #F9EEDF calc(var(--ar-glow-period) * 0.9),
-            #090C19 var(--ar-glow-period)
-        );
+        left: 0;
+        top: 0;
+        width: var(--ar-glow-band-w);
+        height: var(--ar-glow-band-h);
+        background: var(--ar-glow-image) 0 0 / 100% 100% no-repeat;
         animation:
             ar-glow-phase var(--ar-glow-duration) linear infinite,
             ar-glow-wobble var(--ar-glow-wobble) linear infinite;
@@ -593,16 +599,20 @@
     }
 }
 
+/* Phase: one period along −d every cycle (percent of the band itself). */
 @keyframes ar-glow-phase {
     from { transform: translate(0, 0); }
-    to { transform: translate(calc(var(--ar-glow-period) * -0.866), calc(var(--ar-glow-period) * -0.5)); }
+    to { transform: translate(var(--ar-glow-tx), var(--ar-glow-ty)); }
 }
 
-/* Speed swell: up to a quarter period ahead, easing back over 3s. */
+/* Speed swell: s(1−s) = cos²(πt/3)/4, up to a quarter period ahead. */
 @keyframes ar-glow-wobble {
-    0%, 100% { translate: calc(var(--ar-glow-period) * -0.2165) calc(var(--ar-glow-period) * -0.125); }
-    16.67%, 83.33% { translate: calc(var(--ar-glow-period) * -0.1624) calc(var(--ar-glow-period) * -0.0938); }
-    33.33%, 66.67% { translate: calc(var(--ar-glow-period) * -0.0541) calc(var(--ar-glow-period) * -0.0313); }
+    0%, 100% { translate: calc(var(--ar-glow-tx) * 0.25) calc(var(--ar-glow-ty) * 0.25); }
+    8.333%, 91.67% { translate: calc(var(--ar-glow-tx) * 0.2333) calc(var(--ar-glow-ty) * 0.2333); }
+    16.67%, 83.33% { translate: calc(var(--ar-glow-tx) * 0.1875) calc(var(--ar-glow-ty) * 0.1875); }
+    25%, 75% { translate: calc(var(--ar-glow-tx) * 0.125) calc(var(--ar-glow-ty) * 0.125); }
+    33.33%, 66.67% { translate: calc(var(--ar-glow-tx) * 0.0625) calc(var(--ar-glow-ty) * 0.0625); }
+    41.67%, 58.33% { translate: calc(var(--ar-glow-tx) * 0.0167) calc(var(--ar-glow-ty) * 0.0167); }
     50% { translate: 0 0; }
 }
 
