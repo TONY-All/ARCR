@@ -66,7 +66,7 @@ export default function MainNavbar({
 
             <nav className="pointer-events-auto relative flex h-[var(--app-bar-h)] items-center gap-2 px-2 sm:px-4">
                 {/* Left: sidebar toggle + wordmark + breadcrumb */}
-                <div className="flex flex-1 items-center gap-1 sm:basis-0 sm:gap-2">
+                <div className="flex min-w-0 flex-1 items-center gap-1 sm:basis-0 sm:gap-2">
                     <div className="lg:hidden">
                         <IconButton
                             icon={mdMenu}
@@ -90,7 +90,7 @@ export default function MainNavbar({
                         <BrandLogo className="h-[18px] w-auto text-ar-fg sm:h-5" />
                     </LocalizedLink>
 
-                    <div className="hidden min-w-0 md:block">
+                    <div className="hidden min-w-0 overflow-hidden lg:block">
                         <Breadcrumb />
                     </div>
                 </div>

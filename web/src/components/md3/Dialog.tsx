@@ -212,7 +212,9 @@ export function Dialog({
                                     "flex shrink-0 flex-wrap items-center justify-end gap-4 bg-ar-bg text-ar-fg",
                                     BAR_PAD,
                                     fullscreenOnMobile && "pb-[max(1rem,env(safe-area-inset-bottom))]",
-                                    !isCard && "border-t border-ar-line-faint",
+                                    // On the cream two-part card the bar meets a dark, blurred backdrop:
+                                    // a faint rim keeps its edge readable (the game draws it over a 3D scene).
+                                    isCard ? "shadow-[inset_0_0_0_1px_var(--ar-c-line-faint)]" : "border-t border-ar-line-faint",
                                     roundBottom,
                                 )}
                             >

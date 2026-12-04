@@ -202,10 +202,11 @@ export default function ImagePreviewModal({
                         </div>
 
                         <div className="flex min-h-0 flex-1 items-center justify-center px-4 sm:px-6">
+                            {/* Light checkerboard: transparent artwork (dark logos, icons) stays visible on the dark stage. */}
                             <img
                                 src={imageUrl}
                                 alt={alt}
-                                className="pointer-events-auto max-h-full max-w-full rounded-ar-md object-contain"
+                                className="pointer-events-auto max-h-full max-w-full rounded-ar-md bg-[repeating-conic-gradient(var(--ar-primary)_0_25%,var(--ar-secondary-pale)_0_50%)] bg-[length:16px_16px] object-contain p-2"
                             />
                         </div>
 

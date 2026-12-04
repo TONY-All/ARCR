@@ -53,8 +53,11 @@ function SidebarLink({ href, label, icon, active, reserved, reservedLabel, onCli
             {icon && <Icon path={icon} size={20} />}
             <span className="min-w-0 flex-1 truncate">{label}</span>
             {reserved && (
-                <span className="flex h-5 shrink-0 items-center rounded-ar-xs px-1.5 type-ar-caption uppercase text-ar-fg-muted ring-1 ring-inset ring-ar-line">
-                    {reservedLabel}
+                // A hollow marker instead of a text tag: uppercase UI type leaves no
+                // room for both in a 276px rail (EN/JA labels were truncated).
+                <span title={reservedLabel} className="flex shrink-0 items-center">
+                    <span aria-hidden className="size-2 rounded-full ring-[1.5px] ring-inset ring-ar-fg-muted" />
+                    <span className="sr-only">{reservedLabel}</span>
                 </span>
             )}
         </LocalizedLink>
