@@ -1,11 +1,27 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import Modal from "@/components/common/Modal";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion, useReducedMotion, type Transition } from "framer-motion";
 import { useI18n } from "@/contexts/I18nContext";
 import { copyImageFromUrl, saveImageFromUrl } from "@/lib/imageActions";
+import { arEaseStandard, arTween, reducedMotionFade } from "@/lib/motion";
 import { Banner, CircularProgress, IconButton } from "@/components/md3";
-import { mdCheck, mdContentCopy, mdDownload } from "@/components/md3/icons";
+import { mdCheck, mdClose, mdContentCopy, mdDownload } from "@/components/md3/icons";
+import { OverlayParentContext, useOverlay } from "@/components/md3/useOverlay";
+
+/* ==========================================================================
+   Image preview (DESIGN.md 8.8): a full-screen layer over a 92% page-color
+   scrim with a 20px blur. The title sits top left, the image is centered
+   without a frame (8px corners), and the actions are ghost round buttons in a
+   pill toolbar centered at the bottom. Same overlay stack as Dialog
+   (useOverlay: focus trap, scroll lock, Escape and Back close the top layer).
+   ========================================================================== */
+
+/** Exit mirrors the entry at 2/3 of its duration. */
+const exitTransition: Transition = { type: "tween", duration: 0.2, ease: arEaseStandard };
+/** Reduced motion: the layer appears and disappears at once. */
+const instant: Transition = { duration: 0 };
 
 interface ImagePreviewModalProps {
     isOpen: boolean;
@@ -14,6 +30,7 @@ interface ImagePreviewModalProps {
     imageUrl: string;
     alt: string;
     fileName: string;
+    /** Kept for API compatibility: the preview is always full screen now. */
     size?: "sm" | "md" | "lg" | "xl";
 }
 
@@ -24,9 +41,11 @@ export default function ImagePreviewModal({
     imageUrl,
     alt,
     fileName,
-    size = "xl",
 }: ImagePreviewModalProps) {
     const { t } = useI18n();
+    const titleId = useId();
+    const reduced = useReducedMotion();
+    const { mounted, close, overlayRef, overlayContext, onFocusCapture } = useOverlay(isOpen, onClose);
     const [isCopying, setIsCopying] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [copySuccess, setCopySuccess] = useState(false);
@@ -110,10 +129,11 @@ export default function ImagePreviewModal({
     const copyIcon = copySuccess && !isCopying ? mdCheck : mdContentCopy;
     const saveIcon = saveSuccess && !isSaving ? mdCheck : mdDownload;
 
-    const headerActions = (
-        <>
+    // Ghost round buttons in a pill toolbar centered at the bottom (DESIGN.md 8.8).
+    const toolbar = (
+        <div className="pointer-events-auto flex items-center gap-1 rounded-ar-pill border border-ar-line-faint bg-ar-panel p-1 shadow-ar-overlay">
             {isCopying ? (
-                <span className="inline-flex h-10 w-10 items-center justify-center" aria-label={t("common.imageActions.copying")}>
+                <span className="inline-flex size-11 items-center justify-center" aria-label={t("common.imageActions.copying")}>
                     <CircularProgress size={20} strokeWidth={2} />
                 </span>
             ) : (
@@ -123,11 +143,11 @@ export default function ImagePreviewModal({
                     disabled={isSaving}
                     label={t("common.imageActions.copyImage")}
                     title={copySuccess ? t("common.imageActions.copySuccess") : t("common.imageActions.copyImage")}
-                    className={copySuccess ? "text-primary" : undefined}
+                    className={copySuccess ? "text-ar-accent-text" : undefined}
                 />
             )}
             {isSaving ? (
-                <span className="inline-flex h-10 w-10 items-center justify-center" aria-label={t("common.imageActions.saving")}>
+                <span className="inline-flex size-11 items-center justify-center" aria-label={t("common.imageActions.saving")}>
                     <CircularProgress size={20} strokeWidth={2} />
                 </span>
             ) : (
@@ -137,42 +157,79 @@ export default function ImagePreviewModal({
                     disabled={isCopying}
                     label={t("common.imageActions.saveImage")}
                     title={saveSuccess ? t("common.imageActions.saveSuccess") : t("common.imageActions.saveImage")}
-                    className={saveSuccess ? "text-primary" : undefined}
+                    className={saveSuccess ? "text-ar-accent-text" : undefined}
                 />
             )}
-        </>
+            <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-ar-line" />
+            <IconButton icon={mdClose} onClick={close} label={t("common.md3.close")} />
+        </div>
     );
 
-    return (
-        <Modal
-            isOpen={isOpen}
-            onClose={onClose}
-            title={title}
-            size={size}
-            headerActions={headerActions}
-        >
-            <div className="space-y-3">
-                {saveClickCount >= 2 && (
-                    <Banner tone="info">
-                        {t("common.imageActions.downloadHintPrefix")}<strong className="type-emphasized">{t("common.imageActions.downloadHintAction")}</strong>{t("common.imageActions.downloadHintSuffix")}
-                        <a href="https://www.google.com/chrome/" target="_blank" rel="noopener noreferrer" className="ml-1 underline">Chrome</a>
-                        <span className="mx-0.5">/</span>
-                        <a href="https://www.firefox.com/" target="_blank" rel="noopener noreferrer" className="underline">Firefox</a>
-                    </Banner>
-                )}
+    if (!mounted) return null;
 
-                {errorMessage && <Banner tone="error">{errorMessage}</Banner>}
+    return createPortal(
+        <OverlayParentContext.Provider value={overlayContext}>
+        <AnimatePresence>
+            {isOpen && (
+                <div className="fixed inset-0 z-[200] isolate">
+                    {/* Full-screen scrim: page color at 92% with a 20px blur. */}
+                    <motion.div
+                        className="absolute inset-0 bg-ar-scrim backdrop-blur-ar-fullscreen"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0, transition: reduced ? reducedMotionFade : exitTransition }}
+                        transition={reduced ? reducedMotionFade : arTween}
+                        onClick={close}
+                    />
+                    {/* The layer lets clicks through to the scrim; only its controls and the image take them. */}
+                    <motion.div
+                        ref={overlayRef}
+                        onFocusCapture={onFocusCapture}
+                        role="dialog"
+                        aria-modal="true"
+                        tabIndex={-1}
+                        aria-labelledby={titleId}
+                        className="pointer-events-none relative flex h-full w-full flex-col text-ar-fg outline-none"
+                        initial={reduced ? { opacity: 0 } : { opacity: 0, y: 24 }}
+                        animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                        exit={reduced ? { opacity: 0 } : { opacity: 0, y: 24, transition: exitTransition }}
+                        transition={reduced ? instant : arTween}
+                    >
+                        <div className="flex shrink-0 items-center px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
+                            <h2 id={titleId} className="min-w-0 flex-1 truncate type-ar-h5 text-ar-fg">
+                                {title}
+                            </h2>
+                        </div>
 
-                <div className="rounded-md3-lg bg-surface-container p-3 sm:p-4">
-                    <div className="flex max-h-[65vh] items-center justify-center overflow-auto">
-                        <img
-                            src={imageUrl}
-                            alt={alt}
-                            className="max-h-[60vh] max-w-full object-contain"
-                        />
-                    </div>
+                        <div className="flex min-h-0 flex-1 items-center justify-center px-4 sm:px-6">
+                            <img
+                                src={imageUrl}
+                                alt={alt}
+                                className="pointer-events-auto max-h-full max-w-full rounded-ar-md object-contain"
+                            />
+                        </div>
+
+                        <div className="flex shrink-0 flex-col items-center gap-3 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 sm:px-6">
+                            {(saveClickCount >= 2 || errorMessage) && (
+                                <div className="pointer-events-auto w-full max-w-lg space-y-3">
+                                    {saveClickCount >= 2 && (
+                                        <Banner tone="info">
+                                            {t("common.imageActions.downloadHintPrefix")}<strong className="type-emphasized">{t("common.imageActions.downloadHintAction")}</strong>{t("common.imageActions.downloadHintSuffix")}
+                                            <a href="https://www.google.com/chrome/" target="_blank" rel="noopener noreferrer" className="ml-1 underline">Chrome</a>
+                                            <span className="mx-0.5">/</span>
+                                            <a href="https://www.firefox.com/" target="_blank" rel="noopener noreferrer" className="underline">Firefox</a>
+                                        </Banner>
+                                    )}
+                                    {errorMessage && <Banner tone="error">{errorMessage}</Banner>}
+                                </div>
+                            )}
+                            {toolbar}
+                        </div>
+                    </motion.div>
                 </div>
-            </div>
-        </Modal>
+            )}
+        </AnimatePresence>
+        </OverlayParentContext.Provider>,
+        document.body,
     );
 }

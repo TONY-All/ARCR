@@ -13,13 +13,17 @@ interface ModalProps {
     size?: "sm" | "md" | "lg" | "xl";
     /** Optional action buttons shown in header, left of close */
     headerActions?: React.ReactNode;
+    /** Optional footer actions, shown in the dark button bar pinned under the scrolling content. */
+    actions?: React.ReactNode;
     /** Whether to sync modal open state to browser history. Default: true */
     syncHistory?: boolean;
 }
 
 /**
- * Shared modal — now a thin wrapper over the MD3 `Dialog` (API unchanged).
- * Full-screen on compact windows for the larger presets.
+ * Shared modal: a thin wrapper over the two-part `Dialog` (DESIGN.md 8.8).
+ * The cream top scrolls when the content is long; `actions`, when given, sit
+ * in the dark button bar that stays at the bottom. Full-screen on compact
+ * windows for the larger presets.
  */
 export default function Modal({
     isOpen,
@@ -29,6 +33,7 @@ export default function Modal({
     children,
     size = "md",
     headerActions,
+    actions,
     syncHistory = true,
 }: ModalProps) {
     return (
@@ -39,6 +44,7 @@ export default function Modal({
             supportingText={subtitle}
             size={size}
             headerActions={headerActions}
+            actions={actions}
             syncHistory={syncHistory}
             showClose
             fullscreenOnMobile={size === "lg" || size === "xl"}

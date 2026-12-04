@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import Modal from "@/components/common/Modal";
+import { Dialog } from "@/components/md3/Dialog";
 import { Button, Chip, EmptyState, Icon, TextField, cn } from "@/components/md3";
 import { mdCheck, mdFilterAltOff, mdSearch } from "@/components/md3/icons";
 import { useI18n } from "@/contexts/I18nContext";
@@ -31,9 +31,16 @@ export interface SelectorModalProps<T extends { id: number }> {
     size?: "md" | "lg" | "xl";
 }
 
+/* The sticky search bar spans the dialog's full width: bleed through the body's
+   side padding (Dialog's PAD_X) and pad back in. */
+const STICKY_BLEED = "-mx-5 px-5 sm:-mx-[calc(40px*var(--ar-scale))] sm:px-[calc(40px*var(--ar-scale))]";
+
 /**
  * Universal searchable & filterable item picker modal for builders, comparators, and planners.
- * Shares the global MD3 Dialog / useOverlay stack (Escape, focus trap, and History Back).
+ * A two-part Dialog with a dark top (DESIGN.md 8.8): pinned search and filters
+ * over a scrolling list of rows, and a button bar with the result count and
+ * the clear action. Shares the global Dialog / useOverlay stack (Escape, focus
+ * trap, and History Back).
  */
 export default function SelectorModal<T extends { id: number }>({
     isOpen,
@@ -85,71 +92,79 @@ export default function SelectorModal<T extends { id: number }>({
         setActiveFilter("all");
     };
 
+    const clearAction = selectedId != null && onClearSelection ? (
+        <Button
+            variant="elevated"
+            size="s"
+            onClick={() => {
+                onClearSelection();
+                onClose();
+            }}
+        >
+            {t("common.action.clear")}
+        </Button>
+    ) : null;
+
     return (
-        <Modal
+        <Dialog
             isOpen={isOpen}
             onClose={onClose}
             title={title}
-            subtitle={subtitle}
+            supportingText={subtitle}
             size={size}
-            headerActions={
-                selectedId != null && onClearSelection ? (
-                    <Button
-                        variant="text"
-                        size="xs"
-                        onClick={() => {
-                            onClearSelection();
-                            onClose();
-                        }}
-                    >
-                        {t("common.action.clear")}
-                    </Button>
-                ) : undefined
+            tone="panel"
+            showClose
+            fullscreenOnMobile={size === "lg" || size === "xl"}
+            bodyClassName="pt-0"
+            actions={
+                <>
+                    <span className="mr-auto min-w-0 type-ar-caption text-ar-fg-muted tabular-nums" aria-live="polite">
+                        {t("common.filter.showingCount", {
+                            filtered: filteredItems.length,
+                            total: items.length,
+                        })}
+                    </span>
+                    {clearAction}
+                </>
             }
         >
-            <div className="space-y-4">
-                <div className="space-y-3">
-                    <TextField
-                        variant="outlined"
-                        type="search"
-                        icon={mdSearch}
-                        value={queryText}
-                        onValueChange={setQueryText}
-                        clearable
-                        placeholder={searchPlaceholder ?? `${t("common.filter.search")}…`}
-                    />
+            {/* Search and filters stay pinned to the top of the scrolling list. */}
+            <div className={cn("sticky top-0 z-10 space-y-3 border-b border-ar-line-faint bg-ar-layer-1 pb-4 pt-4", STICKY_BLEED)}>
+                <TextField
+                    variant="outlined"
+                    type="search"
+                    icon={mdSearch}
+                    value={queryText}
+                    onValueChange={setQueryText}
+                    clearable
+                    placeholder={searchPlaceholder ?? `${t("common.filter.search")}…`}
+                />
 
-                    {filterOptions && filterOptions.length > 0 && (
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap gap-1.5">
-                                <Chip
-                                    variant="filter"
-                                    selected={activeFilter === "all"}
-                                    onClick={() => setActiveFilter("all")}
-                                >
-                                    {t("items.categories.all")}
-                                </Chip>
-                                {filterOptions.map((opt) => (
-                                    <Chip
-                                        key={opt.value}
-                                        variant="filter"
-                                        selected={activeFilter === opt.value}
-                                        onClick={() => setActiveFilter(opt.value)}
-                                    >
-                                        {opt.label}
-                                    </Chip>
-                                ))}
-                            </div>
-                            <span className="type-label-s text-on-surface-variant tabular-nums">
-                                {t("common.filter.showingCount", {
-                                    filtered: filteredItems.length,
-                                    total: items.length,
-                                })}
-                            </span>
-                        </div>
-                    )}
-                </div>
+                {/* Filter tags in a picker are 28 tall, as in the filter panel (DESIGN.md 8.3). */}
+                {filterOptions && filterOptions.length > 0 && (
+                    <div className="flex flex-wrap gap-2 [&_button]:h-7 [&_button]:px-2.5">
+                        <Chip
+                            variant="filter"
+                            selected={activeFilter === "all"}
+                            onClick={() => setActiveFilter("all")}
+                        >
+                            {t("items.categories.all")}
+                        </Chip>
+                        {filterOptions.map((opt) => (
+                            <Chip
+                                key={opt.value}
+                                variant="filter"
+                                selected={activeFilter === opt.value}
+                                onClick={() => setActiveFilter(opt.value)}
+                            >
+                                {opt.label}
+                            </Chip>
+                        ))}
+                    </div>
+                )}
+            </div>
 
+            <div className="pt-4">
                 {filteredItems.length === 0 ? (
                     <EmptyState
                         icon={mdFilterAltOff}
@@ -164,28 +179,36 @@ export default function SelectorModal<T extends { id: number }>({
                         }
                     />
                 ) : (
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {filteredItems.map((item) => {
                             const isSelected = selectedId === item.id;
                             return (
                                 <button
                                     key={item.id}
                                     type="button"
+                                    aria-current={isSelected ? "true" : undefined}
                                     onClick={() => {
                                         onSelect(item);
                                         onClose();
                                     }}
                                     className={cn(
-                                        "state-layer focus-ring relative flex w-full cursor-pointer items-center justify-between gap-3 rounded-md3-lg p-3.5 text-left transition-colors",
+                                        // List row (DESIGN.md 8.10): rows change fill on hover instead of glowing;
+                                        // the focus ring sits inside so the scrolling list never clips it.
+                                        "relative flex min-h-[var(--ar-h-row)] w-full cursor-pointer items-center justify-between gap-3 rounded-ar-md border px-4 py-3 text-left text-ar-fg",
+                                        "transition-colors duration-ar-micro ease-ar-standard",
+                                        "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ar-fg",
                                         isSelected
-                                            ? "bg-secondary-container text-on-secondary-container ring-2 ring-primary"
-                                            : "bg-surface-container-low text-on-surface hover:bg-surface-container",
+                                            ? "border-ar-line bg-ar-layer-3"
+                                            : "border-ar-line-faint bg-transparent hover:bg-ar-layer-2",
                                     )}
                                 >
+                                    {isSelected && (
+                                        <span aria-hidden="true" className="absolute inset-y-2 left-0 w-0.5 rounded-ar-pill bg-ar-complementary" />
+                                    )}
                                     <div className="min-w-0 flex-1">{renderItem(item, isSelected)}</div>
                                     {isSelected && (
-                                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary">
-                                            <Icon path={mdCheck} size={16} />
+                                        <span className="flex size-6 shrink-0 items-center justify-center text-ar-fg">
+                                            <Icon path={mdCheck} size={20} />
                                         </span>
                                     )}
                                 </button>
@@ -194,6 +217,6 @@ export default function SelectorModal<T extends { id: number }>({
                     </div>
                 )}
             </div>
-        </Modal>
+        </Dialog>
     );
 }

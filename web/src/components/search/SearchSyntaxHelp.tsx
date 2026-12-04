@@ -36,15 +36,16 @@ export default function SearchSyntaxHelp({ fieldItems }: SearchSyntaxHelpProps) 
     const rows = [...baseRows, ...fieldItems];
 
     return (
-        <div className="space-y-2 rounded-md3-md bg-surface-container-high p-3.5 type-body-s text-on-surface">
-            <p className="mb-1 type-title-s text-on-surface">
-                {t("search.syntax.title")}
+        <div className="space-y-2.5 rounded-ar-md border border-ar-line-faint bg-ar-layer-3 p-4 text-ar-fg">
+            <p className="flex items-center gap-3 type-ar-h6 text-ar-fg">
+                <span className="shrink-0">{t("search.syntax.title")}</span>
+                <span aria-hidden="true" className="h-px min-w-6 flex-1 bg-ar-line" />
             </p>
             {rows.map((row, i) => (
                 <div key={i} className="flex items-baseline justify-between gap-3">
-                    <span className="text-on-surface-variant">{row.label}</span>
+                    <span className="type-ar-caption text-ar-fg-muted">{row.label}</span>
                     {row.example !== "" && (
-                        <code className="whitespace-nowrap font-mono text-[11px] text-primary">
+                        <code className="whitespace-nowrap rounded-ar-sm bg-ar-layer-4 px-1.5 py-0.5 type-ar-mono text-[11px] text-ar-fg">
                             {row.example}
                         </code>
                     )}

@@ -14,8 +14,14 @@ interface KeyboardShortcutsHelpProps {
     onClose: () => void;
 }
 
-const KBD_CLASS = "inline-flex min-w-[1.5rem] justify-center rounded-md3-xs border border-outline-variant px-1.5 type-label-s text-on-surface-variant";
-const SEP_CLASS = "mx-0.5 type-label-s text-outline";
+/* ==========================================================================
+   Shortcut list (DESIGN.md 8.8): two-part dialog, keycaps on the left and the
+   description on the right. The dialog's upper part is a cream card, where
+   keycaps are black with cream text (.ar-keycap--dark).
+   ========================================================================== */
+
+const KBD_CLASS = "ar-keycap ar-keycap--dark";
+const SEP_CLASS = "type-ar-caption text-ar-fg-muted";
 
 export default function KeyboardShortcutsHelp({ isOpen, onClose }: KeyboardShortcutsHelpProps) {
     const { t } = useI18n();
@@ -27,43 +33,52 @@ export default function KeyboardShortcutsHelp({ isOpen, onClose }: KeyboardShort
     })).filter((g) => g.shortcuts.length > 0);
 
     return (
-        <Dialog isOpen={isOpen} onClose={onClose} title={t("shortcuts.title")} size="md" syncHistory={false} bodyClassName="pb-4">
-            {groups.map((group) => (
-                <section key={group.category} className="mb-4 last:mb-0">
-                    <h3 className="mb-1 type-title-s text-primary">{t(group.titleKey)}</h3>
-                    <div className="divide-y divide-outline-variant">
-                        {group.shortcuts.map((shortcut) => (
-                            <div key={shortcut.id} className="flex items-center justify-between gap-3 py-2">
-                                <span className="type-body-m text-on-surface">{t(shortcut.descriptionKey)}</span>
-                                <div className="flex flex-wrap items-center justify-end gap-1">
-                                    {shortcut.combos.map((combo, comboIdx) => {
-                                        const steps = formatShortcutComboForDisplay(combo);
-                                        return (
-                                            <React.Fragment key={`${shortcut.id}-${combo}`}>
-                                                {comboIdx > 0 && <span className={SEP_CLASS}>{t("common.separator.or")}</span>}
-                                                {steps.map((stepKeys, stepIdx) => (
-                                                    <React.Fragment key={`${shortcut.id}-${combo}-step-${stepIdx}`}>
-                                                        {stepIdx > 0 && <span className={SEP_CLASS}>{t("common.separator.then")}</span>}
-                                                        {stepKeys.map((keyLabel, keyIdx) => (
-                                                            <React.Fragment key={`${shortcut.id}-${combo}-step-${stepIdx}-key-${keyIdx}`}>
-                                                                {keyIdx > 0 && <span className={SEP_CLASS}>+</span>}
-                                                                <kbd className={KBD_CLASS}>{keyLabel}</kbd>
-                                                            </React.Fragment>
-                                                        ))}
-                                                    </React.Fragment>
-                                                ))}
-                                            </React.Fragment>
-                                        );
-                                    })}
+        <Dialog isOpen={isOpen} onClose={onClose} title={t("shortcuts.title")} size="md" syncHistory={false}>
+            <div className="space-y-6">
+                {groups.map((group) => (
+                    <section key={group.category}>
+                        {/* Group header: text + rule */}
+                        <h3 className="mb-1 flex items-center gap-3 type-ar-h6 text-ar-accent-text">
+                            <span className="shrink-0">{t(group.titleKey)}</span>
+                            <span aria-hidden="true" className="h-px min-w-6 flex-1 bg-ar-line" />
+                        </h3>
+                        <div className="divide-y divide-ar-line-faint">
+                            {group.shortcuts.map((shortcut) => (
+                                <div
+                                    key={shortcut.id}
+                                    className="grid grid-cols-[minmax(7.5rem,40%)_minmax(0,1fr)] items-center gap-4 py-2.5"
+                                >
+                                    <div className="flex flex-wrap items-center gap-1">
+                                        {shortcut.combos.map((combo, comboIdx) => {
+                                            const steps = formatShortcutComboForDisplay(combo);
+                                            return (
+                                                <React.Fragment key={`${shortcut.id}-${combo}`}>
+                                                    {comboIdx > 0 && <span className={`mx-1 ${SEP_CLASS}`}>{t("common.separator.or")}</span>}
+                                                    {steps.map((stepKeys, stepIdx) => (
+                                                        <React.Fragment key={`${shortcut.id}-${combo}-step-${stepIdx}`}>
+                                                            {stepIdx > 0 && <span className={`mx-1 ${SEP_CLASS}`}>{t("common.separator.then")}</span>}
+                                                            {stepKeys.map((keyLabel, keyIdx) => (
+                                                                <React.Fragment key={`${shortcut.id}-${combo}-step-${stepIdx}-key-${keyIdx}`}>
+                                                                    {keyIdx > 0 && <span className={SEP_CLASS} aria-hidden="true">+</span>}
+                                                                    <kbd className={KBD_CLASS}>{keyLabel}</kbd>
+                                                                </React.Fragment>
+                                                            ))}
+                                                        </React.Fragment>
+                                                    ))}
+                                                </React.Fragment>
+                                            );
+                                        })}
+                                    </div>
+                                    <span className="type-ar-details text-ar-fg">{t(shortcut.descriptionKey)}</span>
                                 </div>
-                            </div>
-                        ))}
-                    </div>
-                </section>
-            ))}
-            <p className="mt-4 border-t border-outline-variant pt-3 text-center type-body-s text-on-surface-variant">
-                {t("shortcuts.footer")}
-            </p>
+                            ))}
+                        </div>
+                    </section>
+                ))}
+                <p className="border-t border-ar-line-faint pt-4 type-ar-caption text-ar-fg-muted">
+                    {t("shortcuts.footer")}
+                </p>
+            </div>
         </Dialog>
     );
 }
