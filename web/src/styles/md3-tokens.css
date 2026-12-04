@@ -272,7 +272,6 @@
     -webkit-backdrop-filter: var(--md3-glass-blur);
     backdrop-filter: var(--md3-glass-blur);
     box-shadow: var(--md3-glass-rim), var(--md3-glass-edge), var(--md3-glass-lift);
-    --md3-tf-label-bg: var(--md-sys-color-surface-card);
 }
 
 @utility glass-thick {
@@ -281,7 +280,6 @@
     -webkit-backdrop-filter: var(--md3-glass-blur-thick);
     backdrop-filter: var(--md3-glass-blur-thick);
     box-shadow: var(--md3-glass-rim), var(--md3-glass-edge), var(--md3-glass-lift);
-    --md3-tf-label-bg: var(--md-sys-color-surface-card);
 }
 
 /* Selected item on a glass pane. */

@@ -631,10 +631,10 @@
 @utility type-ar-mono { font-family: var(--ar-font-mono); line-height: var(--ar-lh-mono); font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* Durations as utilities: duration-ar-micro … duration-ar-swap. */
-@utility duration-ar-micro { transition-duration: var(--ar-dur-micro); }
-@utility duration-ar-fast { transition-duration: var(--ar-dur-fast); }
-@utility duration-ar-standard { transition-duration: var(--ar-dur-standard); }
-@utility duration-ar-swap { transition-duration: var(--ar-dur-swap); }
+@utility duration-ar-micro { --tw-duration: var(--ar-dur-micro); transition-duration: var(--ar-dur-micro); }
+@utility duration-ar-fast { --tw-duration: var(--ar-dur-fast); transition-duration: var(--ar-dur-fast); }
+@utility duration-ar-standard { --tw-duration: var(--ar-dur-standard); transition-duration: var(--ar-dur-standard); }
+@utility duration-ar-swap { --tw-duration: var(--ar-dur-swap); transition-duration: var(--ar-dur-swap); }
 
 /* ── Tailwind theme ───────────────────────────────────────────────────── */
 @theme inline {

@@ -8,14 +8,17 @@ import {
     Banner,
     Button,
     Chip,
-    EmptyState,
+    Icon,
     PageContainer,
     PageHeader,
-    SectionCard,
 } from "@/components/md3";
 import { mdFilterList, mdInfo, mdLayers, mdStorage } from "@/components/md3/icons";
 import { useI18n } from "@/contexts/I18nContext";
 import { useQuickFilter, useQuickFilterContext } from "@/contexts/QuickFilterContext";
+import { NAV_GROUP_LABEL_KEYS, findNavInfo } from "@/lib/navigation";
+
+/** Widths of the skeleton field rows in the reserved schema slot (decorative, no data). */
+const SCHEMA_SKELETON_ROWS = ["w-2/5", "w-3/5", "w-1/3", "w-1/2"] as const;
 
 interface ReservedModuleViewProps {
     moduleKey: "arcs" | "maps" | "traders" | "tracker";
@@ -24,6 +27,7 @@ interface ReservedModuleViewProps {
 
 export default function ReservedModuleView({ moduleKey, iconPath }: ReservedModuleViewProps) {
     const { t } = useI18n();
+    const groupLabelKey: string | undefined = NAV_GROUP_LABEL_KEYS[findNavInfo(`/${moduleKey}`)?.group.href ?? ""];
     const { open: openFilterDrawer, isDocked } = useQuickFilterContext();
     const [searchQuery, setSearchQuery] = useState("");
     const [activeTag, setActiveTag] = useState<string | null>(null);
@@ -65,6 +69,7 @@ export default function ReservedModuleView({ moduleKey, iconPath }: ReservedModu
             <PageContainer>
                 <div className="mx-auto max-w-5xl space-y-6">
                     <PageHeader
+                        eyebrow={groupLabelKey ? t(groupLabelKey) : undefined}
                         title={t(`navigation.items.${moduleKey}.label`)}
                         description={t(`navigation.items.${moduleKey}.description`)}
                         actions={
@@ -107,26 +112,58 @@ export default function ReservedModuleView({ moduleKey, iconPath }: ReservedModu
                         {t("common.placeholder.reservedDescription")}
                     </Banner>
 
-                    <SectionCard title={t("reservedPage.schemaTitle")} icon={mdStorage}>
-                        <p className="type-body-m text-on-surface-variant">
-                            {t(`reservedPage.${moduleKey}.schemaHint`)}
-                        </p>
-                    </SectionCard>
+                    {/* Reserved placeholder: dashed dark panel, no data until the module is connected. */}
+                    <section
+                        aria-labelledby={`reserved-${moduleKey}-title`}
+                        className="rounded-ar-lg border border-dashed border-ar-line bg-ar-layer-1 p-5 sm:p-8"
+                    >
+                        <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+                            <span className="flex size-14 shrink-0 items-center justify-center rounded-ar-pill bg-ar-control text-ar-control-fg">
+                                <Icon path={iconPath} size={28} />
+                            </span>
+                            <div className="min-w-0 flex-1 space-y-3">
+                                {/* Static "new content" marker: amber dot + label. */}
+                                <p className="inline-flex items-center gap-2 type-ar-h6 text-ar-accent-text">
+                                    <span aria-hidden="true" className="size-2.5 rounded-ar-pill bg-ar-complementary" />
+                                    {t("common.placeholder.badge")}
+                                </p>
+                                <h2 id={`reserved-${moduleKey}-title`} className="type-ar-h4 text-ar-fg">
+                                    {t(`navigation.items.${moduleKey}.label`)}
+                                </h2>
+                                <p className="max-w-3xl type-ar-body text-ar-fg-subtle">
+                                    {t(`reservedPage.${moduleKey}.schemaHint`)}
+                                </p>
+                                <div className="pt-1">
+                                    <Button
+                                        variant="tonal"
+                                        icon={mdLayers}
+                                        onClick={() => setIsSchemaModalOpen(true)}
+                                    >
+                                        {t("reservedPage.previewModalButton")}
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
 
-                    <EmptyState
-                        icon={iconPath}
-                        title={t(`navigation.items.${moduleKey}.label`)}
-                        description={t(`reservedPage.${moduleKey}.schemaHint`)}
-                        action={
-                            <Button
-                                variant="tonal"
-                                icon={mdLayers}
-                                onClick={() => setIsSchemaModalOpen(true)}
-                            >
-                                {t("reservedPage.previewModalButton")}
-                            </Button>
-                        }
-                    />
+                        {/* Schema slot: empty field rows show where the data contract will land. */}
+                        <div className="mt-6 border-t border-dashed border-ar-line pt-5">
+                            <h3 className="flex items-center gap-2 type-ar-h6 text-ar-fg-muted">
+                                <Icon path={mdStorage} size={16} />
+                                {t("reservedPage.schemaTitle")}
+                            </h3>
+                            <div aria-hidden="true" className="mt-3 grid gap-2 sm:grid-cols-2">
+                                {SCHEMA_SKELETON_ROWS.map((width, index) => (
+                                    <div
+                                        key={index}
+                                        className="flex h-[var(--ar-h-compact)] items-center gap-3 rounded-ar-md border border-dashed border-ar-line-faint px-3"
+                                    >
+                                        <span className="size-2 shrink-0 rounded-ar-pill bg-ar-layer-4" />
+                                        <span className={`h-1.5 rounded-ar-sm bg-ar-layer-3 ${width}`} />
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </section>
                 </div>
             </PageContainer>
 
@@ -138,10 +175,14 @@ export default function ReservedModuleView({ moduleKey, iconPath }: ReservedModu
                 size="md"
             >
                 <div className="space-y-4">
-                    <p className="type-body-m text-on-surface">
+                    <p className="type-ar-body text-ar-fg">
                         {t(`reservedPage.${moduleKey}.schemaHint`)}
                     </p>
-                    <pre className="overflow-x-auto rounded-md3-md bg-surface-container p-4 font-mono text-xs text-on-surface-variant">
+                    {/* Code block stays dark in both themes and on the cream dialog card. */}
+                    <pre
+                        data-surface="inverse"
+                        className="overflow-x-auto rounded-ar-md bg-ar-layer-1 p-4 font-mono text-xs leading-[var(--ar-lh-mono)] text-ar-fg-subtle"
+                    >
 {`// src/app/${moduleKey}/client.tsx — Ready for data hook
 interface Arcr${moduleKey.charAt(0).toUpperCase() + moduleKey.slice(1)}Entry {
   id: number;

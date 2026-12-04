@@ -10,8 +10,6 @@ import SearchSyntaxHelp from "@/components/search/SearchSyntaxHelp";
 import {
     Banner,
     Button,
-    Card,
-    Chip,
     EmptyState,
     Icon,
     LoadMore,
@@ -21,7 +19,6 @@ import {
     cn,
 } from "@/components/md3";
 import {
-    mdBackpack,
     mdFilterAltOff,
     mdFilterList,
     mdGridView,
@@ -36,9 +33,9 @@ import { useQuickFilter, useQuickFilterContext } from "@/contexts/QuickFilterCon
 import { useTheme } from "@/contexts/ThemeContext";
 import { usePageListShortcuts } from "@/hooks/usePageListShortcuts";
 import { useScrollRestore } from "@/hooks/useScrollRestore";
+import { NAV_GROUP_LABEL_KEYS, findNavInfo } from "@/lib/navigation";
 import {
     SAMPLE_CATALOG_ITEMS,
-    TIER_BADGE_CLASSES,
     type CatalogCategory,
     type RarityTier,
     type SampleCatalogEntry,
@@ -51,10 +48,12 @@ import {
     matchesSearchQuery,
     parseSearchQuery,
 } from "@/lib/searchQuery";
+import { CATEGORY_ICONS, ItemTile, RarityChip, TAG_TEXT, formatValue, formatWeight } from "./item-visuals";
 
 const ALL_CATEGORIES: CatalogCategory[] = ["weapon", "shield", "gadget", "material", "consumable"];
 const ALL_TIERS: RarityTier[] = [1, 2, 3, 4, 5];
 const ITEM_SEARCH_FIELDS = [FIELD_ID, FIELD_TIER, FIELD_WEIGHT, FIELD_VALUE];
+const ITEMS_GROUP_LABEL_KEY: string | undefined = NAV_GROUP_LABEL_KEYS[findNavInfo("/items")?.group.href ?? ""];
 
 function ItemsCatalogContent() {
     const { locale, t } = useI18n();
@@ -285,7 +284,7 @@ function ItemsCatalogContent() {
             </FilterSection>
 
             <FilterSection label={t("items.options.label")}>
-                <div className="space-y-1">
+                <div className="space-y-2">
                     <FilterToggle
                         selected={craftableOnly}
                         onClick={() => {
@@ -326,11 +325,15 @@ function ItemsCatalogContent() {
 
     useQuickFilter(t("common.filter.title"), filterPanelNode, [filterPanelNode]);
 
+    const tierLabel = (tier: RarityTier) => t(`items.tiers.t${tier}`);
+    const categoryLabel = (cat: CatalogCategory) => t(`items.categories.${cat}`);
+
     return (
         <MainLayout>
             <PageContainer>
                 <div ref={listRootRef} className="mx-auto max-w-6xl space-y-6">
                     <PageHeader
+                        eyebrow={ITEMS_GROUP_LABEL_KEY ? t(ITEMS_GROUP_LABEL_KEY) : undefined}
                         title={t("items.title")}
                         description={t("items.subtitle")}
                         actions={
@@ -362,9 +365,9 @@ function ItemsCatalogContent() {
                         {t("common.placeholder.reservedDescription")}
                     </Banner>
 
-                    {/* Active status bar */}
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="type-label-m text-on-surface-variant tabular-nums">
+                    {/* Result count bar */}
+                    <div className="flex min-h-[var(--ar-h-compact)] flex-wrap items-center justify-between gap-2 border-b border-ar-line-faint pb-2">
+                        <span className="type-ar-h6 tabular-nums text-ar-fg-muted">
                             {t("common.filter.showingCount", {
                                 filtered: filteredItems.length,
                                 total: SAMPLE_CATALOG_ITEMS.length,
@@ -389,99 +392,98 @@ function ItemsCatalogContent() {
                             }
                         />
                     ) : viewMode === "grid" ? (
-                        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                        /* Inventory grid: square item tiles with a caption under each.
+                           Gaps stay ≥ 16px so neighbouring hover glows (4px out) never touch. */
+                        <ul
+                            className={cn(
+                                "grid gap-x-4 gap-y-6",
+                                compactDensity
+                                    ? "grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))]"
+                                    : "grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]",
+                            )}
+                        >
                             {visibleItems.map((entry) => (
-                                <Card
-                                    key={entry.id}
-                                    variant="filled"
-                                    interactive
-                                    data-shortcut-item="true"
-                                    onClick={() => setInspectedEntry(entry)}
-                                    className={cn(
-                                        "group flex flex-col justify-between text-left",
-                                        compactDensity ? "gap-2.5 p-3.5" : "gap-4 p-5",
-                                    )}
-                                >
-                                    <div className="space-y-2.5">
-                                        <div className="flex items-center justify-between gap-2">
-                                            <span className="font-mono text-xs text-on-surface-variant">
-                                                #{entry.id} · {entry.code}
-                                            </span>
-                                            <span
-                                                className={cn(
-                                                    "rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold",
-                                                    TIER_BADGE_CLASSES[entry.tier],
-                                                )}
-                                            >
-                                                T{entry.tier}
-                                            </span>
-                                        </div>
-
-                                        <h3 className="type-title-m text-on-surface transition-colors group-hover:text-primary">
-                                            {entry.names[locale]}
-                                        </h3>
-
-                                        <div className="flex flex-wrap gap-1.5">
-                                            <Chip variant="suggestion">
-                                                {t(`items.categories.${entry.category}`)}
-                                            </Chip>
-                                            {entry.craftable && (
-                                                <Chip variant="suggestion">
-                                                    {t("items.fields.craftable")}
-                                                </Chip>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    <div className="flex items-center justify-between border-t border-outline-variant/60 pt-3 font-mono text-xs text-on-surface-variant">
-                                        <span>{entry.weightKg.toFixed(1)} kg</span>
-                                        <span>¤ {entry.salvageValue.toLocaleString()}</span>
-                                    </div>
-                                </Card>
-                            ))}
-                        </div>
-                    ) : (
-                        <div className="space-y-2">
-                            {visibleItems.map((entry) => (
-                                <Card
-                                    key={entry.id}
-                                    variant="filled"
-                                    interactive
-                                    data-shortcut-item="true"
-                                    onClick={() => setInspectedEntry(entry)}
-                                    className="group flex flex-col justify-between gap-3 p-4 text-left sm:flex-row sm:items-center"
-                                >
-                                    <div className="flex min-w-0 items-center gap-3.5">
-                                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md3-md bg-secondary-container text-on-secondary-container">
-                                            <Icon path={mdBackpack} size={20} />
-                                        </span>
-                                        <div className="min-w-0">
-                                            <div className="flex items-center gap-2">
-                                                <span className="font-mono text-xs text-on-surface-variant">
-                                                    #{entry.id}
-                                                </span>
-                                                <span
-                                                    className={cn(
-                                                        "rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold",
-                                                        TIER_BADGE_CLASSES[entry.tier],
-                                                    )}
-                                                >
-                                                    T{entry.tier}
-                                                </span>
-                                            </div>
-                                            <div className="truncate type-title-m text-on-surface group-hover:text-primary">
+                                <li key={entry.id} className="min-w-0">
+                                    <button
+                                        type="button"
+                                        data-shortcut-item="true"
+                                        onClick={() => setInspectedEntry(entry)}
+                                        className="ar-glow flex w-full min-w-0 flex-col gap-2 rounded-ar-md text-left text-ar-fg"
+                                    >
+                                        <ItemTile entry={entry} fluid />
+                                        <span className="flex min-w-0 flex-col gap-1 px-0.5 pb-0.5">
+                                            <span className="line-clamp-2 min-h-[2.8em] type-ar-details font-bold text-ar-fg">
                                                 {entry.names[locale]}
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex shrink-0 items-center gap-4 font-mono text-xs text-on-surface-variant">
-                                        <span>{t(`items.categories.${entry.category}`)}</span>
-                                        <span>{entry.weightKg.toFixed(1)} kg</span>
-                                        <span className="text-primary">¤ {entry.salvageValue.toLocaleString()}</span>
-                                    </div>
-                                </Card>
+                                            </span>
+                                            <span className="flex items-center justify-between gap-2 type-ar-caption text-ar-fg-muted">
+                                                <span className="inline-flex min-w-0 items-center gap-1">
+                                                    <Icon path={CATEGORY_ICONS[entry.category]} size={14} />
+                                                    <span className="truncate">{categoryLabel(entry.category)}</span>
+                                                </span>
+                                                <span className="shrink-0 font-mono font-bold tabular-nums text-ar-fg-subtle">
+                                                    {formatValue(entry.salvageValue)}
+                                                </span>
+                                            </span>
+                                        </span>
+                                        <span className="ar-glow-fx" aria-hidden="true" />
+                                    </button>
+                                </li>
                             ))}
+                        </ul>
+                    ) : (
+                        /* List rows (DESIGN.md 8.10): 1px faint separators, hover tints the row,
+                           no glow. Numbers sit in right-aligned Mono columns. */
+                        <div className="rounded-ar-lg border border-ar-line-faint bg-ar-layer-1 p-1">
+                            {/* Column labels: visual only, every row button carries its own text. */}
+                            <div
+                                aria-hidden="true"
+                                className="hidden grid-cols-[2.5rem_minmax(0,1fr)_8.5rem_7.5rem_5rem_6.5rem] items-center gap-x-3 border-b border-ar-line-faint px-3 pb-2 pt-1.5 type-ar-h6 text-ar-fg-muted sm:grid"
+                            >
+                                <span />
+                                <span />
+                                <span>{t("items.fields.tier")}</span>
+                                <span>{t("items.fields.category")}</span>
+                                <span className="text-right">{t("items.fields.weight")}</span>
+                                <span className="text-right">{t("items.fields.value")}</span>
+                            </div>
+                            <ul className="divide-y divide-ar-line-faint">
+                                {visibleItems.map((entry) => (
+                                    <li key={entry.id}>
+                                        <button
+                                            type="button"
+                                            data-shortcut-item="true"
+                                            onClick={() => setInspectedEntry(entry)}
+                                            className="grid min-h-[var(--ar-h-row)] w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-ar-md px-3 py-2 text-left text-ar-fg transition-colors duration-ar-micro ease-ar-standard hover:bg-ar-layer-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ar-fg sm:grid-cols-[2.5rem_minmax(0,1fr)_8.5rem_7.5rem_5rem_6.5rem]"
+                                        >
+                                            <ItemTile entry={entry} bar={false} className="size-10" />
+                                            <span className="min-w-0">
+                                                <span className="block truncate type-ar-details font-bold">
+                                                    {entry.names[locale]}
+                                                </span>
+                                                <span className="mt-0.5 flex min-w-0 items-center gap-2">
+                                                    <span className="truncate font-mono text-xs font-bold tabular-nums text-ar-fg-muted">
+                                                        #{entry.id} · {entry.code}
+                                                    </span>
+                                                    <RarityChip tier={entry.tier} label={tierLabel(entry.tier)} className="sm:hidden" />
+                                                </span>
+                                            </span>
+                                            <span className="hidden sm:block">
+                                                <RarityChip tier={entry.tier} label={tierLabel(entry.tier)} />
+                                            </span>
+                                            <span className="hidden min-w-0 items-center gap-1.5 type-ar-caption text-ar-fg-subtle sm:inline-flex">
+                                                <Icon path={CATEGORY_ICONS[entry.category]} size={16} className="text-ar-fg-muted" />
+                                                <span className="truncate">{categoryLabel(entry.category)}</span>
+                                            </span>
+                                            <span className="hidden text-right font-mono text-sm font-bold tabular-nums text-ar-fg-subtle sm:block">
+                                                {formatWeight(entry.weightKg)}
+                                            </span>
+                                            <span className="text-right font-mono text-sm font-bold tabular-nums text-ar-fg">
+                                                {formatValue(entry.salvageValue)}
+                                            </span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
                         </div>
                     )}
 
@@ -497,81 +499,20 @@ function ItemsCatalogContent() {
                 </div>
             </PageContainer>
 
-            {/* Universal Detail Modal */}
+            {/* Universal Detail Modal: laid out as an item tooltip card
+                (tags → name → description → data rows → value bar). */}
             <Modal
                 isOpen={Boolean(inspectedEntry)}
                 onClose={() => setInspectedEntry(null)}
                 title={inspectedEntry ? inspectedEntry.names[locale] : ""}
                 subtitle={t("items.detailModal.subtitle")}
                 size="lg"
-            >
-                {inspectedEntry && (
-                    <div className="space-y-5">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span
-                                className={cn(
-                                    "rounded-full px-3 py-1 font-mono text-xs font-semibold",
-                                    TIER_BADGE_CLASSES[inspectedEntry.tier],
-                                )}
-                            >
-                                {t(`items.tiers.t${inspectedEntry.tier}`)}
-                            </span>
-                            <span className="rounded-full bg-surface-container-highest px-3 py-1 font-mono text-xs text-on-surface-variant">
-                                #{inspectedEntry.id} · {inspectedEntry.code}
-                            </span>
-                            <span className="rounded-full bg-secondary-container px-3 py-1 type-label-m text-on-secondary-container">
-                                {t("common.placeholder.sampleBadge")}
-                            </span>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                            <div className="rounded-md3-md bg-surface-container p-3">
-                                <div className="type-label-s text-on-surface-variant">{t("items.fields.category")}</div>
-                                <div className="mt-1 type-title-s text-on-surface">
-                                    {t(`items.categories.${inspectedEntry.category}`)}
-                                </div>
-                            </div>
-                            <div className="rounded-md3-md bg-surface-container p-3">
-                                <div className="type-label-s text-on-surface-variant">{t("items.fields.weight")}</div>
-                                <div className="mt-1 font-mono type-title-s text-on-surface">
-                                    {inspectedEntry.weightKg.toFixed(1)} kg
-                                </div>
-                            </div>
-                            <div className="rounded-md3-md bg-surface-container p-3">
-                                <div className="type-label-s text-on-surface-variant">{t("items.fields.value")}</div>
-                                <div className="mt-1 font-mono type-title-s text-primary">
-                                    ¤ {inspectedEntry.salvageValue.toLocaleString()}
-                                </div>
-                            </div>
-                            <div className="rounded-md3-md bg-surface-container p-3">
-                                <div className="type-label-s text-on-surface-variant">{t("items.fields.craftable")}</div>
-                                <div className="mt-1 type-title-s text-on-surface">
-                                    {inspectedEntry.craftable ? t("items.fields.yes") : t("items.fields.no")}
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="rounded-md3-lg bg-surface-container p-4">
-                            <div className="type-label-m text-on-surface-variant">{t("items.fields.notes")}</div>
-                            <p className="mt-1.5 type-body-m text-on-surface">
-                                {inspectedEntry.schemaNotes[locale]}
-                            </p>
-                            <div className="mt-3 flex flex-wrap gap-1.5">
-                                {inspectedEntry.tags.map((tag) => (
-                                    <span
-                                        key={tag}
-                                        className="rounded-md3-xs bg-surface-container-highest px-2 py-0.5 font-mono text-xs text-on-surface-variant"
-                                    >
-                                        #{tag}
-                                    </span>
-                                ))}
-                            </div>
-                        </div>
-
-                        <div className="flex flex-wrap justify-end gap-2.5 pt-1">
+                actions={
+                    inspectedEntry && (
+                        <>
                             <Button
-                                variant="outlined"
-                                size="s"
+                                variant="elevated"
+                                size="m"
                                 icon={mdImage}
                                 onClick={() => setIsImageModalOpen(true)}
                             >
@@ -580,12 +521,97 @@ function ItemsCatalogContent() {
                             <Button
                                 href="/loadout"
                                 variant="filled"
-                                size="s"
+                                size="m"
                                 icon={mdTune}
                             >
                                 {t("items.detailModal.equipInLoadout")}
                             </Button>
+                        </>
+                    )
+                }
+            >
+                {inspectedEntry && (
+                    <div className="space-y-5">
+                        <div className="flex items-start gap-4">
+                            <ItemTile entry={inspectedEntry} />
+                            <div className="min-w-0 flex-1 space-y-2">
+                                <RarityChip
+                                    tier={inspectedEntry.tier}
+                                    label={tierLabel(inspectedEntry.tier)}
+                                    category={{ id: inspectedEntry.category, label: categoryLabel(inspectedEntry.category) }}
+                                    className="flex-wrap"
+                                />
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="inline-flex h-[var(--ar-h-tag)] items-center rounded-ar-xs border border-ar-line px-1.5 font-mono text-xs font-bold tabular-nums text-ar-fg-muted">
+                                        #{inspectedEntry.id} · {inspectedEntry.code}
+                                    </span>
+                                    <span className={`inline-flex h-[var(--ar-h-tag)] items-center rounded-ar-xs bg-ar-accent-tint px-1.5 text-ar-accent-text ${TAG_TEXT}`}>
+                                        {t("common.placeholder.sampleBadge")}
+                                    </span>
+                                </div>
+                            </div>
                         </div>
+
+                        <section aria-labelledby="item-detail-notes" className="space-y-1.5">
+                            <h3 id="item-detail-notes" className="type-ar-h6 text-ar-fg-muted">
+                                {t("items.fields.notes")}
+                            </h3>
+                            <p className="type-ar-body text-ar-fg">
+                                {inspectedEntry.schemaNotes[locale]}
+                            </p>
+                            <ul className="flex flex-wrap gap-1.5 pt-1">
+                                {inspectedEntry.tags.map((tag) => (
+                                    <li
+                                        key={tag}
+                                        className="inline-flex h-[var(--ar-h-tag)] items-center rounded-ar-xs bg-ar-layer-3 px-1.5 font-mono text-xs font-bold text-ar-fg-subtle"
+                                    >
+                                        #{tag}
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+
+                        <dl className="divide-y divide-ar-line border-y border-ar-line">
+                            <div className="flex items-center justify-between gap-4 py-2.5">
+                                <dt className="type-ar-h6 text-ar-fg-muted">{t("items.fields.category")}</dt>
+                                <dd className="inline-flex items-center gap-1.5 type-ar-details font-bold text-ar-fg">
+                                    <Icon path={CATEGORY_ICONS[inspectedEntry.category]} size={16} />
+                                    {categoryLabel(inspectedEntry.category)}
+                                </dd>
+                            </div>
+                            <div className="flex items-center justify-between gap-4 py-2.5">
+                                <dt className="type-ar-h6 text-ar-fg-muted">{t("items.fields.stackSize")}</dt>
+                                <dd className="font-mono text-sm font-bold tabular-nums text-ar-fg">
+                                    ×{inspectedEntry.stackSize}
+                                </dd>
+                            </div>
+                            <div className="flex items-center justify-between gap-4 py-2.5">
+                                <dt className="type-ar-h6 text-ar-fg-muted">{t("items.fields.craftable")}</dt>
+                                <dd className="type-ar-details font-bold text-ar-fg">
+                                    {inspectedEntry.craftable ? t("items.fields.yes") : t("items.fields.no")}
+                                </dd>
+                            </div>
+                        </dl>
+
+                        {/* Value bar: the dark strip at the foot of an item tooltip. */}
+                        <div
+                            data-surface="inverse"
+                            className="grid grid-cols-2 divide-x divide-ar-line-faint rounded-ar-md bg-ar-bg"
+                        >
+                            <div className="px-4 py-3">
+                                <div className="type-ar-h6 text-ar-fg-muted">{t("items.fields.weight")}</div>
+                                <div className="mt-1 font-mono text-lg font-bold tabular-nums text-ar-fg">
+                                    {formatWeight(inspectedEntry.weightKg)}
+                                </div>
+                            </div>
+                            <div className="px-4 py-3 text-right">
+                                <div className="type-ar-h6 text-ar-fg-muted">{t("items.fields.value")}</div>
+                                <div className="mt-1 font-mono text-lg font-bold tabular-nums text-ar-fg">
+                                    {formatValue(inspectedEntry.salvageValue)}
+                                </div>
+                            </div>
+                        </div>
+
                     </div>
                 )}
             </Modal>

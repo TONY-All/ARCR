@@ -3,19 +3,17 @@
 import React, { useMemo, useState } from "react";
 import SelectorModal from "@/components/common/SelectorModal";
 import MainLayout from "@/components/MainLayout";
+import { ItemTile, RarityChip, formatValue, formatWeight } from "@/app/items/item-visuals";
 import {
     Banner,
     Button,
-    Card,
     Icon,
     PageContainer,
     PageHeader,
-    SectionCard,
     cn,
 } from "@/components/md3";
 import {
     mdAdd,
-    mdBackpack,
     mdClose,
     mdInfo,
     mdRestartAlt,
@@ -23,10 +21,11 @@ import {
 } from "@/components/md3/icons";
 import { useI18n } from "@/contexts/I18nContext";
 import { useTheme } from "@/contexts/ThemeContext";
+import { NAV_GROUP_LABEL_KEYS, findNavInfo } from "@/lib/navigation";
 import {
     SAMPLE_CATALOG_ITEMS,
-    TIER_BADGE_CLASSES,
     type LoadoutSlotKind,
+    type RarityTier,
     type SampleCatalogEntry,
 } from "@/lib/sample-catalog";
 import { FIELD_ID, FIELD_TIER, FIELD_VALUE, FIELD_WEIGHT } from "@/lib/searchQuery";
@@ -43,6 +42,7 @@ const SLOT_DEFINITIONS: { key: SlotKey; kind: LoadoutSlotKind }[] = [
 ];
 
 const SELECTOR_FIELDS = [FIELD_ID, FIELD_TIER, FIELD_WEIGHT, FIELD_VALUE];
+const LOADOUT_GROUP_LABEL_KEY: string | undefined = NAV_GROUP_LABEL_KEYS[findNavInfo("/loadout")?.group.href ?? ""];
 
 export default function LoadoutClient() {
     const { locale, t } = useI18n();
@@ -67,11 +67,20 @@ export default function LoadoutClient() {
     const totalWeight = equippedEntries.reduce((acc, e) => acc + e.weightKg, 0);
     const totalValue = equippedEntries.reduce((acc, e) => acc + e.salvageValue, 0);
 
+    const tierLabel = (tier: RarityTier) => t(`items.tiers.t${tier}`);
+    const removeSlot = (key: SlotKey) =>
+        setLoadout((prev) => {
+            const next = { ...prev };
+            delete next[key];
+            return next;
+        });
+
     return (
         <MainLayout>
             <PageContainer>
                 <div className="mx-auto max-w-5xl space-y-6">
                     <PageHeader
+                        eyebrow={LOADOUT_GROUP_LABEL_KEY ? t(LOADOUT_GROUP_LABEL_KEY) : undefined}
                         title={t("loadout.title")}
                         description={t("loadout.subtitle")}
                         actions={
@@ -91,117 +100,127 @@ export default function LoadoutClient() {
                         {t("common.placeholder.reservedDescription")}
                     </Banner>
 
-                    {/* Summary Card */}
-                    <SectionCard title={t("loadout.summaryTitle")} icon={mdTune}>
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                            <div className="rounded-md3-md bg-surface-container p-4">
-                                <div className="type-label-m text-on-surface-variant">{t("loadout.filledSlots")}</div>
-                                <div className="mt-1 font-mono type-headline-s text-on-surface">
-                                    {equippedEntries.length} / {SLOT_DEFINITIONS.length}
-                                </div>
+                    {/* Totals panel: dark panel, large Mono figures. */}
+                    <section
+                        aria-labelledby="loadout-summary-title"
+                        className="rounded-ar-lg border border-ar-line-faint bg-ar-layer-1 p-5 sm:p-6"
+                    >
+                        <h2 id="loadout-summary-title" className="flex items-center gap-2 type-ar-h6 text-ar-accent-text">
+                            <Icon path={mdTune} size={20} />
+                            {t("loadout.summaryTitle")}
+                        </h2>
+                        <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-3 sm:divide-x sm:divide-ar-line-faint">
+                            <div className="min-w-0">
+                                <dt className="type-ar-h6 text-ar-fg-muted">{t("loadout.filledSlots")}</dt>
+                                <dd className="mt-1">
+                                    <span className="font-mono text-[length:var(--ar-text-h2)] font-bold leading-[var(--ar-lh-mono)] tabular-nums text-ar-fg">
+                                        {equippedEntries.length}/{SLOT_DEFINITIONS.length}
+                                    </span>
+                                    {/* Slot meter: one segment per slot. */}
+                                    <span aria-hidden="true" className="mt-2 flex gap-1">
+                                        {SLOT_DEFINITIONS.map(({ key }) => (
+                                            <span
+                                                key={key}
+                                                className={cn(
+                                                    "h-1.5 flex-1 rounded-ar-sm",
+                                                    loadout[key] ? "bg-ar-fg" : "bg-ar-layer-4",
+                                                )}
+                                            />
+                                        ))}
+                                    </span>
+                                </dd>
                             </div>
-                            <div className="rounded-md3-md bg-surface-container p-4">
-                                <div className="type-label-m text-on-surface-variant">{t("loadout.totalWeight")}</div>
-                                <div className="mt-1 font-mono type-headline-s text-on-surface">
-                                    {totalWeight.toFixed(1)} kg
-                                </div>
+                            <div className="min-w-0 sm:pl-6">
+                                <dt className="type-ar-h6 text-ar-fg-muted">{t("loadout.totalWeight")}</dt>
+                                <dd className="mt-1 font-mono text-[length:var(--ar-text-h2)] font-bold leading-[var(--ar-lh-mono)] tabular-nums text-ar-fg">
+                                    {formatWeight(totalWeight)}
+                                </dd>
                             </div>
-                            <div className="rounded-md3-md bg-surface-container p-4">
-                                <div className="type-label-m text-on-surface-variant">{t("loadout.totalValue")}</div>
-                                <div className="mt-1 font-mono type-headline-s text-primary">
-                                    ¤ {totalValue.toLocaleString()}
-                                </div>
+                            <div className="min-w-0 sm:pl-6">
+                                <dt className="type-ar-h6 text-ar-fg-muted">{t("loadout.totalValue")}</dt>
+                                <dd className="mt-1 font-mono text-[length:var(--ar-text-h2)] font-bold leading-[var(--ar-lh-mono)] tabular-nums text-ar-fg">
+                                    {formatValue(totalValue)}
+                                </dd>
                             </div>
-                        </div>
-                    </SectionCard>
+                        </dl>
+                    </section>
 
-                    {/* Loadout Slots Grid */}
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {/* Loadout slots: each slot is a panel holding one item tile. */}
+                    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         {SLOT_DEFINITIONS.map(({ key }) => {
                             const equipped = loadout[key];
-                            // The tile is a <div> so its own remove button can live inside it:
-                            // a button may not nest another interactive element.
+                            const slotLabel = t(`loadout.slots.${key}`);
+                            // The panel is not a button so its own remove button can live inside it:
+                            // a button may not nest another interactive element. It must not clip
+                            // either (no overflow-hidden): the select button's hover glow sits 4px out.
                             return (
-                                <Card
+                                <li
                                     key={key}
-                                    variant={equipped ? "filled" : "outlined"}
-                                    className="flex min-h-[10rem] flex-col justify-between gap-1 p-2"
+                                    className={cn(
+                                        "flex flex-col gap-3 rounded-ar-lg p-3",
+                                        equipped
+                                            ? "border border-ar-line-faint bg-ar-layer-1"
+                                            : "border border-dashed border-ar-line",
+                                    )}
                                 >
+                                    <div className="flex min-h-[var(--ar-h-tag)] items-center justify-between gap-2 px-1">
+                                        <span className="truncate type-ar-h6 text-ar-fg-muted">{slotLabel}</span>
+                                        {equipped && <RarityChip tier={equipped.tier} label={tierLabel(equipped.tier)} />}
+                                    </div>
+
                                     <button
                                         type="button"
                                         onClick={() => setActiveSlotKey(key)}
                                         aria-label={
                                             equipped
-                                                ? `${t("loadout.replaceAction")}: ${t(`loadout.slots.${key}`)}`
-                                                : `${t("loadout.selectPrompt")}: ${t(`loadout.slots.${key}`)}`
+                                                ? `${t("loadout.replaceAction")}: ${slotLabel}`
+                                                : `${t("loadout.selectPrompt")}: ${slotLabel}`
                                         }
-                                        className="state-layer focus-ring flex w-full flex-col gap-4 rounded-md3-lg p-3 text-left"
+                                        className="ar-glow flex w-full items-center gap-3 rounded-ar-md p-1 text-left text-ar-fg"
                                     >
-                                        <div className="flex w-full items-center justify-between gap-2">
-                                            <span className="type-label-l text-on-surface-variant">
-                                                {t(`loadout.slots.${key}`)}
-                                            </span>
-                                            {equipped ? (
-                                                <span
-                                                    className={cn(
-                                                        "rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold",
-                                                        TIER_BADGE_CLASSES[equipped.tier],
-                                                    )}
-                                                >
-                                                    T{equipped.tier}
-                                                </span>
-                                            ) : (
-                                                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-container-high text-on-surface-variant">
-                                                    <Icon path={mdAdd} size={18} />
-                                                </span>
-                                            )}
-                                        </div>
-
                                         {equipped ? (
-                                            <div className="space-y-3">
-                                                <div>
-                                                    <div className="font-mono text-xs text-on-surface-variant">
-                                                        #{equipped.id} · {equipped.code}
-                                                    </div>
-                                                    <div className="mt-0.5 type-title-m text-on-surface">
-                                                        {equipped.names[locale]}
-                                                    </div>
-                                                </div>
-                                                <div className="flex items-center border-t border-outline-variant/60 pt-2.5 font-mono text-xs text-on-surface-variant">
-                                                    <span>{equipped.weightKg.toFixed(1)} kg · ¤ {equipped.salvageValue}</span>
-                                                </div>
-                                            </div>
+                                            <ItemTile entry={equipped} />
                                         ) : (
-                                            <div className="flex items-center gap-2 type-body-m text-primary">
-                                                <Icon path={mdBackpack} size={18} />
-                                                <span>{t("loadout.selectPrompt")}</span>
-                                            </div>
+                                            <span className="ar-item-tile ar-item-tile--empty" />
                                         )}
+                                        {equipped ? (
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block truncate font-mono text-xs font-bold tabular-nums text-ar-fg-muted">
+                                                    #{equipped.id} · {equipped.code}
+                                                </span>
+                                                <span className="mt-0.5 line-clamp-2 type-ar-details font-bold">
+                                                    {equipped.names[locale]}
+                                                </span>
+                                            </span>
+                                        ) : (
+                                            <span className="inline-flex min-w-0 flex-1 items-center gap-1.5 type-ar-button text-ar-fg-subtle">
+                                                <Icon path={mdAdd} size={20} />
+                                                <span className="truncate">{t("loadout.selectPrompt")}</span>
+                                            </span>
+                                        )}
+                                        <span className="ar-glow-fx" aria-hidden="true" />
                                     </button>
 
                                     {equipped && (
-                                        <div className="flex justify-end px-1 pb-1">
+                                        <div className="mt-auto flex items-center justify-between gap-2 border-t border-ar-line-faint px-1 pt-2">
+                                            <span className="truncate font-mono text-xs font-bold tabular-nums text-ar-fg-subtle">
+                                                {formatWeight(equipped.weightKg)} · {formatValue(equipped.salvageValue)}
+                                            </span>
                                             <Button
                                                 variant="text"
                                                 size="xs"
                                                 color="error"
                                                 icon={mdClose}
-                                                onClick={() =>
-                                                    setLoadout((prev) => {
-                                                        const next = { ...prev };
-                                                        delete next[key];
-                                                        return next;
-                                                    })
-                                                }
+                                                onClick={() => removeSlot(key)}
                                             >
                                                 {t("loadout.removeAction")}
                                             </Button>
                                         </div>
                                     )}
-                                </Card>
+                                </li>
                             );
                         })}
-                    </div>
+                    </ul>
                 </div>
             </PageContainer>
 
@@ -249,24 +268,34 @@ export default function LoadoutClient() {
                     { value: "5", label: "T5" },
                 ]}
                 matchesFilterOption={(item, filterVal) => String(item.tier) === filterVal}
-                renderItem={(item) => (
-                    <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs text-on-surface-variant">#{item.id}</span>
+                renderItem={(item, isSelected) => (
+                    // Rendered inside SelectorModal's own button: no interactive children, and
+                    // the name follows the row's text color so the selected fill stays readable.
+                    <span className="flex min-w-0 items-center gap-3">
+                        <ItemTile entry={item} bar={false} className="size-12" />
+                        <span className="min-w-0 flex-1 space-y-1">
+                            <span className="flex items-center gap-2">
+                                <span
+                                    className={cn(
+                                        "font-mono text-xs font-bold tabular-nums",
+                                        !isSelected && "text-ar-fg-muted",
+                                    )}
+                                >
+                                    #{item.id}
+                                </span>
+                                <RarityChip tier={item.tier} label={tierLabel(item.tier)} />
+                            </span>
+                            <span className="block truncate type-ar-details font-bold">{item.names[locale]}</span>
                             <span
                                 className={cn(
-                                    "rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold",
-                                    TIER_BADGE_CLASSES[item.tier],
+                                    "block font-mono text-xs font-bold tabular-nums",
+                                    !isSelected && "text-ar-fg-muted",
                                 )}
                             >
-                                T{item.tier}
+                                {formatWeight(item.weightKg)} · {formatValue(item.salvageValue)}
                             </span>
-                        </div>
-                        <div className="truncate type-title-s">{item.names[locale]}</div>
-                        <div className="font-mono text-xs text-on-surface-variant">
-                            {item.weightKg.toFixed(1)} kg · ¤ {item.salvageValue.toLocaleString()}
-                        </div>
-                    </div>
+                        </span>
+                    </span>
                 )}
             />
         </MainLayout>

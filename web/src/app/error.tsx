@@ -1,10 +1,11 @@
 "use client";
 
 import React from "react";
-import { Button, Icon } from "@/components/md3";
-import { mdErrorFill, mdRefresh } from "@/components/md3/icons";
+import { Button } from "@/components/md3";
+import { mdRefresh } from "@/components/md3/icons";
 import { useI18n } from "@/contexts/I18nContext";
 
+/* Error boundary (DESIGN.md 9.2): the 404 layout with a mono error code. */
 export default function Error({
     reset,
 }: {
@@ -14,24 +15,24 @@ export default function Error({
     const { t } = useI18n();
 
     return (
-        <div className="flex min-h-screen flex-col items-center justify-center gap-6 p-8 text-center">
-            <span className="flex h-16 w-16 items-center justify-center rounded-md3-xl bg-error-container text-on-error-container">
-                <Icon path={mdErrorFill} size={32} />
-            </span>
-            <div className="flex flex-col gap-2">
-                <h2 className="type-headline-s text-on-surface">{t("common.errorBoundary.title")}</h2>
-                <p className="mx-auto max-w-md type-body-l text-on-surface-variant">
-                    {t("common.errorBoundary.description")}
-                </p>
-            </div>
-            <div className="flex flex-wrap justify-center gap-3">
+        <section
+            aria-labelledby="error-title"
+            className="flex min-h-screen flex-col items-center justify-center gap-4 p-8 text-center animate-fade-in"
+        >
+            {/* A code-style label, like the 404 page's status code; not prose. */}
+            <p className="font-mono text-[calc(160px*var(--ar-scale))] font-bold leading-none text-ar-fg-muted">ERR</p>
+            <h1 id="error-title" className="type-ar-h2 text-ar-fg">
+                {t("common.errorBoundary.title")}
+            </h1>
+            <p className="mx-auto max-w-md type-ar-body text-ar-fg-subtle">{t("common.errorBoundary.description")}</p>
+            <div className="flex flex-wrap justify-center gap-4 pt-4">
                 <Button variant="filled" size="m" icon={mdRefresh} onClick={() => window.location.reload()}>
                     {t("common.errorBoundary.refreshPage")}
                 </Button>
-                <Button variant="outlined" size="m" onClick={reset}>
+                <Button variant="elevated" size="m" onClick={reset}>
                     {t("common.action.retry")}
                 </Button>
             </div>
-        </div>
+        </section>
     );
 }
