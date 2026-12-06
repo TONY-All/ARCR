@@ -2,6 +2,7 @@
 import React, { useId, useRef } from "react";
 import { useI18n } from "@/contexts/I18nContext";
 import { isKeyboardEventComposing } from "@/lib/shortcuts";
+import { UI_SOUND_NEGATIVE_TAG, playUiSound } from "@/lib/uiSound";
 import { cn, withOverrides } from "./cn";
 import { Icon } from "./Icon";
 import { mdChevronLeft, mdChevronRight } from "./icons";
@@ -156,6 +157,8 @@ function CycleOptionRow<T extends string>({
         if (disabled || !options.length) return;
         const clamped = Math.max(0, Math.min(last, next));
         if (clamped !== index) onValueChange(options[clamped].value);
+        // An arrow pressed at either end is a blocked action (README 14: Negative).
+        else if (next !== index) playUiSound(UI_SOUND_NEGATIVE_TAG);
     };
 
     const onKeyDown = (event: React.KeyboardEvent<HTMLSpanElement>) => {

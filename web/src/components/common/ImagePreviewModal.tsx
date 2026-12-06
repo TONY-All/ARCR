@@ -11,6 +11,7 @@ import { Banner, IconButton, LoadingIndicator, cn } from "@/components/md3";
 import { useDelayedFlag } from "@/components/md3/Progress";
 import { mdCheck, mdClose, mdContentCopy, mdDownload } from "@/components/md3/icons";
 import { OverlayParentContext, useOverlay } from "@/components/md3/useOverlay";
+import { useReleaseModalOnExit } from "@/components/md3/useReleaseModalOnExit";
 
 /* ==========================================================================
    Image preview (DESIGN.md 8.8): a full-screen layer over a 92% page-color
@@ -109,6 +110,7 @@ export default function ImagePreviewModal({
     const titleId = useId();
     const reduced = useReducedMotion();
     const { mounted, close, overlayRef, overlayContext, onFocusCapture } = useOverlay(isOpen, onClose);
+    useReleaseModalOnExit(isOpen, overlayRef);
     const [busy, setBusy] = useState<ImageAction | null>(null);
     const [succeeded, setSucceeded] = useState<ImageAction | null>(null);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);

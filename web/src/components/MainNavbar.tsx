@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import LocalizedLink from "@/components/LocalizedLink";
 import Breadcrumb from "@/components/Breadcrumb";
 import BrandLogo from "@/components/common/BrandLogo";
@@ -13,7 +13,6 @@ interface MainNavbarProps {
     onOpenSettings: () => void;
     onOpenSearch: () => void;
     onOpenShortcutsHelp: () => void;
-    isDesktopCollapsed: boolean;
     onToggleDesktopSidebar: () => void;
 }
 
@@ -34,10 +33,19 @@ export default function MainNavbar({
     onOpenSettings,
     onOpenSearch,
     onOpenShortcutsHelp,
-    isDesktopCollapsed,
     onToggleDesktopSidebar,
 }: MainNavbarProps) {
     const { t } = useI18n();
+    const collapseButtonRef = useRef<HTMLButtonElement>(null);
+    const expandButtonRef = useRef<HTMLButtonElement>(null);
+    /** Toggle, then keep focus on the toggle: the pressed button hides as the other one shows. */
+    const toggleSidebar = (event: React.MouseEvent<HTMLButtonElement>) => {
+        const hadFocus = document.activeElement === event.currentTarget;
+        onToggleDesktopSidebar();
+        if (!hadFocus) return;
+        const next = event.currentTarget === collapseButtonRef.current ? expandButtonRef.current : collapseButtonRef.current;
+        next?.focus({ preventScroll: true });
+    };
     const [isScrolled, setIsScrolled] = useState(false);
 
     useEffect(() => {
@@ -74,13 +82,28 @@ export default function MainNavbar({
                             onClick={onOpenMobileMenu}
                         />
                     </div>
+                    {/* Both states render and html[data-sidebar] picks one in CSS, so the first
+                        paint already matches the rail the bootstrap script collapsed (no
+                        expand → collapse flicker before hydration). */}
                     <div className="hidden lg:block">
-                        <IconButton
-                            icon={isDesktopCollapsed ? mdMenu : mdMenuOpen}
-                            label={isDesktopCollapsed ? t("layout.nav.expandSidebar") : t("layout.nav.collapseSidebar")}
-                            tooltipShortcut="["
-                            onClick={onToggleDesktopSidebar}
-                        />
+                        <span className="contents sidebar-collapsed:hidden">
+                            <IconButton
+                                ref={collapseButtonRef}
+                                icon={mdMenuOpen}
+                                label={t("layout.nav.collapseSidebar")}
+                                tooltipShortcut="["
+                                onClick={toggleSidebar}
+                            />
+                        </span>
+                        <span className="hidden sidebar-collapsed:contents">
+                            <IconButton
+                                ref={expandButtonRef}
+                                icon={mdMenu}
+                                label={t("layout.nav.expandSidebar")}
+                                tooltipShortcut="["
+                                onClick={toggleSidebar}
+                            />
+                        </span>
                     </div>
 
                     <LocalizedLink

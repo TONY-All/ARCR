@@ -5,7 +5,6 @@ const jaJP = {
         action: {
             close: "閉じる",
             cancel: "キャンセル",
-            confirm: "確認",
             save: "保存",
             reset: "リセット",
             retry: "再試行",
@@ -18,7 +17,6 @@ const jaJP = {
             customize: "カスタマイズ",
             back: "戻る",
             done: "完了",
-            undo: "元に戻す",
             holdHint: "0.8 秒長押しで確定",
             holdPrefix: "(長押し) {action}",
         },
@@ -26,13 +24,10 @@ const jaJP = {
             irreversible: "この操作は取り消せません。",
         },
         state: {
-            on: "オン",
-            off: "オフ",
             locked: "ロック中",
             new: "新着",
         },
         snackbar: {
-            region: "通知",
             dismiss: "通知を閉じる",
         },
         separator: {
@@ -122,9 +117,6 @@ const jaJP = {
                 items: "汎用フィルターデモ",
                 loadout: "セレクターモーダルデモ",
             },
-        },
-        loader: {
-            initializing: "ARCR.cc ターミナルへ接続中…",
         },
     },
     navigation: {
@@ -246,7 +238,6 @@ const jaJP = {
                 light: "ライト",
                 dark: "ダーク",
             },
-            uiLanguage: "表示言語",
             themeCursor: "テーマベクターカーソル",
             themeCursorDesc: "ライト／ダークテーマに合わせた ARCR ベクターカーソルを使用",
         },
@@ -257,7 +248,6 @@ const jaJP = {
             compactDensityDesc: "サイト全体のコントロールと文字を縮小し、カードの余白を抑えて一覧性を高めます",
             resetLocalState: "ローカル UI 設定をリセット",
             resetLocalStateDesc: "外観設定・UI 効果音・ホーム並び順・フィルタードロワー状態を初期値に戻します。この操作は取り消せません。",
-            resetConfirm: "初期設定に戻す",
         },
         option: {
             prev: "前の値：{name}",
@@ -277,8 +267,6 @@ const jaJP = {
         },
         reset: {
             action: "初期設定に戻す",
-            holdLabel: "長押しで初期設定に戻す",
-            done: "外観・UI 効果音・ホーム並び順・フィルター状態を初期値に戻しました。",
             confirm: {
                 title: "すべての設定を初期値に戻しますか？",
                 body: "外観、UI 効果音、ホームの並び順、フィルタードロワーの状態がすべて初期値に戻ります。",
@@ -310,9 +298,6 @@ const jaJP = {
             moveUp: "上へ移動",
             moveDown: "下へ移動",
             reset: "デフォルトに戻す",
-            done: "完了",
-            resetHold: "長押しで既定のレイアウトに戻す",
-            resetDone: "ホームセクションの表示と並び順を既定に戻しました。",
             resetConfirm: {
                 title: "既定のレイアウトに戻しますか？",
                 body: "ホームの各セクションの表示と並び順がすべて既定に戻ります。",
@@ -398,12 +383,9 @@ const jaJP = {
             tier: "レアリティ",
             weight: "重量",
             value: "価値",
-            stackSize: "最大スタック",
-            craftable: "製作可能",
             yes: "はい",
             no: "いいえ",
             slot: "装備スロット",
-            notes: "スキーマ備考",
         },
         empty: {
             title: "条件に一致する項目がありません",
@@ -414,24 +396,18 @@ const jaJP = {
         detailModal: {
             subtitle: "サンプル詳細モーダル（Esc / ブラウザ戻る対応）",
             inspectIcon: "ロゴプレビュー＆PNGコピー",
-            equipInLoadout: "ロードアウト編成で開く",
         },
         detail: {
             goToLoadout: "ロードアウトへ移動",
         },
         tooltip: {
-            label: "アイテム情報",
-            category: "カテゴリ",
-            rarity: "レアリティ",
             weight: "重量",
             value: "価値",
             stack: "スタック",
-            quantity: "数量",
             uses: "用途",
             slot: "装備スロット",
             craftable: "製作可能",
             id: "ID",
-            openHint: "クリックで詳細を表示",
         },
     },
     loadout: {
@@ -447,8 +423,6 @@ const jaJP = {
         removeAction: "外す",
         unequipAction: "装備を外す",
         removeSlotAria: "外す：{slot}",
-        clearAllHold: "長押しで全スロットを空にする",
-        clearAllDone: "ロードアウトのすべてのスロットを空にしました。",
         clearConfirm: {
             title: "すべてのスロットを空にしますか？",
             body: "このロードアウトで装備中の {count} 個のスロットがすべて外れます。",
@@ -696,8 +670,6 @@ const jaJP = {
         demos: {
             modalTitle: "汎用レスポンシブ Modal（lg/xl はモバイルで自動フルスクリーン）",
             modalBody: "Modal は Dialog をベースに sm / md / lg / xl の4サイズ、固定ヘッダーアクション、スクロール本文を備えています。",
-            dialogTitle: "ターミナルキャッシュをリセットしますか？",
-            dialogBody: "2段構成のダイアログ：上段のクリームカードにタイトルと本文、下段の濃紺バーに操作ボタンを置きます。",
             sideSheetTitle: "SideSheet",
             sideSheetBody: "SideSheet は暗いパネルとして画面端からスライドインし、設定パネルと中幅のフィルタードロワーの両方に使われています。",
             bottomSheetTitle: "スワイプ対応 BottomSheet",

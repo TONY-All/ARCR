@@ -7,7 +7,9 @@
  *   of filter changes is read once with the final count.
  * - While a modal is open everything outside it is hidden from assistive tech,
  *   so the region is moved into the top-most [aria-modal="true"] before it
- *   speaks, and back to <body> once no modal is left.
+ *   speaks, and back to <body> once no modal is left. Closing layers drop
+ *   aria-modal as their exit starts (md3/useReleaseModalOnExit), and the
+ *   placement is checked again right before writing.
  */
 
 import { getTopModal } from "@/lib/uiEvents";
@@ -74,12 +76,22 @@ function placeContainer(): boolean {
     return true;
 }
 
-function speak(message: string, politeness: AnnouncePoliteness): void {
+/** Times the region may be re-placed before writing (a layer closed while it settled). */
+const MAX_REPLACEMENTS = 3;
+
+function speak(message: string, politeness: AnnouncePoliteness, attempt = 0): void {
     const moved = placeContainer();
     const region = regions[politeness];
     if (!region) return;
 
     const write = () => {
+        // The layer it moved into may have closed while it settled (its exit
+        // animation ended and took the region out of the document): place it
+        // again rather than speak into a detached node.
+        if (!container?.isConnected || (getTopModal() ?? document.body) !== container.parentNode) {
+            if (attempt < MAX_REPLACEMENTS) speak(message, politeness, attempt + 1);
+            return;
+        }
         // Clear first so an identical message is still a change.
         region.textContent = "";
         requestAnimationFrame(() => {

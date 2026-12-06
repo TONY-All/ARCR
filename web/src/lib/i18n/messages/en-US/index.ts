@@ -5,7 +5,6 @@ const enUS = {
         action: {
             close: "Close",
             cancel: "Cancel",
-            confirm: "Confirm",
             save: "Save",
             reset: "Reset",
             retry: "Retry",
@@ -18,7 +17,6 @@ const enUS = {
             customize: "Customize",
             back: "Back",
             done: "Done",
-            undo: "Undo",
             holdHint: "Hold for 0.8 seconds to confirm",
             holdPrefix: "(Hold) {action}",
         },
@@ -26,13 +24,10 @@ const enUS = {
             irreversible: "This action cannot be undone.",
         },
         state: {
-            on: "On",
-            off: "Off",
             locked: "Locked",
             new: "New",
         },
         snackbar: {
-            region: "Notifications",
             dismiss: "Dismiss Notification",
         },
         separator: {
@@ -122,9 +117,6 @@ const enUS = {
                 items: "Universal Filter Demo",
                 loadout: "Selector Modal Demo",
             },
-        },
-        loader: {
-            initializing: "Connecting to ARCR.cc Terminal…",
         },
     },
     navigation: {
@@ -246,7 +238,6 @@ const enUS = {
                 light: "Light",
                 dark: "Dark",
             },
-            uiLanguage: "Interface Language",
             themeCursor: "Themed Vector Cursor",
             themeCursorDesc: "Use ARCR vector pointer cursors colored for the light or dark theme",
         },
@@ -257,7 +248,6 @@ const enUS = {
             compactDensityDesc: "Scale down controls and type across the site and tighten catalog card padding",
             resetLocalState: "Reset Local UI State",
             resetLocalStateDesc: "Restores the default appearance, interface sounds, home section order, and filter drawer state. This action cannot be undone.",
-            resetConfirm: "Reset to Defaults",
         },
         option: {
             prev: "Previous: {name}",
@@ -277,8 +267,6 @@ const enUS = {
         },
         reset: {
             action: "Reset to Defaults",
-            holdLabel: "Hold to Reset to Defaults",
-            done: "Appearance, interface sounds, home section order, and filter state are back to their defaults.",
             confirm: {
                 title: "Reset all settings to defaults?",
                 body: "Appearance, interface sounds, home section order, and the filter drawer state will return to their default values.",
@@ -310,9 +298,6 @@ const enUS = {
             moveUp: "Move up",
             moveDown: "Move down",
             reset: "Restore Default Order",
-            done: "Done",
-            resetHold: "Hold to Restore Default Layout",
-            resetDone: "Home section visibility and order are back to their defaults.",
             resetConfirm: {
                 title: "Restore the default layout?",
                 body: "Visibility and order of every home section will return to their defaults.",
@@ -398,12 +383,9 @@ const enUS = {
             tier: "Tier",
             weight: "Weight",
             value: "Value",
-            stackSize: "Max Stack",
-            craftable: "Craftable",
             yes: "Yes",
             no: "No",
             slot: "Equip Slot",
-            notes: "Schema Note",
         },
         empty: {
             title: "No entries match your active filters",
@@ -414,24 +396,18 @@ const enUS = {
         detailModal: {
             subtitle: "Sample Entry Detail Modal (supports Esc & Browser Back)",
             inspectIcon: "Preview Mark & Copy PNG",
-            equipInLoadout: "Open in Loadout Builder",
         },
         detail: {
             goToLoadout: "Go to Loadout",
         },
         tooltip: {
-            label: "Item Info",
-            category: "Category",
-            rarity: "Rarity",
             weight: "Weight",
             value: "Value",
             stack: "Stack",
-            quantity: "Quantity",
             uses: "Uses",
             slot: "Equip Slot",
             craftable: "Craftable",
             id: "ID",
-            openHint: "Click for details",
         },
     },
     loadout: {
@@ -447,8 +423,6 @@ const enUS = {
         removeAction: "Remove",
         unequipAction: "Unequip",
         removeSlotAria: "Remove: {slot}",
-        clearAllHold: "Hold to Clear All Slots",
-        clearAllDone: "Every loadout slot is now empty.",
         clearConfirm: {
             title: "Clear all slots?",
             body: "All {count} equipped slots in this loadout will be emptied.",
@@ -696,8 +670,6 @@ const enUS = {
         demos: {
             modalTitle: "Universal Responsive Modal (full screen on mobile for lg/xl)",
             modalBody: "Modal wraps Dialog with sm / md / lg / xl widths, pinned header actions, and a scrollable body — ideal for item inspectors, comparators, and editors.",
-            dialogTitle: "Reset Tactical Terminal Cache?",
-            dialogBody: "A two-part dialog: the title and text on a cream card above a blue-black action bar.",
             sideSheetTitle: "SideSheet",
             sideSheetBody: "SideSheet slides in from the edge as a dark panel and powers both Settings and the medium-width filter drawer.",
             bottomSheetTitle: "Swipeable BottomSheet",

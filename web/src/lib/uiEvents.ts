@@ -16,6 +16,13 @@ export const LIST_RETURN_FOCUS_EVENT = "arcr:list-return-focus";
  * sender can fall back (e.g. navigate to /items) when nothing is mounted.
  */
 export const OPEN_SEARCH_EVENT = "arcr:open-search";
+/**
+ * Open an item's detail on the items page that is already showing (the
+ * command palette picking an entry while on /items). Dispatched cancelable:
+ * the page calls preventDefault() when it handled it, otherwise the sender
+ * navigates.
+ */
+export const INSPECT_ITEM_EVENT = "arcr:inspect-item";
 
 export type FiltersOpenFocusTarget = "search" | "filters";
 
@@ -28,11 +35,16 @@ export interface ListReturnFocusDetail {
     target?: "first" | "current";
 }
 
+export interface InspectItemDetail {
+    id: number;
+}
+
 export interface UiEventDetailMap {
     [PREFS_RESET_EVENT]: undefined;
     [FILTERS_OPEN_FOCUS_EVENT]: FiltersOpenFocusDetail;
     [LIST_RETURN_FOCUS_EVENT]: ListReturnFocusDetail;
     [OPEN_SEARCH_EVENT]: undefined;
+    [INSPECT_ITEM_EVENT]: InspectItemDetail;
 }
 
 export type UiEventName = keyof UiEventDetailMap;
@@ -45,13 +57,25 @@ export function dispatchUiEvent<K extends UiEventName>(name: K, ...args: Dispatc
     window.dispatchEvent(new CustomEvent(name, { detail: args[0] }));
 }
 
+/**
+ * Dispatch a cancelable UI event on window; true when a listener handled it
+ * (called preventDefault). False on the server.
+ */
+export function dispatchCancelableUiEvent<K extends UiEventName>(name: K, ...args: DispatchArgs<K>): boolean {
+    if (typeof window === "undefined") return false;
+    return !window.dispatchEvent(new CustomEvent(name, { detail: args[0], cancelable: true }));
+}
+
 /** Listen for a UI event on window; returns the unsubscribe function. */
 export function listenUiEvent<K extends UiEventName>(
     name: K,
-    handler: (detail: UiEventDetailMap[K]) => void,
+    handler: (detail: UiEventDetailMap[K], event: CustomEvent<UiEventDetailMap[K]>) => void,
 ): () => void {
     if (typeof window === "undefined") return () => {};
-    const listener = (event: Event) => handler((event as CustomEvent<UiEventDetailMap[K]>).detail);
+    const listener = (event: Event) => {
+        const custom = event as CustomEvent<UiEventDetailMap[K]>;
+        handler(custom.detail, custom);
+    };
     window.addEventListener(name, listener);
     return () => window.removeEventListener(name, listener);
 }

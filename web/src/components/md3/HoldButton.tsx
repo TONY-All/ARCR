@@ -14,7 +14,9 @@ import { KeyHint } from "./KeyHint";
    - Pointer: primary button only, captured so small drifts do not cancel;
      leaving the button, pointercancel or Esc cancel.
    - Keyboard: holding Enter or Space works the same; the native click they
-     would trigger is suppressed.
+     would trigger is suppressed. Once a key hold fires, that key keeps being
+     swallowed until it is released: its auto-repeat must not activate the
+     control that focus moves to after the action (e.g. Loadout's first slot).
    - Assistive tech cannot hold: a click with detail === 0 that no key hold
      preceded (screen reader / switch activation) calls onFallback (callers
      open a ConfirmDialog) or, with fallback="click", confirms directly.
@@ -81,6 +83,8 @@ export function useHoldToConfirm({
     const holdKey = useRef<string | null>(null);
     /** Last time a key hold started or ended; separates its own click from an AT click. */
     const lastKeyHoldAt = useRef(-Infinity);
+    /** Removes the post-completion key guard (see guardHeldKey). */
+    const releaseGuard = useRef<(() => void) | null>(null);
     const completeRef = useRef(onHoldComplete);
     const fallbackRef = useRef(onFallback);
     const disabledRef = useRef(disabled);
@@ -103,6 +107,44 @@ export function useHoldToConfirm({
         setPhase("idle");
     }, [stopHolding]);
 
+    /**
+     * After a key hold fires, swallow that key's auto-repeat and its release
+     * wherever focus has gone, until it is let go (a fresh press, or leaving
+     * the window, ends the guard too). It lives on window, so it holds even
+     * when the button unmounts with the action. Without it, a repeated Enter / Space
+     * would natively click whatever the action focused next.
+     */
+    const guardHeldKey = useCallback((key: string) => {
+        releaseGuard.current?.();
+        const swallow = (event: KeyboardEvent) => {
+            event.preventDefault();
+            event.stopPropagation();
+        };
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== key) return;
+            if (!event.repeat) {
+                release();
+                return;
+            }
+            swallow(event);
+        };
+        const onKeyUp = (event: KeyboardEvent) => {
+            if (event.key !== key) return;
+            swallow(event);
+            release();
+        };
+        const release = () => {
+            window.removeEventListener("keydown", onKeyDown, true);
+            window.removeEventListener("keyup", onKeyUp, true);
+            window.removeEventListener("blur", release);
+            if (releaseGuard.current === release) releaseGuard.current = null;
+        };
+        window.addEventListener("keydown", onKeyDown, true);
+        window.addEventListener("keyup", onKeyUp, true);
+        window.addEventListener("blur", release);
+        releaseGuard.current = release;
+    }, []);
+
     const fire = useCallback(() => {
         // Full: drop the ring with no rollback, then release .is-done after a frame.
         setPhase("done");
@@ -124,21 +166,25 @@ export function useHoldToConfirm({
             window.clearTimeout(timer.current);
             timer.current = window.setTimeout(() => {
                 if (!holding.current) return;
+                const heldKey = holdKey.current;
                 stopHolding();
                 if (disabledRef.current) {
                     setPhase("idle");
                     return;
                 }
+                if (heldKey) guardHeldKey(heldKey);
                 fire();
             }, duration);
         },
-        [duration, fire, stopHolding],
+        [duration, fire, guardHeldKey, stopHolding],
     );
 
     useEffect(
         () => () => {
             window.clearTimeout(timer.current);
             cancelAnimationFrame(frame.current);
+            // The key guard outlives the button on purpose: a confirm dialog that
+            // closes on completion must not have the repeat reopen it from its opener.
         },
         [],
     );

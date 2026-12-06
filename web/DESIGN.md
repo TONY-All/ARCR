@@ -416,20 +416,20 @@ ARCR.cc 是**非官方社区站点**。只借鉴设计语言（色彩关系、�
 - **`TitleBar`**（`md3/TitleBar`）：浮层标题栏统一为「圆形 tonal 返回钮 → 1×24 竖线（两侧 16）→ `ar-h5` 标题 → 16×1 短线 + `ar-h6` 副标题 → 标题栏动作 → 仅键盘模式显示的 Esc 提示」。SideSheet（新增 `subtitle` / `ariaLabel`）、侧滑和底部筛选面板、手机全屏 Dialog 的头部都用它；常驻筛选栏保留收起图标。返回类按钮一律用 `UI.Sound.Button.BackExit`。
 - **`Dialog` 新属性**：`role`（`dialog` / `alertdialog`）；`aria-describedby` 自动指向 `supportingText`；`equalActions` 让按钮等宽分栏（间距 24×scale，手机上纵向排列且主按钮在上）；`backAction` 在按钮条最左放幽灵「返回」钮（键盘模式带 Esc 键帽）；`escHint` 控制标题 × 旁的 Esc 提示；`initialFocus` 为 `primary`（`[data-primary]`）、`close` 或一个 ref。`Modal` 有按钮时默认显示返回钮（`showBack`），不再强制 ×。
 - **`ConfirmDialog`**（`md3/ConfirmDialog`）：`role=alertdialog`，宽约 780，等宽按钮；左侧幽灵「取消」（Esc 键帽），右侧主按钮。`tone="danger"` 为红色，初始焦点落在「取消」；`primary` 初始焦点落在主按钮。`irreversible` 时正文后追加「此操作无法撤销」。它也是长按按钮在辅助技术下的回退确认框（见 14.3）。
-- **筛选面板加入浮层栈**：侧滑态和底部抽屉态的 `FilterDrawer` 走 `useOverlay`（`role=dialog`、焦点陷阱、Esc 逐层关闭、返回键关闭，触屏上同样锁定滚动）；常驻态不注册。中屏遮罩加模糊 8，手机只压暗。关闭后焦点回到 Fab 或页头的筛选按钮。
-- **下拉关闭**（`useSheetDragDismiss`）：底部抽屉和底部筛选面板下拉超过 min(120px, 面板高 25%) 或速度超过 500px/s 时关闭，否则 0.25s smoothstep 回位，无弹簧；减少动态效果时禁用拖拽；把手 `aria-hidden`。
+- **筛选面板加入浮层栈**：侧滑态和底部抽屉态的 `FilterDrawer` 走 `useOverlay`（`role=dialog`、焦点陷阱、Esc 逐层关闭、返回键关闭；触屏上不锁定页面滚动，避免移动端重排闪动）；常驻态不注册。中屏遮罩加模糊 8，手机只压暗。关闭后焦点回到 Fab 或页头的筛选按钮。
+- **下拉关闭**（`useSheetDragDismiss`）：底部抽屉和底部筛选面板下拉超过 min(120px, 面板高 25%) 或速度超过 500px/s 时关闭，否则 0.25s smoothstep 回位，无弹簧；只能从把手和标题行拖动（framer `dragControls`，`dragListener: false`），面板内容的指针事件不受影响；减少动态效果时禁用拖拽；把手 `aria-hidden`。`BottomSheet` 标题行常驻一个真实的关闭按钮（读屏、切换控制、语音控制都可用），键盘模式下另显示装饰性的「Esc 返回」提示。
 - **命令面板**：输入框为 `role=combobox`，结果为 `role=listbox` + `role=option`（不是按钮、不占 Tab 位），`aria-activedescendant` 指向当前项；↑↓ 到两端停住；底栏键帽提示只在键盘模式显示。
 
 键帽（快捷键提示）：高 24、圆角 4、Urbanist 700；页面上浅底深字（暗色）/ 深底浅字（亮色）；卡片和按钮里黑底米白字。
 
-### 8.9 进度与加载 `LinearProgress` / `CircularProgress` / `LoadingIndicator` / `ArcrLoader`
+### 8.9 进度与加载 `LinearProgress` / `CircularProgress` / `LoadingIndicator`
 
 - **线性进度**：高 6、圆角 3；轨道 `c-track`，填充 `c-fg`（默认）或 `positive`（进度语义）；不定进度为一段 30% 的填充块匀速往返。
 - **圆形进度**：线宽 4、填充 `positive`、轨道 `#A4A5AA × 0.6`。
 - **加载指示**（替代 MD3 的变形多边形 `md3-loading.css`）：自绘的「三段弧」转圈，`c-fg × 0.4`，2.094s 一圈，匀速。`generate-md3-loading-shapes.mjs` 及其产物停用。
 - **延迟出现**：`LoadingIndicator` / `LoadingState` 有 `delayMs`（默认 300，`LOADING_DELAY_MS`），300ms 内只渲染同尺寸的空占位并带 `aria-busy`，快速完成的等待不闪转圈；需要立即显示时传 `delayMs={0}`。`useDelayedFlag(active, delayMs)` 供其他组件复用。
 - 不带 `value` 的 `CircularProgress` 直接渲染 `LoadingIndicator`；不带 `value` 的 `LinearProgress` 已标为弃用，普通等待改用 `LoadingIndicator`。
-- **ArcrLoader**（整页加载）：页面底色 + 居中的 ARCR 字标 + 加载指示；退场 200ms 淡出。不再用于普通等待（资料包 README 13 第 5 档），页面加载用 `LoadingState`。
+- 整页加载器 `ArcrLoader` 已移除（资料包 README 13 第 5 档）：页面加载用 `LoadingState`。
 
 ### 8.10 列表与杂项 `List` / `ListItem` / `Divider`
 
@@ -545,7 +545,7 @@ ARCR.cc 是**非官方社区站点**。只借鉴设计语言（色彩关系、�
 | 2 token 层 | 新建 `styles/arc-tokens.css`（色板、角色色、分层、缩放、字体、圆角、时长、流光）；`md3-schemes.css` 改为「MD3 角色 → ARC 角色」的静态别名（生成脚本改写或停用种子循环）；Tailwind `@theme` 增加 `ar-*` 颜色与 `type-ar-*` 字级，旧 `type-*` 暂时指向新字级；`lib/motion.ts` 改补间；字体切换；`theme-color` 更新 |
 | 3 原语 | Button、IconButton、Fab、Card、Surface、Chip、Badge、TextField、Select、Switch / Checkbox / Radio / Slider、Tabs、Segmented、ButtonGroup、Progress、Loading、List、Divider、Tooltip、Snackbar、Patterns；新增 `ar-glow` 流光与物品格 |
 | 4 弹窗 | Dialog、Sheet、Menu、Modal、SelectorModal、ImagePreviewModal、CommandPalette、SettingsPanel、KeyboardShortcutsHelp |
-| 5 外壳 | AppShell、MainLayout、MainNavbar、Sidebar、FilterDrawer、FilterTabHandle、Breadcrumb、MainFooter、ArcrLoader、ScrollToTop |
+| 5 外壳 | AppShell、MainLayout、MainNavbar、Sidebar、FilterDrawer、FilterTabHandle、Breadcrumb、MainFooter、ScrollToTop |
 | 6 页面 | 首页、items、loadout、四个预留模块、design-system、about、leave、404、error |
 | 7 验收 | 三语 × 两种主题 × 四档宽度 × 键盘 / 减少动效 / hydration；`npm run lint`、`npm run build` |
 
@@ -622,7 +622,7 @@ ARCR.cc 是**非官方社区站点**。只借鉴设计语言（色彩关系、�
 2. **错误**：需要补救办法的错误用常驻的内联 Banner（`live`），不会 4 s 后自动消失。错误文案写成“事实 + 下一步”。
 3. **读屏播报**：结果计数（去抖 500 ms）、加载更多、模块排序都用 `announce()`。常驻的说明性 Banner 默认不设 live 角色。
 4. **焦点不丢**：按钮在忙碌时不卸载，只设 `aria-busy`。“重置”按钮点击后自己卸载时，焦点移到搜索框或结果计数标题。用键盘触发“加载更多”后，焦点移到第一个新出现的物品上。首页模块上移/下移后，焦点跟着被移动的那一行。
-5. **等待**：一律用 `LoadingIndicator`，约 2.094 s 一圈，延迟 300 ms 才显示。不定态的线性进度条停用。路由的 Suspense 回退显示“外壳 + 内容区转圈”，不再使用全屏 `ArcrLoader`。
+5. **等待**：一律用 `LoadingIndicator`，约 2.094 s 一圈，延迟 300 ms 才显示。不定态的线性进度条停用。路由的 Suspense 回退显示“外壳 + 内容区转圈”，不再使用全屏加载器。
    - 【本站，沿用 7.2(7)】减少动效时，转圈改为透明度呼吸。
 
 ### 14.6 动效补充（在第 7 章基础上）

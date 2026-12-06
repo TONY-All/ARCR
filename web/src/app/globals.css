@@ -153,9 +153,13 @@ body {
   }
 }
 
-/* The load-more button's "M" key hint: keyboard input only (README 12). */
+/* The load-more button's "M" key hint: keyboard input only (README 12).
+   Decorative like every keycap: the empty alternative text keeps "M" out of
+   the button's accessible name (the plain value is the fallback for browsers
+   without alt text on generated content). */
 html[data-input="keyboard"] button[data-shortcut-load-more="true"]::after {
   content: "M";
+  content: "M" / "";
   display: inline-flex;
   align-items: center;
   justify-content: center;

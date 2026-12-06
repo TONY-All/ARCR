@@ -15,6 +15,7 @@ import { stripRouteLocale } from "@/lib/locale-routing";
 import { arEaseStandard, md3EffectsDefault, md3SpatialDefault, reducedMotionFade } from "@/lib/motion";
 import { NAV_GROUPS, NAV_GROUP_LABEL_KEYS, NAV_ITEM_LABEL_KEYS } from "@/lib/navigation";
 import { clampIndex, isKeyboardEventComposing } from "@/lib/shortcuts";
+import { useReleaseModalOnExit } from "@/components/md3/useReleaseModalOnExit";
 
 interface SidebarProps {
     isOpen: boolean;
@@ -238,6 +239,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     const { t } = useI18n();
     const reduced = useReducedMotion();
     const { overlayRef } = useOverlay(isOpen, onClose, { syncHistory: false });
+    useReleaseModalOnExit(isOpen, overlayRef);
     // Optimistic selection (README 12: feedback is immediate): the clicked
     // item shows as selected until the route changes; aria-current stays on
     // the real page.

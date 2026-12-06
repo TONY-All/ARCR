@@ -1,10 +1,9 @@
 "use client";
 import React, { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import LocalizedLink from "@/components/LocalizedLink";
 import { useI18n } from "@/contexts/I18nContext";
-import { announce } from "@/lib/announce";
 import { arEaseStandard } from "@/lib/motion";
 import { isEditableEventTarget, isKeyboardEventComposing, matchesShortcutCombo, parseShortcutCombo } from "@/lib/shortcuts";
 import { Button, IconButton } from "./Button";
@@ -535,6 +534,9 @@ export interface SnackbarCardProps {
     className?: string;
 }
 
+/** Keeps a pressed control from taking focus (mouse / pen / touch); keyboard focus is unaffected. */
+const keepFocus = (event: React.MouseEvent) => event.preventDefault();
+
 /**
  * The bar itself: dark in both themes (data-surface="inverse"), 8px corners,
  * 1px SecondaryDark edge, a 250ms fade. It carries no live role: owners
@@ -624,100 +626,18 @@ export function SnackbarCard({
             </span>
             {hasAction && (
                 <span className="flex shrink-0 flex-col items-center gap-1">
-                    <Button variant="elevated" size="s" onClick={onAction}>
+                    {/* Snackbar controls never take focus on press: over a modal layer that
+                        focus would land outside it and the trap would pull it to the layer's
+                        first control, away from where the user was. */}
+                    <Button variant="elevated" size="s" onMouseDown={keepFocus} onClick={onAction}>
                         {actionLabel}
                     </Button>
                     {actionShortcut && <KeyHint combo={actionShortcut} when="keyboard" className="opacity-60" />}
                 </span>
             )}
             {onDismiss && (
-                <IconButton icon={mdClose} label={t("common.snackbar.dismiss")} size="xs" tooltip={false} className="shrink-0" onClick={onDismiss} />
+                <IconButton icon={mdClose} label={t("common.snackbar.dismiss")} size="xs" tooltip={false} className="shrink-0" onMouseDown={keepFocus} onClick={onDismiss} />
             )}
         </motion.div>
-    );
-}
-
-export interface SnackbarProps {
-    open: boolean;
-    message: React.ReactNode;
-    onClose: () => void;
-    actionLabel?: string;
-    onAction?: () => void;
-    /** ms; 0 = persistent. Default 4000. */
-    duration?: number;
-    className?: string;
-    /** Small uppercase line above the message. */
-    label?: React.ReactNode;
-    tone?: SnackbarTone;
-    tile?: React.ReactNode;
-    actionShortcut?: string;
-}
-
-const noopSubscribe = () => () => {};
-
-function useMounted(): boolean {
-    return React.useSyncExternalStore(noopSubscribe, () => true, () => false);
-}
-
-function textOf(node: React.ReactNode): string {
-    return typeof node === "string" || typeof node === "number" ? String(node) : "";
-}
-
-/**
- * Controlled single snackbar, centered 10% from the top of the screen. App code
- * should prefer useSnackbar() (contexts/SnackbarContext), which queues, stacks
- * and de-duplicates; this stays for direct use and the design-system demo.
- * The timer pauses on hover / focus-within; the message is announced through
- * the shared live region (string messages only).
- */
-export function Snackbar({
-    open,
-    message,
-    onClose,
-    actionLabel,
-    onAction,
-    duration = 4000,
-    className,
-    label,
-    tone = "info",
-    tile,
-    actionShortcut,
-}: SnackbarProps) {
-    const mounted = useMounted();
-    const [paused, setPaused] = useState(false);
-    useSnackbarTimer(open, duration, onClose, paused);
-
-    const spoken = [textOf(label), textOf(message)].filter(Boolean).join(" ");
-    useEffect(() => {
-        if (open && spoken) announce(spoken, tone === "error" ? "assertive" : "polite");
-    }, [open, spoken, tone]);
-
-    if (!mounted) return null;
-    return (
-        <div className="pointer-events-none fixed inset-x-0 top-[10vh] z-[260] flex justify-center px-4">
-            <AnimatePresence>
-                {open && (
-                    <SnackbarCard
-                        key="snackbar"
-                        label={label}
-                        title={message}
-                        tile={tile}
-                        tone={tone}
-                        actionLabel={actionLabel}
-                        actionShortcut={actionShortcut}
-                        onAction={
-                            onAction
-                                ? () => {
-                                      onAction();
-                                      onClose();
-                                  }
-                                : undefined
-                        }
-                        onPausedChange={setPaused}
-                        className={className}
-                    />
-                )}
-            </AnimatePresence>
-        </div>
     );
 }

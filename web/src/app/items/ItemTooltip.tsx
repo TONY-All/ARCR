@@ -21,11 +21,16 @@ import { CATEGORY_ICONS, formatNumber, formatWeight } from "./item-visuals";
        fine pointer hover for 300ms, or keyboard focus (focus-visible or the
        list shortcuts' data-shortcut-focused) at once; touch never.
      The card is portalled to <body>, placed beside the control (right, then
-     left, below, above) and clamped to the viewport; pointer-events none, so
-     it never blocks a click. role="tooltip" + aria-describedby on the
+     left, below, above) and clamped to the viewport. It sits beside the
+     control, never over it, so it does not block its click. A pointer card
+     is hoverable (WCAG 1.4.13): leaving the control waits 100ms, and moving
+     onto the card keeps it open until the pointer leaves the card; a focus
+     card takes no pointer events. role="tooltip" + aria-describedby on the
      control while shown. Pointer down, scroll (pointer mode), resize, a
-     modal opening over the control or Esc hide it; Esc is consumed so it
-     does not also clear the list focus or close a dialog (layer by layer).
+     modal opening over the control or Esc hide it. Esc is consumed only when
+     the card belongs to the focused control (so it does not also clear the
+     list focus or close a dialog); a pointer card beside an unrelated
+     focused field hides and lets the field have its Esc.
      It is not an overlay: no useOverlay entry, no history.
    ========================================================================== */
 
@@ -38,6 +43,8 @@ export function itemTooltipProps(id: number): { "data-item-tooltip": string } {
 }
 
 const SHOW_DELAY_MS = 300;
+/** Leaving the control waits this long, so the pointer can move onto the card (like the simple tooltip). */
+const LEAVE_GRACE_MS = 100;
 /** Moving from one item straight onto the next within this window skips the delay. */
 const SWITCH_GRACE_MS = 150;
 const GAP = 8;
@@ -243,6 +250,7 @@ const LAYER_STYLE: React.CSSProperties = {
     visibility: "hidden",
     pointerEvents: "none",
 };
+const HOVERABLE_LAYER_STYLE: React.CSSProperties = { ...LAYER_STYLE, pointerEvents: "auto" };
 
 export interface ItemTooltipLayerProps {
     /** Entries the triggers' ids resolve against. */
@@ -260,6 +268,7 @@ export function ItemTooltipLayer({ items, disabled = false }: ItemTooltipLayerPr
     const [state, setState] = useState<TooltipState | null>(null);
     const stateRef = useRef<TooltipState | null>(null);
     const showTimer = useRef(0);
+    const hideTimer = useRef(0);
     const lastHiddenAt = useRef(-Infinity);
     /** Control the user dismissed with Esc: stays shut until the pointer or focus leaves it. */
     const dismissedRef = useRef<HTMLElement | null>(null);
@@ -283,6 +292,7 @@ export function ItemTooltipLayer({ items, disabled = false }: ItemTooltipLayerPr
 
     const hide = useCallback(() => {
         window.clearTimeout(showTimer.current);
+        window.clearTimeout(hideTimer.current);
         if (stateRef.current) commit(null);
     }, [commit]);
 
@@ -316,6 +326,7 @@ export function ItemTooltipLayer({ items, disabled = false }: ItemTooltipLayerPr
             if (!trigger || !anchor) return;
             if (event.relatedTarget instanceof Node && anchor.contains(event.relatedTarget)) return;
             if (dismissedRef.current === anchor) return;
+            window.clearTimeout(hideTimer.current);
             // One cursor: while the keyboard drives a focus tooltip, hovering does not steal it.
             if (stateRef.current?.mode === "focus") return;
             window.clearTimeout(showTimer.current);
@@ -337,7 +348,15 @@ export function ItemTooltipLayer({ items, disabled = false }: ItemTooltipLayerPr
             const current = stateRef.current;
             if (current?.mode === "focus") return;
             window.clearTimeout(showTimer.current);
-            if (current?.anchor === anchor) commit(null);
+            if (current?.anchor !== anchor) return;
+            // Straight onto the card: it stays (hoverable). Otherwise a short grace
+            // first, so a pointer on its way to the card does not lose it.
+            const card = document.getElementById(tooltipId);
+            if (card && event.relatedTarget instanceof Node && card.contains(event.relatedTarget)) return;
+            window.clearTimeout(hideTimer.current);
+            hideTimer.current = window.setTimeout(() => {
+                if (stateRef.current === current) commit(null);
+            }, LEAVE_GRACE_MS);
         };
 
         const onPointerDown = () => {
@@ -374,12 +393,16 @@ export function ItemTooltipLayer({ items, disabled = false }: ItemTooltipLayerPr
             if (event.key !== "Escape" || event.isComposing) return;
             const current = stateRef.current;
             if (!current || disabledRef.current) return;
-            // Esc dismisses the card only: consumed, so the list keeps its focus and
-            // an enclosing dialog stays open until the next Esc.
-            event.preventDefault();
-            event.stopPropagation();
             dismissedRef.current = current.anchor;
             hide();
+            // The card belongs to the focused control: Esc dismisses the card only and is
+            // consumed, so the list keeps its focus and an enclosing dialog stays open
+            // until the next Esc. A pointer card beside some other focused control (a
+            // search field, a picker) just goes away; that control still gets its Esc.
+            const owned = current.mode === "focus" || current.anchor.contains(document.activeElement);
+            if (!owned) return;
+            event.preventDefault();
+            event.stopPropagation();
         };
 
         document.addEventListener("pointerover", onPointerOver, true);
@@ -390,6 +413,7 @@ export function ItemTooltipLayer({ items, disabled = false }: ItemTooltipLayerPr
         window.addEventListener("keydown", onKeyDown, true);
         return () => {
             window.clearTimeout(showTimer.current);
+            window.clearTimeout(hideTimer.current);
             document.removeEventListener("pointerover", onPointerOver, true);
             document.removeEventListener("pointerout", onPointerOut, true);
             document.removeEventListener("pointerdown", onPointerDown, true);
@@ -397,7 +421,7 @@ export function ItemTooltipLayer({ items, disabled = false }: ItemTooltipLayerPr
             document.removeEventListener("focusout", onFocusOut, true);
             window.removeEventListener("keydown", onKeyDown, true);
         };
-    }, [commit, hide, show]);
+    }, [commit, hide, show, tooltipId]);
 
     // While shown: aria-describedby on the control; viewport and modal watchers.
     useEffect(() => {
@@ -436,14 +460,46 @@ export function ItemTooltipLayer({ items, disabled = false }: ItemTooltipLayerPr
         };
     }, [visible, tooltipId, hide]);
 
+    // Pointer card hover: entering keeps it open, leaving it (anywhere but back onto
+    // its control) hides it.
+    const onCardPointerEnter = useCallback(() => window.clearTimeout(hideTimer.current), []);
+    const onCardPointerLeave = useCallback(
+        (event: React.PointerEvent) => {
+            const current = stateRef.current;
+            if (!current || current.mode !== "pointer") return;
+            if (event.relatedTarget instanceof Node && current.anchor.contains(event.relatedTarget)) return;
+            hide();
+        },
+        [hide],
+    );
+
     if (!visible) return null;
+    const hoverable = visible.mode === "pointer";
     return createPortal(
-        <PlacedCard key={`${visible.entry.id}`} entry={visible.entry} anchor={visible.anchor} id={tooltipId} />,
+        <PlacedCard
+            key={`${visible.entry.id}`}
+            entry={visible.entry}
+            anchor={visible.anchor}
+            id={tooltipId}
+            hoverable={hoverable}
+            onPointerEnter={hoverable ? onCardPointerEnter : undefined}
+            onPointerLeave={hoverable ? onCardPointerLeave : undefined}
+        />,
         document.body,
     );
 }
 
-function PlacedCard({ entry, anchor, id }: { entry: SampleCatalogEntry; anchor: HTMLElement; id: string }) {
+interface PlacedCardProps {
+    entry: SampleCatalogEntry;
+    anchor: HTMLElement;
+    id: string;
+    /** Pointer cards take pointer events, so the pointer can rest on them. */
+    hoverable: boolean;
+    onPointerEnter?: () => void;
+    onPointerLeave?: (event: React.PointerEvent) => void;
+}
+
+function PlacedCard({ entry, anchor, id, hoverable, onPointerEnter, onPointerLeave }: PlacedCardProps) {
     const ref = useRef<HTMLDivElement>(null);
 
     useLayoutEffect(() => {
@@ -453,7 +509,15 @@ function PlacedCard({ entry, anchor, id }: { entry: SampleCatalogEntry; anchor: 
     // role="tooltip" sits on the card itself (ItemTooltipCard keeps no role so the
     // dialog can embed it); the 0.3s fade comes from ar-fade-in (none under reduced motion).
     return (
-        <div ref={ref} id={id} role="tooltip" style={LAYER_STYLE} className="ar-fade-in">
+        <div
+            ref={ref}
+            id={id}
+            role="tooltip"
+            style={hoverable ? HOVERABLE_LAYER_STYLE : LAYER_STYLE}
+            className="ar-fade-in"
+            onPointerEnter={onPointerEnter}
+            onPointerLeave={onPointerLeave}
+        >
             <ItemTooltipCard entry={entry} />
         </div>
     );

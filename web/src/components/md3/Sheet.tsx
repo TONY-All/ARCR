@@ -6,15 +6,20 @@ import { useI18n } from "@/contexts/I18nContext";
 import { useSheetDragDismiss } from "@/hooks/useSheetDragDismiss";
 import { arEaseStandard, md3SpatialDefault, reducedMotionFade } from "@/lib/motion";
 import { cn, withOverrides } from "./cn";
+import { IconButton } from "./Button";
 import { Callout } from "./KeyHint";
+import { mdClose } from "./icons";
 import { TitleBar } from "./TitleBar";
 import { OverlayParentContext, useOverlay } from "./useOverlay";
+import { useReleaseModalOnExit } from "./useReleaseModalOnExit";
 
 /* ==========================================================================
    Sheets (DESIGN.md 8.8)
    - BottomSheet (modal): dark panel, 12px top corners, 32×4 drag handle,
      swipe down to close (useSheetDragDismiss: past min(120, 25% of its
-     height) or a fast flick; otherwise a 250ms tween back, no spring);
+     height) or a fast flick; otherwise a 250ms tween back, no spring),
+     started only from the handle and header row; a close button in the
+     header for every input, plus the keyboard-only "Esc Back" hint;
      backdrop blur 20 (full-screen drawer)
    - SideSheet (modal): dark panel sliding in from an edge with a 1px line on
      its inner edge and the ARC title bar (TitleBar: back button · divider ·
@@ -53,7 +58,8 @@ export function BottomSheet({ isOpen, onClose, title, headerActions, children, f
     const reduced = useReducedMotion();
     const titleId = useId();
     const { mounted, close, overlayRef, overlayContext, onFocusCapture } = useOverlay(isOpen, onClose, { syncHistory });
-    const { dragProps } = useSheetDragDismiss({ panelRef: overlayRef, onDismiss: close, disabled: Boolean(reduced) });
+    useReleaseModalOnExit(isOpen, overlayRef);
+    const { dragProps, dragHandleProps } = useSheetDragDismiss({ panelRef: overlayRef, onDismiss: close, disabled: Boolean(reduced) });
     if (!mounted) return null;
 
     return createPortal(
@@ -87,28 +93,39 @@ export function BottomSheet({ isOpen, onClose, title, headerActions, children, f
                         transition={reduced ? instant : enterTransition}
                         {...dragProps}
                     >
-                        {/* Drag handle: a pointer affordance only; Esc, Back and the scrim also close. */}
-                        <div className="flex shrink-0 cursor-grab justify-center py-4 active:cursor-grabbing" aria-hidden="true">
-                            <span className="h-1 w-8 rounded-ar-sm bg-ar-line" />
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2 px-6 pb-3">
-                            {title && (
-                                <h2 id={titleId} className="min-w-0 flex-1 type-ar-h5 text-ar-fg">
-                                    {title}
-                                </h2>
-                            )}
-                            {!title && headerActions && <span className="flex-1" />}
-                            {headerActions}
-                            {/* The sheet has no close button of its own: while the keyboard is in
-                                use, "Esc Back" is one (README 10.3). */}
-                            <span data-ar-sound={SOUND_BACK} className="contents">
-                                <Callout keys="Esc" label={t("common.action.back")} dim when="keyboard" onActivate={close} className="ml-auto" />
-                            </span>
-                        </div>
+                        {/* Drag zone: the handle and the header row start the swipe-to-dismiss.
+                            The body never does, so its controls get their pointer events. */}
                         <div
-                            className={withOverrides("min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]", bodyClassName)}
-                            onPointerDownCapture={(e) => e.stopPropagation()}
+                            onPointerDown={dragHandleProps.onPointerDown}
+                            className={cn("flex shrink-0 flex-col", dragHandleProps.className)}
                         >
+                            {/* Drag handle: a pointer affordance only, hidden from assistive tech. */}
+                            <div className="flex shrink-0 cursor-grab justify-center py-4 active:cursor-grabbing" aria-hidden="true">
+                                <span className="h-1 w-8 rounded-ar-sm bg-ar-line" />
+                            </div>
+                            <div className="flex shrink-0 items-center gap-2 px-6 pb-3">
+                                {title && (
+                                    <h2 id={titleId} className="min-w-0 flex-1 type-ar-h5 text-ar-fg">
+                                        {title}
+                                    </h2>
+                                )}
+                                {!title && headerActions && <span className="flex-1" />}
+                                {headerActions}
+                                {/* Decorative "Esc Back" hint while the keyboard is in use (README 10.3);
+                                    Esc itself is handled by useOverlay. */}
+                                <Callout keys="Esc" label={t("common.action.back")} dim when="keyboard" className="ml-auto" />
+                                {/* The real close control, for every input: touch screen readers,
+                                    switch and voice control have no Esc or swipe. */}
+                                <IconButton
+                                    icon={mdClose}
+                                    label={t("common.action.close")}
+                                    sound={SOUND_BACK}
+                                    className={cn("-mr-2 shrink-0", !title && !headerActions && "ml-auto")}
+                                    onClick={close}
+                                />
+                            </div>
+                        </div>
+                        <div className={withOverrides("min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]", bodyClassName)}>
                             {children}
                         </div>
                         {footer && <div className="shrink-0 border-t border-ar-line-faint px-6 py-4">{footer}</div>}
@@ -153,6 +170,7 @@ export function SideSheet({
     const reduced = useReducedMotion();
     const titleId = useId();
     const { mounted, close, overlayRef, overlayContext, onFocusCapture } = useOverlay(isOpen, onClose, { syncHistory });
+    useReleaseModalOnExit(isOpen, overlayRef);
     if (!mounted) return null;
     const from = side === "right" ? "100%" : "-100%";
 

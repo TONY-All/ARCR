@@ -480,6 +480,7 @@ export default function HomeClient() {
                     confirmLabel={t("home.customize.resetConfirm.confirm")}
                     cancelLabel={t("home.customize.resetConfirm.cancel")}
                     tone="danger"
+                    irreversible
                     onConfirm={resetLayout}
                 />
             </Dialog>

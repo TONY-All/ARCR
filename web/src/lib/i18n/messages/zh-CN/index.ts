@@ -5,7 +5,6 @@ const zhCN = {
         action: {
             close: "关闭",
             cancel: "取消",
-            confirm: "确认",
             save: "保存",
             reset: "重置",
             retry: "重试",
@@ -18,7 +17,6 @@ const zhCN = {
             customize: "自定义模块",
             back: "返回",
             done: "完成",
-            undo: "撤销",
             holdHint: "按住 0.8 秒以确认",
             holdPrefix: "(按住) {action}",
         },
@@ -26,13 +24,10 @@ const zhCN = {
             irreversible: "此操作无法撤销。",
         },
         state: {
-            on: "开",
-            off: "关",
             locked: "已锁定",
             new: "新内容",
         },
         snackbar: {
-            region: "通知",
             dismiss: "关闭通知",
         },
         separator: {
@@ -122,9 +117,6 @@ const zhCN = {
                 items: "物品筛选演示",
                 loadout: "选择器弹窗演示",
             },
-        },
-        loader: {
-            initializing: "正在连接 ARCR.cc 终端…",
         },
     },
     navigation: {
@@ -246,7 +238,6 @@ const zhCN = {
                 light: "浅色",
                 dark: "深色",
             },
-            uiLanguage: "界面语言",
             themeCursor: "主题矢量光标",
             themeCursorDesc: "使用随深浅主题配色的 ARCR 矢量光标指针",
         },
@@ -257,7 +248,6 @@ const zhCN = {
             compactDensityDesc: "缩小全站控件与文字尺寸，并减小目录卡片内边距以展示更多信息",
             resetLocalState: "重置本地界面偏好",
             resetLocalStateDesc: "恢复默认外观、界面音效、首页模块排序与筛选器抽屉状态。此操作无法撤销。",
-            resetConfirm: "恢复默认设置",
         },
         option: {
             prev: "上一项：{name}",
@@ -277,8 +267,6 @@ const zhCN = {
         },
         reset: {
             action: "恢复默认设置",
-            holdLabel: "按住以恢复默认设置",
-            done: "外观、界面音效、首页模块排序与筛选器状态已恢复默认。",
             confirm: {
                 title: "恢复默认设置？",
                 body: "外观、界面音效、首页模块排序与筛选器抽屉状态都将恢复为默认值。",
@@ -310,9 +298,6 @@ const zhCN = {
             moveUp: "上移",
             moveDown: "下移",
             reset: "恢复默认布局",
-            done: "完成",
-            resetHold: "按住以恢复默认布局",
-            resetDone: "首页模块的显示与排序已恢复默认。",
             resetConfirm: {
                 title: "恢复默认布局？",
                 body: "首页各模块的显示开关与排列顺序都将恢复为默认。",
@@ -398,12 +383,9 @@ const zhCN = {
             tier: "品质",
             weight: "重量",
             value: "回收估值",
-            stackSize: "最大堆叠",
-            craftable: "可制作",
             yes: "是",
             no: "否",
             slot: "装配槽位",
-            notes: "架构备注",
         },
         empty: {
             title: "没有符合当前筛选条件的条目",
@@ -414,24 +396,18 @@ const zhCN = {
         detailModal: {
             subtitle: "演示条目详情弹窗（支持 Esc / 浏览器返回关闭）",
             inspectIcon: "预览徽标与复制导出",
-            equipInLoadout: "前往配装模拟",
         },
         detail: {
             goToLoadout: "前往配装",
         },
         tooltip: {
-            label: "物品信息",
-            category: "类别",
-            rarity: "稀有度",
             weight: "重量",
             value: "价值",
             stack: "堆叠",
-            quantity: "数量",
             uses: "用途",
             slot: "装配槽位",
             craftable: "可制作",
             id: "编号",
-            openHint: "点击查看详情",
         },
     },
     loadout: {
@@ -447,8 +423,6 @@ const zhCN = {
         removeAction: "卸下",
         unequipAction: "卸下当前装备",
         removeSlotAria: "卸下：{slot}",
-        clearAllHold: "按住以清空全部槽位",
-        clearAllDone: "配装的所有槽位已卸下。",
         clearConfirm: {
             title: "清空全部槽位？",
             body: "当前配装中已装备的 {count} 个槽位都将卸下。",
@@ -696,8 +670,6 @@ const zhCN = {
         demos: {
             modalTitle: "通用响应式 Modal（lg 尺寸在移动端自动全屏）",
             modalBody: "Modal 封装自 Dialog，提供 sm / md / lg / xl 四档宽度、固定顶栏操作槽位与可滚动正文区，适合条目详情、对比器与复杂表单。",
-            dialogTitle: "确认重置战术终端缓存？",
-            dialogBody: "两段式弹窗：上段米白卡片放标题与正文，下段蓝黑按钮条放操作按钮。",
             sideSheetTitle: "侧边抽屉（SideSheet）",
             sideSheetBody: "SideSheet 以深色面板从屏幕边缘滑入，设置面板与中等屏幕的筛选抽屉都基于它构建。",
             bottomSheetTitle: "可手势下拉关闭的底部抽屉（BottomSheet）",

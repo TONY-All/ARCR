@@ -12,6 +12,7 @@ import { useSheetDragDismiss } from "@/hooks/useSheetDragDismiss";
 import { Badge, Icon, cn } from "@/components/md3";
 import { TitleBar } from "@/components/md3/TitleBar";
 import { OverlayParentContext, useOverlay } from "@/components/md3/useOverlay";
+import { useReleaseModalOnExit } from "@/components/md3/useReleaseModalOnExit";
 import { mdFilterList, mdLeftPanelClose, mdLeftPanelOpen } from "@/components/md3/icons";
 import { FilterDrawerContext } from "@/components/common/BaseFilters";
 
@@ -78,17 +79,28 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
 
     // The modal presentations join the shared overlay stack; docked registers nothing.
     const {
+        mounted: overlayMounted,
         close: closeModal,
         overlayRef,
         overlayContext,
         onFocusCapture,
     } = useOverlay(isModal, close, { syncHistory: true, autoFocus: !coarsePointer });
+    useReleaseModalOnExit(isModal, overlayRef);
 
-    const { dragProps } = useSheetDragDismiss({
+    const { dragProps, dragHandleProps } = useSheetDragDismiss({
         panelRef: overlayRef,
         onDismiss: closeModal,
         disabled: !isCompact || Boolean(reducedMotion),
     });
+    // Touch screens keep the page scrollable under the sheet, as before the overlay stack:
+    // locking body overflow there reflows the page and makes the mobile viewport flicker.
+    // useOverlay's lock ran in the effect above (same commit, declared first), so this undoes
+    // it for this layer only; useOverlay restores the saved value itself when the sheet closes.
+    useEffect(() => {
+        if (!overlayMounted || !isModal || !coarsePointer) return;
+        document.body.style.overflow = "";
+    }, [overlayMounted, isModal, coarsePointer]);
+
     const shouldShow = Boolean(hasFilters && filterContent && isOpen);
     // Docked, the pane stays mounted whether open or collapsed: collapsing narrows it to a
     // rail in place, so the way back in stays beside the content instead of moving to the FAB.
@@ -200,38 +212,46 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
     // Header and filter body, shared by the floating sheet and the docked pane.
     const sheet = (
         <div className="flex min-h-0 flex-1 flex-col">
-            {/* Drag handle (bottom sheet only): a pointer affordance, hidden from assistive tech. */}
-            {isModal && (
-                <div className="flex shrink-0 cursor-grab justify-center pb-1 pt-3 active:cursor-grabbing sm:hidden" aria-hidden="true">
-                    <span className="h-1 w-8 rounded-full bg-ar-line" />
-                </div>
-            )}
+            {/* Drag zone (bottom sheet only): the handle and the title bar start the
+                swipe-to-dismiss; the filter body never does, so its controls get their
+                own pointer events. */}
+            <div
+                onPointerDown={isModal ? dragHandleProps.onPointerDown : undefined}
+                className={cn("flex shrink-0 flex-col", isModal && dragHandleProps.className)}
+            >
+                {/* Drag handle (bottom sheet only): a pointer affordance, hidden from assistive tech. */}
+                {isModal && (
+                    <div className="flex shrink-0 cursor-grab justify-center pb-1 pt-3 active:cursor-grabbing sm:hidden" aria-hidden="true">
+                        <span className="h-1 w-8 rounded-full bg-ar-line" />
+                    </div>
+                )}
 
-            {/* ARC title bar. Modal: back button (closes), the "shown / total" subtitle and
-                the keyboard-only Esc hint. Docked: the collapse button in the same place. */}
-            {isModal ? (
-                <TitleBar
-                    className="border-b border-ar-line-faint"
-                    title={resolvedTitle}
-                    titleId={titleId}
-                    subtitle={filterSubtitle}
-                    onBack={closeModal}
-                    escHint
-                />
-            ) : (
-                <TitleBar
-                    className="border-b border-ar-line-faint"
-                    title={resolvedTitle}
-                    titleId={titleId}
-                    subtitle={filterSubtitle}
-                    onBack={collapseDocked}
-                    backIcon={mdLeftPanelClose}
-                    backLabel={t("common.filter.collapse")}
-                    backVariant="standard"
-                    backSound="UI.Sound.Button.Small.Dark"
-                    backButtonRef={collapseRef}
-                />
-            )}
+                {/* ARC title bar. Modal: back button (closes), the "shown / total" subtitle and
+                    the keyboard-only Esc hint. Docked: the collapse button in the same place. */}
+                {isModal ? (
+                    <TitleBar
+                        className="border-b border-ar-line-faint"
+                        title={resolvedTitle}
+                        titleId={titleId}
+                        subtitle={filterSubtitle}
+                        onBack={closeModal}
+                        escHint
+                    />
+                ) : (
+                    <TitleBar
+                        className="border-b border-ar-line-faint"
+                        title={resolvedTitle}
+                        titleId={titleId}
+                        subtitle={filterSubtitle}
+                        onBack={collapseDocked}
+                        backIcon={mdLeftPanelClose}
+                        backLabel={t("common.filter.collapse")}
+                        backVariant="standard"
+                        backSound="UI.Sound.Button.Small.Dark"
+                        backButtonRef={collapseRef}
+                    />
+                )}
+            </div>
 
             {/* The one and only mount point for page filters. */}
             <FilterDrawerContext.Provider value={true}>
@@ -239,7 +259,6 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
                     ref={scrollRef}
                     data-filter-drawer-body="true"
                     onScroll={handleBodyScroll}
-                    onPointerDownCapture={isModal && isCompact ? (e) => e.stopPropagation() : undefined}
                     className="min-h-0 flex-grow overflow-y-auto overscroll-contain px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4"
                 >
                     {filterContent}
@@ -278,8 +297,11 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
                         ref={overlayRef}
                         onFocusCapture={onFocusCapture}
                         tabIndex={-1}
-                        initial={reducedMotion ? { opacity: 0 } : isCompact ? { y: "100%" } : { x: "100%" }}
-                        animate={reducedMotion ? { opacity: 1 } : isCompact ? { y: 0 } : { x: 0 }}
+                        // y is the drag value shared with the bottom sheet (useSheetDragDismiss), which
+                        // outlives each presentation: a bottom sheet that last left at y "100%" must not
+                        // carry that offset into a side sheet or a reduced-motion fade, so both pin it to 0.
+                        initial={reducedMotion ? { opacity: 0, y: 0 } : isCompact ? { y: "100%" } : { x: "100%", y: 0 }}
+                        animate={reducedMotion ? { opacity: 1, y: 0 } : isCompact ? { y: 0 } : { x: 0, y: 0 }}
                         exit={
                             reducedMotion
                                 ? { opacity: 0 }

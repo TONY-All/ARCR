@@ -12,6 +12,7 @@ import { Callout, KeyHint } from "./KeyHint";
 import { TitleBar } from "./TitleBar";
 import { mdClose } from "./icons";
 import { OverlayParentContext, useOverlay } from "./useOverlay";
+import { useReleaseModalOnExit } from "./useReleaseModalOnExit";
 
 /* ==========================================================================
    Dialog (ARC two-part dialog, DESIGN.md 8.8; README 10.7)
@@ -138,6 +139,7 @@ export function Dialog({
     const descriptionId = useId();
     const reduced = useReducedMotion();
     const { mounted, close, overlayRef, overlayContext, onFocusCapture } = useOverlay(isOpen, onClose, { syncHistory, closeOnEscape: dismissible });
+    useReleaseModalOnExit(isOpen, overlayRef);
 
     // Initial focus. Runs after useOverlay registered the layer (same component,
     // earlier effect) and before its next-frame fallback, which leaves focus

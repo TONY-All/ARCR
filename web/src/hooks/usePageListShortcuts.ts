@@ -14,6 +14,8 @@ import {
     FILTERS_OPEN_FOCUS_EVENT,
     LIST_RETURN_FOCUS_EVENT,
     dispatchUiEvent,
+    getTopModal,
+    hasOpenModal,
     listenUiEvent,
     type ListReturnFocusDetail,
 } from "@/lib/uiEvents";
@@ -424,6 +426,10 @@ export function usePageListShortcuts({
         const handleKeyDown = (event: KeyboardEvent) => {
             const root = rootRef.current;
             if (!root || disabled) return;
+            // A modal layer over the list owns the keys (Esc closes it), even when focus
+            // was left on <body> or on a list item behind its scrim (touch opens it without
+            // autofocus), unless the list itself lives inside that layer.
+            if (hasOpenModal() && !getTopModal()?.contains(root)) return;
 
             if (event.defaultPrevented || isKeyboardEventComposing(event)) return;
             if (isEditableEventTarget(event.target)) return;

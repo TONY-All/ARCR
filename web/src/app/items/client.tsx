@@ -41,6 +41,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { usePageListShortcuts } from "@/hooks/usePageListShortcuts";
 import { useScrollRestore } from "@/hooks/useScrollRestore";
 import { announce } from "@/lib/announce";
+import { INSPECT_ITEM_EVENT, listenUiEvent } from "@/lib/uiEvents";
 import { localizePath } from "@/lib/localized-path";
 import { NAV_GROUP_LABEL_KEYS, findNavInfo } from "@/lib/navigation";
 import {
@@ -178,6 +179,21 @@ function ItemsCatalogContent() {
         return () => window.clearTimeout(timer);
     }, [selectedCategories, selectedTiers, searchQuery, craftableOnly, sortBy, sortOrder, inspectedEntry, searchParamsKey]);
 
+    // The command palette picking an entry while this page is showing: open it
+    // here (a same-page navigation would not remount the page, and the URL sync
+    // above would write the old query straight back).
+    useEffect(
+        () =>
+            listenUiEvent(INSPECT_ITEM_EVENT, ({ id }, event) => {
+                const entry = SAMPLE_CATALOG_ITEMS.find((i) => i.id === id);
+                if (!entry) return;
+                event.preventDefault();
+                setIsImageModalOpen(false);
+                setInspectedEntry(entry);
+            }),
+        [],
+    );
+
     const parsedQuery = useMemo(
         () => parseSearchQuery(searchQuery, { fields: ITEM_SEARCH_FIELDS }),
         [searchQuery],
@@ -239,7 +255,8 @@ function ItemsCatalogContent() {
 
     usePageListShortcuts({
         rootRef: listRootRef,
-        disabled: Boolean(inspectedEntry) || isImageModalOpen,
+        // Also off while the floating filter panel is a modal layer: keys belong to it.
+        disabled: Boolean(inspectedEntry) || isImageModalOpen || (isFilterOpen && !isDocked),
     });
 
     // Load more: announce the new count; keyboard focus moves to the first new

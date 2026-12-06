@@ -1,6 +1,6 @@
 "use client";
-import { useCallback, type RefObject } from "react";
-import { animate, useMotionValue, type MotionValue, type PanInfo } from "framer-motion";
+import React, { useCallback, type RefObject } from "react";
+import { animate, useDragControls, useMotionValue, type DragControls, type MotionValue, type PanInfo } from "framer-motion";
 import { arSnapBack } from "@/lib/motion";
 
 /**
@@ -14,9 +14,13 @@ import { arSnapBack } from "@/lib/motion";
  *   snap-back framer starts towards the constraint is replaced by the tween.
  * - Upward drags are blocked; downward drags meet a 0.6 elastic resistance.
  *
- * Spread `dragProps` on the sheet's motion element. The returned `y` motion
- * value is bound through `style`, so the sheet's own enter / exit animations
- * (y: "100%" ↔ 0) drive the same value the drag does.
+ * Spread `dragProps` on the sheet's motion element and `dragHandleProps` on
+ * its handle / header zone. Dragging starts only from that zone (framer drag
+ * controls with `dragListener: false`), so pointer presses in the sheet body
+ * reach their own handlers untouched (hold buttons, outside-press listeners)
+ * and the body scrolls natively. The returned `y` motion value is bound
+ * through `style`, so the sheet's own enter / exit animations (y: "100%" ↔ 0)
+ * drive the same value the drag does.
  */
 
 /** Pull distance that always dismisses, in px. */
@@ -40,6 +44,8 @@ export interface UseSheetDragDismissOptions {
 
 export interface SheetDragProps {
     drag: "y" | false;
+    dragControls: DragControls;
+    dragListener: false;
     dragConstraints: { top: number; bottom: number };
     dragElastic: { top: number; bottom: number };
     dragMomentum: false;
@@ -47,9 +53,18 @@ export interface SheetDragProps {
     style: { y: MotionValue<number | string> };
 }
 
+export interface SheetDragHandleProps {
+    onPointerDown: (event: React.PointerEvent) => void;
+    /** The zone owns vertical touch gestures, so the drag is not taken over by page scrolling. */
+    className: string;
+}
+
 export interface UseSheetDragDismissResult {
     y: MotionValue<number | string>;
+    dragControls: DragControls;
     dragProps: SheetDragProps;
+    /** Spread on the drag zone (handle and header). */
+    dragHandleProps: SheetDragHandleProps;
 }
 
 /** True when a released drag should dismiss a sheet `height` px tall. */
@@ -60,6 +75,15 @@ export function shouldDismissSheet(offsetY: number, velocityY: number, height: n
 
 export function useSheetDragDismiss({ panelRef, onDismiss, disabled = false }: UseSheetDragDismissOptions): UseSheetDragDismissResult {
     const y = useMotionValue<number | string>(0);
+    const dragControls = useDragControls();
+
+    const onHandlePointerDown = useCallback(
+        (event: React.PointerEvent) => {
+            if (disabled || (event.pointerType === "mouse" && event.button !== 0)) return;
+            dragControls.start(event);
+        },
+        [disabled, dragControls],
+    );
 
     const onDragEnd = useCallback(
         (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
@@ -77,8 +101,15 @@ export function useSheetDragDismiss({ panelRef, onDismiss, disabled = false }: U
 
     return {
         y,
+        dragControls,
+        dragHandleProps: {
+            onPointerDown: onHandlePointerDown,
+            className: disabled ? "" : "touch-none select-none",
+        },
         dragProps: {
             drag: disabled ? false : "y",
+            dragControls,
+            dragListener: false,
             dragConstraints: DRAG_CONSTRAINTS,
             dragElastic: DRAG_ELASTIC,
             dragMomentum: false,

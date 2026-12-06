@@ -6,14 +6,17 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Callout, Icon, IconButton, cn } from "@/components/md3";
 import { OverlayParentContext, useOverlay } from "@/components/md3/useOverlay";
+import { useReleaseModalOnExit } from "@/components/md3/useReleaseModalOnExit";
 import { mdArrowForward, mdClose, mdHome, mdSearch } from "@/components/md3/icons";
 import { useI18n } from "@/contexts/I18nContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { localizePath } from "@/lib/localized-path";
+import { closeOverlayThen } from "@/lib/overlayNavigation";
 import { arEaseStandard, arTween, reducedMotionFade } from "@/lib/motion";
 import { ALL_NAV_ITEMS, NAV_GROUP_LABEL_KEYS, NAV_ITEM_DESCRIPTION_KEYS, NAV_ITEM_LABEL_KEYS } from "@/lib/navigation";
 import { SAMPLE_CATALOG_ITEMS } from "@/lib/sample-catalog";
 import { clampIndex, isKeyboardEventComposing } from "@/lib/shortcuts";
+import { INSPECT_ITEM_EVENT, dispatchCancelableUiEvent } from "@/lib/uiEvents";
 
 interface CommandPaletteProps {
     isOpen: boolean;
@@ -44,6 +47,11 @@ function wildcardToRegex(pattern: string): RegExp | null {
     }
 }
 
+/** A pathname with exactly one trailing slash (the site's trailingSlash form). */
+function trailingSlash(pathname: string): string {
+    return pathname.endsWith("/") ? pathname : `${pathname}/`;
+}
+
 /** Back / close press (README 14). */
 const SOUND_BACK = "UI.Sound.Button.BackExit";
 
@@ -64,7 +72,10 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
     const { isShowSpoiler } = useTheme();
     const router = useRouter();
     const reduced = useReducedMotion();
-    const { mounted, overlayRef, overlayContext, onFocusCapture } = useOverlay(isOpen, onClose, { syncHistory: false });
+    // Its own history entry, so Back closes the palette (the top layer) and never
+    // a dialog under it, even when ⌘K opened it over one.
+    const { mounted, overlayRef, overlayContext, onFocusCapture } = useOverlay(isOpen, onClose, { syncHistory: true });
+    useReleaseModalOnExit(isOpen, overlayRef);
     const listboxId = useId();
     const optionIdPrefix = useId();
     const optionId = (index: number) => `${optionIdPrefix}-option-${index}`;
@@ -150,18 +161,29 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
     }, [isOpen, safeActiveIndex]);
 
     const openResult = (item: PaletteResult) => {
-        // Close first, then navigate (gap OVL-3). Opened over a history-synced
-        // overlay (e.g. an item detail), the current entry is that overlay's
-        // own: replace it, so Back from the new page returns to the page under
-        // the overlay in one step. Otherwise push as usual.
-        const overOverlayEntry = typeof window !== "undefined" && window.history.state?.modalToken != null;
-        onClose();
+        // Close first and let the palette's history entry unwind, then act
+        // (gap OVL-3, lib/overlayNavigation).
         const [pathname, searchPart] = item.href.split("?");
         const localized = localizePath(pathname, routeLocale);
         const withSlash = localized === "/" ? "/" : localized.endsWith("/") ? localized : `${localized}/`;
         const target = searchPart ? `${withSlash}?${searchPart}` : withSlash;
-        if (overOverlayEntry) router.replace(target);
-        else router.push(target);
+        const samePage = trailingSlash(window.location.pathname) === withSlash;
+        closeOverlayThen(onClose, (overParentEntry) => {
+            if (samePage) {
+                // Same page: a navigation would neither remount it nor survive its own
+                // URL sync, and would strip the history marker of any overlay still
+                // open on it. An item entry opens through the page instead; any other
+                // same-page result is already on screen.
+                const inspect = new URLSearchParams(searchPart ?? "").get("inspect");
+                const id = inspect === null ? NaN : Number(inspect);
+                if (!Number.isFinite(id) || dispatchCancelableUiEvent(INSPECT_ITEM_EVENT, { id })) return;
+            }
+            // Over a parent overlay's entry (an item detail, a filter sheet), replace
+            // it: the parent unmounts with the page, and Back from the new page
+            // returns to the page under the overlays in one step.
+            if (overParentEntry) router.replace(target);
+            else router.push(target);
+        });
     };
 
     const handleKeyDown = (e: React.KeyboardEvent) => {

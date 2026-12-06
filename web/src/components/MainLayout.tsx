@@ -106,7 +106,6 @@ export default function MainLayout({
                 onOpenSettings={() => setIsSettingsOpen(true)}
                 onOpenSearch={() => setIsSearchOpen(true)}
                 onOpenShortcutsHelp={() => setIsShortcutsOpen(true)}
-                isDesktopCollapsed={isDesktopCollapsed}
                 onToggleDesktopSidebar={toggleSidebarCollapsed}
             />
 

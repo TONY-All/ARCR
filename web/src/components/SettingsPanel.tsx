@@ -23,6 +23,7 @@ import { getAppVersion, getGitCommitSha } from "@/lib/app-version";
 import type { ColorSchemePreference } from "@/lib/colorScheme";
 import { SUPPORTED_UI_LOCALES, UI_LOCALE_LABELS, type UiLocale } from "@/lib/i18n/locales";
 import { localizePath } from "@/lib/localized-path";
+import { closeOverlayThen } from "@/lib/overlayNavigation";
 import { THEME_CURSOR_PREVIEW_TYPES, getThemeCursorDataUri } from "@/lib/themeCursor";
 import { setUiSoundEnabled, useUiSoundEnabled } from "@/lib/uiSound";
 
@@ -71,9 +72,6 @@ function InfoRow({ label, children }: { label: React.ReactNode; children: React.
 function isPlainLeftClick(event: React.MouseEvent) {
     return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }
-
-/** Wait this long for the panel's history entry to unwind before navigating anyway. */
-const HISTORY_UNWIND_TIMEOUT_MS = 500;
 
 export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
     const { locale, routeLocale, setLocale, t } = useI18n();
@@ -126,44 +124,29 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
     ];
 
     /**
-     * Close the panel, let its history entry unwind (useOverlay calls
-     * history.back() when a synced layer closes), then navigate. Navigating
-     * first would race that back() and could land on the previous page; this
-     * way the panel leaves no duplicate entry behind.
+     * Close the panel, let its history entry unwind, then navigate
+     * (lib/overlayNavigation). Opened over another synced layer (an item
+     * detail, the filter sheet), the entry left behind is that layer's own:
+     * replace it, so Back from the new page does not land on a dead entry.
      */
     const closeThenNavigate = useCallback(
-        (navigate: () => void) => {
-            const pendingBack = typeof window !== "undefined" && window.history.state?.modalToken != null;
-            onClose();
-            if (!pendingBack) {
-                navigate();
-                return;
-            }
-            let done = false;
-            let timer = 0;
-            const finish = () => {
-                if (done) return;
-                done = true;
-                window.removeEventListener("popstate", finish);
-                window.clearTimeout(timer);
-                // Let the router finish handling the popstate first.
-                window.setTimeout(navigate, 0);
-            };
-            window.addEventListener("popstate", finish);
-            timer = window.setTimeout(finish, HISTORY_UNWIND_TIMEOUT_MS);
-        },
+        (navigate: (replace: boolean) => void) => closeOverlayThen(onClose, navigate),
         [onClose],
     );
 
     const onQuickLink = (href: string) => (event: React.MouseEvent<HTMLButtonElement>) => {
         if (event.defaultPrevented || !isPlainLeftClick(event)) return;
         event.preventDefault();
-        closeThenNavigate(() => router.push(localizePath(href, routeLocale)));
+        closeThenNavigate((replace) => {
+            const target = localizePath(href, routeLocale);
+            if (replace) router.replace(target);
+            else router.push(target);
+        });
     };
 
     const onLanguageCommit = (next: UiLocale) => {
         if (next === locale) return;
-        closeThenNavigate(() => setLocale(next));
+        closeThenNavigate((replace) => setLocale(next, { replace }));
     };
 
     const performReset = () => {
