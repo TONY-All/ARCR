@@ -414,7 +414,7 @@ function ItemsCatalogContent() {
             variant="plain"
             filteredCount={filteredItems.length}
             totalCount={SAMPLE_CATALOG_ITEMS.length}
-            countUnit="items"
+            countUnit={t("items.countUnit")}
             searchQuery={searchQuery}
             onSearchChange={(q) => {
                 setSearchQuery(q);

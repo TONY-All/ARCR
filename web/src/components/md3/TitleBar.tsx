@@ -94,13 +94,14 @@ export function TitleBar({
                 </>
             )}
             <div className="flex min-w-0 flex-1 items-center">
-                <Heading id={titleId} className="min-w-0 truncate type-ar-h5 text-ar-fg">
+                <Heading id={titleId} className="min-w-0 max-w-full shrink-0 truncate type-ar-h5 text-ar-fg">
                     {title}
                 </Heading>
                 {subtitle !== undefined && subtitle !== null && subtitle !== "" && (
                     <>
                         <span aria-hidden="true" className="mx-[calc(8.5px*var(--ar-scale))] h-px w-[calc(16px*var(--ar-scale))] shrink-0 bg-ar-line" />
-                        <span className="min-w-0 shrink-0 truncate type-ar-h6 text-ar-fg-subtle">{subtitle}</span>
+                        {/* The subtitle gives way first: the title is the layer's name. */}
+                        <span className="min-w-0 truncate type-ar-h6 text-ar-fg-subtle">{subtitle}</span>
                     </>
                 )}
             </div>

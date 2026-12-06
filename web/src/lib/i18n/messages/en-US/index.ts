@@ -391,6 +391,7 @@ const enUS = {
             title: "No entries match your active filters",
             description: "Try relaxing category/tier chips or clearing the search query.",
         },
+        countUnit: "items",
         loadMore: "Load more entries",
         allLoaded: "All entries loaded",
         detailModal: {

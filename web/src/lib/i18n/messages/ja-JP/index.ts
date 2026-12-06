@@ -391,6 +391,7 @@ const jaJP = {
             title: "条件に一致する項目がありません",
             description: "カテゴリやレアリティの選択を緩めるか、検索式をクリアしてください。",
         },
+        countUnit: "件",
         loadMore: "さらに読み込む",
         allLoaded: "すべての項目を読み込みました",
         detailModal: {

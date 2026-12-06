@@ -391,6 +391,7 @@ const zhCN = {
             title: "没有符合当前筛选条件的条目",
             description: "请尝试放宽分类、品质筛选或清空高级搜索表达式。",
         },
+        countUnit: "项",
         loadMore: "加载更多条目",
         allLoaded: "已加载全部条目",
         detailModal: {
