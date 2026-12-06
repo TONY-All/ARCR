@@ -267,6 +267,7 @@ const enUS = {
         },
         reset: {
             action: "Reset to Defaults",
+            alreadyDefault: "Everything is already at its default.",
             confirm: {
                 title: "Reset all settings to defaults?",
                 body: "Appearance, interface sounds, home section order, and the filter drawer state will return to their default values.",

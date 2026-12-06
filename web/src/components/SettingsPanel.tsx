@@ -180,7 +180,7 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
                     {({ describedBy }) => (
                         <Select<UiLocale>
                             id={languageSelectId}
-                            className="w-[calc(240px*var(--ar-scale))] max-w-[55vw] shrink-0"
+                            appearance="inline"
                             aria-label={t("settings.language.label")}
                             aria-describedby={describedBy}
                             value={locale}
@@ -267,12 +267,13 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
                     <p id={resetDescId} className="px-4 type-ar-caption text-ar-fg-muted">
                         {t("settings.preferences.resetLocalStateDesc")}
                     </p>
-                    <div className="px-4 pt-1.5">
+                    <div className="pt-1.5">
                         <HoldButton
                             variant="tonal"
                             size="m"
+                            fullWidth
                             disabled={resetDisabled}
-                            aria-describedby={resetDescId}
+                            aria-describedby={resetDisabled ? `${resetDescId} ${resetDescId}-state` : resetDescId}
                             onHoldComplete={performReset}
                             onFallback={() => setConfirmOpen(true)}
                             onBlur={() => setResetLatched(false)}
@@ -280,6 +281,12 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
                             {t("common.action.holdPrefix", { action: t("settings.reset.action") })}
                         </HoldButton>
                     </div>
+                    {/* Say why it is dimmed instead of leaving a dead button. */}
+                    {resetDisabled && (
+                        <p id={`${resetDescId}-state`} className="px-4 type-ar-caption text-ar-fg-muted">
+                            {t("settings.reset.alreadyDefault")}
+                        </p>
+                    )}
                 </div>
             </SettingsGroup>
 

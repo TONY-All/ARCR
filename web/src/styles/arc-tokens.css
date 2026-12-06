@@ -879,6 +879,12 @@
         transition: none;
     }
 
+    /* A disabled hold button dims its keycap with the label, so the black
+       cap does not read as live on a locked pill. */
+    .ar-hold:is(:disabled, [aria-disabled="true"]) .ar-keycap {
+        opacity: var(--ar-op-locked);
+    }
+
     /* ── New content marker (README 11.3, M_NewThingMarker) ────────────────
        16px: an amber dot pulsing once a second inside an arc turning
        clockwise every 2s. Override the color with --ar-new-color. The arc

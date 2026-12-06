@@ -18,8 +18,11 @@ import { Switch } from "./Selection";
      jump to the first / last value. Ignored while an IME is composing.
    - variant "switch": a Switch on the right; ← sets it off, → sets it on,
      Space toggles it as usual. The whole pill is its label.
-   - variant "control": any other control (e.g. a Select) on the right; it
-     keeps its own keyboard model and focus ring.
+   - variant "control": any other control on the right, drawn bare so the
+     row stays one pill (e.g. Select appearance="inline": value + chevron).
+     The control keeps its own keyboard model; the row adds the hover glow,
+     draws the focus ring, and a click anywhere else on the pill activates
+     the control, as a switch row's label does.
    - "Changed" dot: the 8px dot shows while the value differs from its
      default; the slot is always reserved, so names never shift. Screen
      readers get settings.option.changed through aria-describedby.
@@ -321,19 +324,35 @@ function SwitchOptionRow({
 
 function ControlOptionRow({ label, description, changed, disabled, className, children }: OptionRowControlProps) {
     const ids = useRowIds(changed, Boolean(description));
+    const controlRef = useRef<HTMLDivElement>(null);
+    // A click on the name or the padding goes to the control (pointer only:
+    // the control itself is the row's single Tab stop).
+    const onRowClick = (event: React.MouseEvent<HTMLDivElement>) => {
+        if (disabled || controlRef.current?.contains(event.target as Node)) return;
+        controlRef.current?.querySelector<HTMLElement>("button, input, select, [tabindex]")?.click();
+    };
     return (
         <div className={className}>
             <div
                 role="group"
                 aria-labelledby={ids.labelId}
                 aria-disabled={disabled || undefined}
-                className="ar-option"
+                data-ar-hover-sound={disabled ? undefined : HOVER_SOUND}
+                onClick={onRowClick}
+                className={cn(
+                    "ar-option ar-glow ar-glow-pill",
+                    disabled ? "cursor-not-allowed" : "cursor-pointer",
+                    ROW_FOCUS,
+                )}
             >
                 <ChangedDot changed={changed} id={ids.changedId} />
                 <span id={ids.labelId} className="ar-option__name">
                     {label}
                 </span>
-                <div className="flex shrink-0 items-center">{children({ labelId: ids.labelId, describedBy: ids.describedBy })}</div>
+                <div ref={controlRef} className="flex min-w-0 shrink-0 items-center">
+                    {children({ labelId: ids.labelId, describedBy: ids.describedBy })}
+                </div>
+                <span className="ar-glow-fx" aria-hidden="true" />
             </div>
             {description && <RowDescription id={ids.descId}>{description}</RowDescription>}
         </div>

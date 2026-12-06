@@ -267,6 +267,7 @@ const jaJP = {
         },
         reset: {
             action: "初期設定に戻す",
+            alreadyDefault: "すべて初期設定のままです。",
             confirm: {
                 title: "すべての設定を初期値に戻しますか？",
                 body: "外観、UI 効果音、ホームの並び順、フィルタードロワーの状態がすべて初期値に戻ります。",

@@ -267,6 +267,7 @@ const zhCN = {
         },
         reset: {
             action: "恢复默认设置",
+            alreadyDefault: "当前均为默认设置，无需恢复。",
             confirm: {
                 title: "恢复默认设置？",
                 body: "外观、界面音效、首页模块排序与筛选器抽屉状态都将恢复为默认值。",
