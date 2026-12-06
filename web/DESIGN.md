@@ -290,11 +290,13 @@ ARCR.cc 是**非官方社区站点**。只借鉴设计语言（色彩关系、�
 | 令牌 | 值 | 用途 | 替换现有 |
 |---|---|---|---|
 | `--ar-dur-micro` | 150ms | 颜色、状态切换 | `duration-md3-short*` |
-| `--ar-dur-fast` | 250ms | 菜单、提示、页签滑块、通知淡入 | `medium1` |
+| `--ar-dur-fast` | 250ms | 菜单、提示、通知淡入 | `medium1` |
 | `--ar-dur-standard` | 300ms | 面板、抽屉、弹窗入场；列表错峰总长 | `medium2–4` |
 | `--ar-dur-swap` | 500ms | 内容交叉淡化 | `long*` |
 | `--ar-ease-standard` | `cubic-bezier(.333, 0, .667, 1)`（smoothstep） | **唯一缓动** | 全部 `ease-md3-*` |
 | `--ar-ease-emphasis` | `cubic-bezier(.333, 1.1, .667, 1)` | 仅用于 0.8 → 1 的缩放强调 | — |
+
+页签选中框和侧栏选中框不用固定时长，按资料包 `Vector2DInterpTo` 插值跟随（速度 24，约 0.15–0.2s 到位，`lib/interp.ts` + `useInterpRect`）；首次测量、窗口或密度变化、减少动态效果时直接吸附。
 
 `lib/motion.ts` 的弹簧预设（`md3Spatial*`、`springSnappy`、`springSheet` …）全部改为补间：`{ duration: 0.3, ease: [0.333, 0, 0.667, 1] }`，导出名保持不变，调用方不改。底部抽屉拖拽未达到关闭阈值时用补间回位（0.25 s smoothstep，见 14.4 第 9 条），不再保留 `springMomentum` 弹簧。
 
@@ -307,6 +309,7 @@ ARCR.cc 是**非官方社区站点**。只借鉴设计语言（色彩关系、�
 5. 高频反馈（悬停）不做位移或缩放。
 6. 退场 = 入场镜像，时长取入场的 2/3。
 7. `prefers-reduced-motion`：关闭入场位移、错峰、流光滚动、新内容脉动、加载转圈旋转（改为透明度呼吸）；抽屉和弹窗改为直接出现。
+8. 错峰入场统一用 `ar-enter` 工具类（`--i` 为步数，CSS 封顶 5 步）；组件里用 `arEnter(i)`（`md3/Patterns`）生成类名和样式。`PageHeader` 自带入场（眉标 0、标题 1、描述 2、动作 3），页面已自行包裹时传 `enter={false}`。只给首屏内容加，折叠线以下不加。
 
 ---
 
@@ -378,15 +381,19 @@ ARCR.cc 是**非官方社区站点**。只借鉴设计语言（色彩关系、�
 
 ### 8.6 页签与分段 `Tabs` / `SegmentedButton` / `ConnectedButtonGroup` / `ButtonGroup`
 
-- **Tabs**：高 32、Urbanist 700 全大写；未选中 `c-fg-muted`，悬停 `c-fg`，**选中 `c-fg` 字 + 2px `c-fg` 胶囊框**，选中框在页签间滑动（250ms smoothstep）。不加流光、不用下划线。
-- **SegmentedButton / ConnectedButtonGroup**：整组外框 1px `c-line` 胶囊；选中段 `#CEC1B0` 底 + 蓝黑字 + 对勾；段间 1px 分隔。
-- 支持键盘左右切换（现有行为保持）。
+- **Tabs**：高 32、Urbanist 700 全大写；未选中 `c-fg-muted`，悬停 `c-fg`，**选中 `c-fg` 字 + 2px `c-fg` 胶囊框**，选中框按插值速度 24 在页签间滑动（约 0.15–0.2s，见 7.1）；窗口、密度、语言变化和减少动态效果时直接吸附。可滚动页签只横向滚到选中项，不带动页面纵向滚动。不加流光、不用下划线。
+- **SegmentedButton / ConnectedButtonGroup**：整组外框 1px `c-line` 胶囊；选中段 `#CEC1B0` 底 + 蓝黑字 + 对勾；段间 1px 分隔。纯图标段的名称用 ARC 提示框显示，不用原生 `title`。
+- **键盘**：左右方向键到首项或末项停住，不循环；Home/End 跳到两端。再次点击已选中的项不会重复触发 `onValueChange`。
+- **`SegmentedButton activation`**：默认 `auto`（焦点移到哪项就选哪项）；`manual` 时方向键只移动焦点，Enter/空格或点击才提交，用于会触发跳转的选项。
+- **`Tabs hotkeys`**：Q/E 切换上一个/下一个页签（到两端停住），页签列表带 `aria-keyshortcuts="Q E"`；两侧显示 Q/E 键帽，只在键盘模式显示（`data-hint="keyboard"`），指针点键帽也能切换，到端的键帽降到 0.4 不透明度。同一时刻只有最后挂载的一组响应。
+- **锁定页签**（`locked` / `lockedReason`）：20 锁图标 + 40% 弱化文字，`aria-disabled`，仍可聚焦；提示框和 `aria-describedby` 给出原因（默认「已锁定」）；点击、方向键选择、Q/E 都不会选中它。
 
 ### 8.7 菜单 `Menu` / 下拉
 
 - 深色浮层：`c-layer-3` 底、圆角 8、1px `c-line-faint`、4px 暗晕；内边距 4。
-- 菜单项高 36、圆角 4、`ar-details`；悬停 / 键盘高亮 `c-layer-4` 底；选中项左侧 2px 琥珀竖条 + `c-fg`。
-- 入场：透明度 0→1 + 纵向 4px 位移，150ms（替代 MD3 的 scaleY 展开）。
+- 菜单项高 36、圆角 4、`ar-details`；高亮 `c-layer-4` 底；选中项左侧 2px 琥珀竖条 + `c-fg`。
+- **只有一个高亮**：指针移到菜单项上会直接让它获得焦点，悬停和键盘共用同一个高亮，没有单独的悬停底色。方向键到首项或末项停住。
+- 入场：只做透明度 0→1 淡入，150ms（替代 MD3 的 scaleY 展开，不再位移）。打开时播放 `UI.Sound.ContextualMenu.Open`（界面音效开启时）。
 
 ### 8.8 弹窗类
 
@@ -405,14 +412,24 @@ ARCR.cc 是**非官方社区站点**。只借鉴设计语言（色彩关系、�
 | `Snackbar` | 深色条（两种主题都深色）、圆角 8、1px `#606676`；屏幕顶部 10% 水平居中；纯淡入 250ms；标题 `ar-h4` 米白，小标题 `ar-caption` 中灰 |
 | `Tooltip` | 简版（`.ar-tooltip--simple`，README 10.6）：米白小卡、圆角 8、内边距 12×scale / 6、`ar-caption` 全大写，最大宽 400×scale，浮层投影；150ms 淡入。物品提示框见 14.7 |
 
+**交互补充**：
+- **`TitleBar`**（`md3/TitleBar`）：浮层标题栏统一为「圆形 tonal 返回钮 → 1×24 竖线（两侧 16）→ `ar-h5` 标题 → 16×1 短线 + `ar-h6` 副标题 → 标题栏动作 → 仅键盘模式显示的 Esc 提示」。SideSheet（新增 `subtitle` / `ariaLabel`）、侧滑和底部筛选面板、手机全屏 Dialog 的头部都用它；常驻筛选栏保留收起图标。返回类按钮一律用 `UI.Sound.Button.BackExit`。
+- **`Dialog` 新属性**：`role`（`dialog` / `alertdialog`）；`aria-describedby` 自动指向 `supportingText`；`equalActions` 让按钮等宽分栏（间距 24×scale，手机上纵向排列且主按钮在上）；`backAction` 在按钮条最左放幽灵「返回」钮（键盘模式带 Esc 键帽）；`escHint` 控制标题 × 旁的 Esc 提示；`initialFocus` 为 `primary`（`[data-primary]`）、`close` 或一个 ref。`Modal` 有按钮时默认显示返回钮（`showBack`），不再强制 ×。
+- **`ConfirmDialog`**（`md3/ConfirmDialog`）：`role=alertdialog`，宽约 780，等宽按钮；左侧幽灵「取消」（Esc 键帽），右侧主按钮。`tone="danger"` 为红色，初始焦点落在「取消」；`primary` 初始焦点落在主按钮。`irreversible` 时正文后追加「此操作无法撤销」。它也是长按按钮在辅助技术下的回退确认框（见 14.3）。
+- **筛选面板加入浮层栈**：侧滑态和底部抽屉态的 `FilterDrawer` 走 `useOverlay`（`role=dialog`、焦点陷阱、Esc 逐层关闭、返回键关闭，触屏上同样锁定滚动）；常驻态不注册。中屏遮罩加模糊 8，手机只压暗。关闭后焦点回到 Fab 或页头的筛选按钮。
+- **下拉关闭**（`useSheetDragDismiss`）：底部抽屉和底部筛选面板下拉超过 min(120px, 面板高 25%) 或速度超过 500px/s 时关闭，否则 0.25s smoothstep 回位，无弹簧；减少动态效果时禁用拖拽；把手 `aria-hidden`。
+- **命令面板**：输入框为 `role=combobox`，结果为 `role=listbox` + `role=option`（不是按钮、不占 Tab 位），`aria-activedescendant` 指向当前项；↑↓ 到两端停住；底栏键帽提示只在键盘模式显示。
+
 键帽（快捷键提示）：高 24、圆角 4、Urbanist 700；页面上浅底深字（暗色）/ 深底浅字（亮色）；卡片和按钮里黑底米白字。
 
 ### 8.9 进度与加载 `LinearProgress` / `CircularProgress` / `LoadingIndicator` / `ArcrLoader`
 
 - **线性进度**：高 6、圆角 3；轨道 `c-track`，填充 `c-fg`（默认）或 `positive`（进度语义）；不定进度为一段 30% 的填充块匀速往返。
 - **圆形进度**：线宽 4、填充 `positive`、轨道 `#A4A5AA × 0.6`。
-- **加载指示**（替代 MD3 的变形多边形 `md3-loading.css`）：自绘的「三段弧」转圈，`c-fg × 0.4`，2.1s 一圈，匀速。`generate-md3-loading-shapes.mjs` 及其产物停用。
-- **ArcrLoader**（整页加载）：页面底色 + 居中的 ARCR 字标 + 下方线性不定进度；退场 200ms 淡出。
+- **加载指示**（替代 MD3 的变形多边形 `md3-loading.css`）：自绘的「三段弧」转圈，`c-fg × 0.4`，2.094s 一圈，匀速。`generate-md3-loading-shapes.mjs` 及其产物停用。
+- **延迟出现**：`LoadingIndicator` / `LoadingState` 有 `delayMs`（默认 300，`LOADING_DELAY_MS`），300ms 内只渲染同尺寸的空占位并带 `aria-busy`，快速完成的等待不闪转圈；需要立即显示时传 `delayMs={0}`。`useDelayedFlag(active, delayMs)` 供其他组件复用。
+- 不带 `value` 的 `CircularProgress` 直接渲染 `LoadingIndicator`；不带 `value` 的 `LinearProgress` 已标为弃用，普通等待改用 `LoadingIndicator`。
+- **ArcrLoader**（整页加载）：页面底色 + 居中的 ARCR 字标 + 加载指示；退场 200ms 淡出。不再用于普通等待（资料包 README 13 第 5 档），页面加载用 `LoadingState`。
 
 ### 8.10 列表与杂项 `List` / `ListItem` / `Divider`
 
@@ -432,10 +449,14 @@ ARCR.cc 是**非官方社区站点**。只借鉴设计语言（色彩关系、�
 |---|---|
 | `PageHeader` | 眉标（`ar-h6` 琥珀）+ `ar-h2` 标题 + `ar-body` `c-fg-subtle` 描述；右侧放动作按钮；下方 1px `c-line-faint` |
 | `SectionCard` | 区块头：眉标 + `ar-h3`，右侧 `s` 尺寸 tonal 按钮；内容放在 `filled` 面板里 |
-| `Banner` | 深色面板 + 左侧 4px 语义色竖条（info `c-fg` / warning `highlight` / error `negative` / success `positive`）+ 24 图标 |
-| `ErrorState` / `EmptyState` | 居中；48 图标圆底 `c-control`；`ar-h4` 标题 + `ar-body` 说明 + 一个按钮 |
-| `LoadingState` | 加载指示 + `ar-caption` 说明 |
-| `LoadMore` | 全宽 tonal 按钮 + 已加载计数（Mono） |
+| `Banner` | 深色面板 + 左侧 4px 语义色竖条（info `c-fg` / warning `highlight` / error `negative` / success `positive`）+ 24 图标。`live`（默认 false）为 true 时才带 `role=alert/status`，静态说明不打扰读屏 |
+| `ErrorState` / `EmptyState` | 居中；48 图标圆底 `c-control`；`ar-h4` 标题 + `ar-body` 说明 + 一个按钮。`ErrorState` 一定带「重试」按钮 |
+| `LoadingState` | 加载指示 + `ar-caption` 说明；同样延迟 300ms 出现（`delayMs`），之前为 `aria-busy` 空占位 |
+| `LoadMore` | 全宽 tonal 按钮 + 已加载计数（Mono，非实时区域）；`onLoadMore` 收到点击事件，`detail === 0` 视为键盘触发，新内容加载后焦点移到第一个新项 |
+
+`PageHeader` 自带错峰入场，见 7.2 第 8 条。
+
+外链确认页 `/leave` 的「留在 ARCR.cc」：有历史记录时后退；否则尝试关闭标签页，100ms 后仍未关闭就跳回首页，按钮不会失效。
 | `PageContainer` | 见 5.2 |
 
 ---
@@ -449,12 +470,19 @@ ARCR.cc 是**非官方社区站点**。只借鉴设计语言（色彩关系、�
 | 部件 | 外观 |
 |---|---|
 | `MainNavbar` | 全宽顶栏，游戏式渐隐背板（6.3）；左：收起侧栏钮 + ARCR 字标；中：搜索胶囊；右：快捷键 / 设置圆钮。去掉现有的浮动玻璃胶囊 |
-| `Sidebar` | 深色玻璃面板 `c-panel-glass` + 模糊 4，右侧 1px `c-line-faint`；分组标题 `ar-h6` `c-fg-muted`；导航项高 40、胶囊、Urbanist 700 全大写（中文不大写）；未选中 `c-fg-muted` → 悬停 `c-fg`；**选中 `c-fg` 字 + 2px `c-fg` 胶囊框**（与页签同语言）；「预留模块」改为右侧小号 `c-fg-muted` 标签。收起态只显示 24 图标，选中态为 2px 圆框 |
+| `Sidebar` | 深色玻璃面板 `c-panel-glass` + 模糊 4，右侧 1px `c-line-faint`；分组标题 `ar-h6` `c-fg-muted`；导航项高 40、胶囊、Urbanist 700 全大写（中文不大写）；未选中 `c-fg-muted` → 悬停 `c-fg`；**选中 `c-fg` 字 + 2px `c-fg` 胶囊框**（与页签同语言）；「预留模块」为灰色空心圆点 + 读屏文字，悬停显示提示。收起态只显示 24 图标，选中态为 2px 圆框，名称用提示框显示在图标右侧 |
 | `FilterDrawer` | 常驻态：深色面板 `c-layer-1`，左侧 1px `c-line-faint`；侧滑态：SideSheet 样式；底部抽屉：BottomSheet 样式。分组标题用设置分组样式（文字 + 横线） |
 | `FilterTabHandle` | 8.1 的 Fab |
 | `Breadcrumb` | `ar-caption` 全大写，`c-fg-muted`，分隔符为 1×12 竖线；当前页 `c-fg` |
 | `MainFooter` | 顶部 1px `c-line`；左：字标 + 免责声明（`ar-details` `c-fg-muted`）；右：链接组；底部版本号 Mono |
 | `ScrollToTop` | IconButton `filled` |
+
+**侧栏交互**：
+- 桌面侧栏是 `<nav aria-label="主导航">` 地标；移动端抽屉对话框有自己的名称，内部再放主导航 `<nav>`。收起与展开两套列表都渲染，靠 `sidebar-collapsed:` CSS 变体切换，首帧就是正确状态，不依赖 JS（`lib/sidebarState.ts` 为外部 store，`html[data-sidebar]` 为准）。
+- **乐观选中**：普通左键点击导航项后，选中框立即移过去，不等路由完成；`aria-current` 仍跟随真实路径。修饰键点击（新标签打开）不触发。
+- **共享滑动框**：每个列表只有一个选中框，按插值（速度 24）在项之间滑动；换页重新挂载外壳时从上一个位置接着滑。布局变化吸附，减少动态效果时直接跳到位。
+- **键盘**：↑/↓ 在导航项间移动并到两端停住，Home/End 跳到两端；Tab 仍可逐项到达。
+- 移动端抽屉和遮罩退场 0.2s smoothstep。
 
 ### 9.2 页面
 

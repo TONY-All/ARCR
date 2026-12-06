@@ -42,7 +42,6 @@ const zhCN = {
         md3: {
             clear: "清空",
             close: "关闭",
-            dragHandle: "拖拽手柄",
             loading: "加载中",
             selectNoOptions: "无匹配选项",
             selectPlaceholder: "请选择…",
@@ -62,15 +61,10 @@ const zhCN = {
         imageActions: {
             copyImage: "复制图片",
             copying: "正在复制…",
-            copySuccess: "已复制到剪贴板",
             copyFailedUseSave: "无法复制图片，请改用旁边的保存按钮下载。",
             saveImage: "保存图片",
             saving: "正在保存…",
-            saveSuccess: "已开始下载",
             saveFailed: "无法保存图片，请稍后重试，或右键图片另存为。",
-            downloadHintPrefix: "用下方工具栏复制 PNG 或",
-            downloadHintAction: "下载原图",
-            downloadHintSuffix: "。",
         },
         errorBoundary: {
             title: "无法显示此页面",
@@ -738,8 +732,6 @@ const zhCN = {
         title: "离开 ARCR.cc？",
         description: "您正在前往外部网站，请注意核对目标域名并保护个人账号安全：",
         invalidUrl: "目标链接无效或不受支持（仅允许 http / https 协议）。请关闭此页，或返回 ARCR.cc 首页。",
-        continue: "继续前往外部链接",
-        goBack: "返回上一页",
         stay: "留在 ARCR.cc",
         proceed: "前往外部网站",
     },

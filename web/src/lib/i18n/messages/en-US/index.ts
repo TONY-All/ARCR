@@ -42,7 +42,6 @@ const enUS = {
         md3: {
             clear: "Clear",
             close: "Close",
-            dragHandle: "Drag handle",
             loading: "Loading",
             selectNoOptions: "No matching options",
             selectPlaceholder: "Select…",
@@ -62,15 +61,10 @@ const enUS = {
         imageActions: {
             copyImage: "Copy image",
             copying: "Copying…",
-            copySuccess: "Copied to clipboard",
             copyFailedUseSave: "We couldn't copy the image. Use the Save button next to it instead.",
             saveImage: "Save image",
             saving: "Saving…",
-            saveSuccess: "Download started",
             saveFailed: "We couldn't save the image. Try again, or right-click the image to save it.",
-            downloadHintPrefix: "Use the toolbar below to copy a PNG or ",
-            downloadHintAction: "download the original",
-            downloadHintSuffix: ".",
         },
         errorBoundary: {
             title: "We Couldn't Load This View",
@@ -738,8 +732,6 @@ const enUS = {
         title: "Leave ARCR.cc?",
         description: "You are following a link to an external website. Please verify the destination domain before proceeding:",
         invalidUrl: "Invalid or unsupported destination URL (only http and https links are allowed). Close this tab or go back to the ARCR.cc home page.",
-        continue: "Continue to External Site",
-        goBack: "Go Back",
         stay: "Stay on ARCR.cc",
         proceed: "Go to External Site",
     },

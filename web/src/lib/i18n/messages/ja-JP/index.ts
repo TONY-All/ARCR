@@ -42,7 +42,6 @@ const jaJP = {
         md3: {
             clear: "クリア",
             close: "閉じる",
-            dragHandle: "ドラッグハンドル",
             loading: "読み込み中",
             selectNoOptions: "一致する候補がありません",
             selectPlaceholder: "選択してください…",
@@ -62,15 +61,10 @@ const jaJP = {
         imageActions: {
             copyImage: "画像をコピー",
             copying: "コピー中…",
-            copySuccess: "クリップボードにコピーしました",
             copyFailedUseSave: "画像をコピーできませんでした。隣の保存ボタンからダウンロードしてください。",
             saveImage: "画像を保存",
             saving: "保存中…",
-            saveSuccess: "ダウンロードを開始しました",
             saveFailed: "画像を保存できませんでした。もう一度試すか、画像を右クリックして保存してください。",
-            downloadHintPrefix: "下のツールバーから PNG をコピーするか、",
-            downloadHintAction: "元画像をダウンロード",
-            downloadHintSuffix: "できます。",
         },
         errorBoundary: {
             title: "この画面を表示できませんでした",
@@ -738,8 +732,6 @@ const jaJP = {
         title: "ARCR.cc を離れますか？",
         description: "外部のウェブサイトへ移動しようとしています。移動先のドメインをご確認のうえお進みください：",
         invalidUrl: "無効またはサポートされていない URL です（http / https のみ対応）。このタブを閉じるか、ARCR.cc のホームへ戻ってください。",
-        continue: "外部サイトへ進む",
-        goBack: "前のページへ戻る",
         stay: "ARCR.cc に留まる",
         proceed: "外部サイトへ進む",
     },
