@@ -13,18 +13,23 @@ import {
     Banner,
     BottomSheet,
     Button,
+    Callout,
     Card,
     Checkbox,
     Chip,
     CircularProgress,
+    ConfirmDialog,
     ConnectedButtonGroup,
-    Dialog,
     Fab,
+    HoldButton,
     Icon,
     IconButton,
+    KeyHint,
     LinearProgress,
     LoadingIndicator,
     Menu,
+    NewMarker,
+    OptionRow,
     PageContainer,
     PageHeader,
     Radio,
@@ -33,14 +38,13 @@ import {
     Select,
     SideSheet,
     Slider,
-    Snackbar,
     Switch,
     Tabs,
     TextField,
-    Tooltip,
     cn,
+    useSnackbar,
 } from "@/components/md3";
-import type { ButtonColor, ButtonSize, ButtonVariant, IconButtonVariant } from "@/components/md3";
+import type { ButtonColor, ButtonSize, ButtonVariant, IconButtonVariant, OptionRowValue } from "@/components/md3";
 import {
     mdAdd,
     mdArrowForward,
@@ -60,10 +64,14 @@ import {
     mdSwords,
     mdTune,
 } from "@/components/md3/icons";
+import { ItemTooltipCard, ItemTooltipLayer, itemTooltipProps } from "@/app/items/ItemTooltip";
 import { useI18n } from "@/contexts/I18nContext";
-import { arEaseEmphasis, arEaseStandard } from "@/lib/motion";
+import { useInputModality } from "@/lib/inputModality";
+import { HOLD_MS, HOLD_ROLLBACK_MS, arEaseEmphasis, arEaseStandard } from "@/lib/motion";
 import { SAMPLE_CATALOG_ITEMS, type CatalogCategory, type SampleCatalogEntry } from "@/lib/sample-catalog";
 import { FIELD_ID, FIELD_TIER } from "@/lib/searchQuery";
+import { OPEN_SEARCH_EVENT, dispatchUiEvent } from "@/lib/uiEvents";
+import { useUiSoundEnabled, type UiSoundTag } from "@/lib/uiSound";
 
 /* ==========================================================================
    Static showcase data. Token names are identifiers, so they stay untranslated.
@@ -411,8 +419,322 @@ function MotionSamples() {
     );
 }
 
+/* ==========================================================================
+   Interaction rules (README 10.3–10.10, 12–14). Every sample uses the real
+   primitive, so the page shows the behaviour that ships, not a mock.
+   ========================================================================== */
+
+/** Prefix for the interaction demo keys. */
+const IX = "designSystem.sections.interaction";
+
+const DEMO_SLOT_COUNT = 3;
+
+type DemoTab = "overview" | "stats" | "crafting" | "intel";
+type DemoAmmo = "light" | "medium" | "heavy";
+type DemoQuality = "low" | "medium" | "high" | "epic";
+
+const DEFAULT_QUALITY: DemoQuality = "high";
+
+/** Sound tags with a sample button, from the quietest press to the notification cues (README 14). */
+const SOUND_SAMPLES: readonly UiSoundTag[] = [
+    "UI.Sound.Button.Small",
+    "UI.Sound.Button.Tab",
+    "UI.Sound.Button.Big",
+    "UI.Sound.Button.BackExit",
+    "UI.Sound.Button.Negative",
+    "UI.Sound.Message.NonCritical",
+];
+
+/** Hold to confirm: clears three demo slots, with the ConfirmDialog fallback for assistive tech and a result snackbar. */
+function HoldDemo() {
+    const { t } = useI18n();
+    const snackbar = useSnackbar();
+    const [filled, setFilled] = useState(DEMO_SLOT_COUNT);
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const actionLabel = t(`${IX}.hold.action`);
+
+    const clearSlots = () => {
+        setFilled(0);
+        snackbar.show({ key: "ds-hold", label: t(`${IX}.hold.title`), title: t(`${IX}.hold.done`) });
+    };
+
+    return (
+        <Panel title={t(`${IX}.hold.title`)}>
+            <p className="mb-4 type-ar-details text-ar-fg-subtle">{t(`${IX}.hold.description`)}</p>
+            <ul className="mb-5 flex flex-wrap gap-3 p-1" aria-hidden="true">
+                {TILE_ITEMS.slice(0, DEMO_SLOT_COUNT).map((item, index) =>
+                    index < filled ? (
+                        <li key={item.id} className={cn("ar-item-tile", RARITY_CLASS[item.tier])}>
+                            <Icon path={CATEGORY_ICON[item.category]} className="ar-item-tile-icon p-[calc(10px*var(--ar-scale))]" />
+                        </li>
+                    ) : (
+                        <li key={item.id} className="ar-item-tile ar-item-tile--empty" />
+                    ),
+                )}
+            </ul>
+            <div className="flex flex-wrap items-center gap-3 p-1">
+                <HoldButton
+                    variant="filled"
+                    color="error"
+                    disabled={filled === 0}
+                    onHoldComplete={clearSlots}
+                    onFallback={() => setConfirmOpen(true)}
+                >
+                    {t("common.action.holdPrefix", { action: actionLabel })}
+                </HoldButton>
+                <Button variant="text" icon={mdRestartAlt} disabled={filled === DEMO_SLOT_COUNT} onClick={() => setFilled(DEMO_SLOT_COUNT)}>
+                    {t("common.action.reset")}
+                </Button>
+                <span className={cn(MONO_DETAILS, "text-ar-fg")}>
+                    {filled}/{DEMO_SLOT_COUNT}
+                </span>
+            </div>
+            <p className="mt-4 type-ar-caption text-ar-fg-muted">{t(`${IX}.hold.reducedMotion`)}</p>
+            <TokenLabel className="mt-1 block">
+                --ar-dur-hold {HOLD_MS}ms · --ar-dur-hold-rollback {HOLD_ROLLBACK_MS}ms
+            </TokenLabel>
+
+            <ConfirmDialog
+                open={confirmOpen}
+                onClose={() => setConfirmOpen(false)}
+                title={t(`${IX}.hold.confirmTitle`)}
+                body={t(`${IX}.hold.confirmBody`)}
+                confirmLabel={actionLabel}
+                cancelLabel={t(`${IX}.hold.keep`)}
+                tone="danger"
+                irreversible
+                onConfirm={clearSlots}
+            />
+        </Panel>
+    );
+}
+
+/** Key hints follow the input device: shown after a key press, hidden on pointer or touch. */
+function KeyHintDemo() {
+    const { t } = useI18n();
+    const modality = useInputModality();
+    return (
+        <Panel title={t(`${IX}.keyHint.title`)}>
+            <p className="mb-4 type-ar-details text-ar-fg-subtle">{t(`${IX}.keyHint.description`)}</p>
+            {/* Not a live region: the indicator changes on every device switch and would chatter. */}
+            <p className="mb-4 type-ar-h6 text-ar-accent-text">
+                {t(`${IX}.keyHint.current`, { mode: t(`${IX}.keyHint.${modality}`) })}
+            </p>
+            <div className="flex min-h-[var(--ar-h-button)] flex-wrap items-center gap-x-[calc(30px*var(--ar-scale))] gap-y-3">
+                <Callout keys="Mod+K" label={t(`${IX}.keyHint.sample`)} />
+                <Callout keys={["Q", "E"]} label={t(`${IX}.tabs.title`)} dim />
+                <Callout keys="Esc" label={t("common.action.back")} pill />
+            </div>
+            <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-ar-line-faint pt-4">
+                <KeyHint combo="Mod+K" />
+                <KeyHint combo="?" />
+                <KeyHint combo="Esc" />
+                <TokenLabel>when=&quot;always&quot;</TokenLabel>
+            </div>
+        </Panel>
+    );
+}
+
+/** Tabs with Q / E hotkeys (keycaps on either side), the interp-24 sliding frame and a locked tab. */
+function TabsDemo() {
+    const { t } = useI18n();
+    const [tab, setTab] = useState<DemoTab>("overview");
+    const items: ReadonlyArray<{ value: DemoTab; label: string; locked?: boolean; lockedReason?: string }> = [
+        { value: "overview", label: t(`${IX}.tabs.overview`) },
+        { value: "stats", label: t(`${IX}.tabs.stats`) },
+        { value: "crafting", label: t(`${IX}.tabs.crafting`) },
+        { value: "intel", label: t(`${IX}.tabs.intel`), locked: true, lockedReason: t(`${IX}.tabs.lockedReason`) },
+    ];
+    const current = items.find((item) => item.value === tab);
+    return (
+        <Panel title={t(`${IX}.tabs.title`)}>
+            <p className="mb-4 type-ar-details text-ar-fg-subtle">{t(`${IX}.tabs.description`)}</p>
+            <Tabs hotkeys value={tab} onValueChange={setTab} items={items} aria-label={t(`${IX}.tabs.title`)} />
+            <div className="mt-4 rounded-ar-md bg-ar-layer-2 px-4 py-3 type-ar-h4 text-ar-fg">{current?.label}</div>
+            <TokenLabel className="mt-2 block">Q / E · ← / → · Home / End · interp 24</TokenLabel>
+        </Panel>
+    );
+}
+
+/** Manual activation: arrows only move focus and stop at the ends; Enter / Space or a click commits. */
+function SegmentedDemo() {
+    const { t } = useI18n();
+    const [ammo, setAmmo] = useState<DemoAmmo>("medium");
+    return (
+        <Panel title={t(`${IX}.segmented.title`)}>
+            <p className="mb-4 type-ar-details text-ar-fg-subtle">{t(`${IX}.segmented.description`)}</p>
+            <SegmentedButton
+                activation="manual"
+                value={ammo}
+                onValueChange={setAmmo}
+                aria-label={t(`${IX}.segmented.label`)}
+                options={(["light", "medium", "heavy"] as const).map((value) => ({
+                    value,
+                    label: t(`designSystem.sections.controls.radio${value[0].toUpperCase()}${value.slice(1)}`),
+                }))}
+            />
+            <TokenLabel className="mt-3 block">activation=&quot;manual&quot; · {ammo}</TokenLabel>
+        </Panel>
+    );
+}
+
+/** Option rows: ‹ value › that stops at the ends, a switch row, and the "changed" dot. */
+function OptionRowDemo() {
+    const { t } = useI18n();
+    const [quality, setQuality] = useState<DemoQuality>(DEFAULT_QUALITY);
+    const [damageNumbers, setDamageNumbers] = useState(false);
+    const qualityOptions: ReadonlyArray<OptionRowValue<DemoQuality>> = (["low", "medium", "high", "epic"] as const).map((value) => ({
+        value,
+        label: t(`${IX}.optionRow.${value}`),
+    }));
+    return (
+        <Panel title={t(`${IX}.optionRow.title`)}>
+            <p className="mb-4 type-ar-details text-ar-fg-subtle">{t(`${IX}.optionRow.description`)}</p>
+            <div className="max-w-xl space-y-3 p-1">
+                <OptionRow
+                    label={t(`${IX}.optionRow.label`)}
+                    value={quality}
+                    options={qualityOptions}
+                    onValueChange={setQuality}
+                    changed={quality !== DEFAULT_QUALITY}
+                />
+                <OptionRow
+                    variant="switch"
+                    label={t(`${IX}.optionRow.switchLabel`)}
+                    checked={damageNumbers}
+                    onCheckedChange={setDamageNumbers}
+                    changed={damageNumbers}
+                />
+            </div>
+        </Panel>
+    );
+}
+
+/** Tier 1 feedback (README 13): the new-content dot and the attention ring; both static under reduced motion. */
+function MarkersDemo() {
+    const { t } = useI18n();
+    return (
+        <Panel title={t(`${IX}.markers.title`)}>
+            <p className="mb-4 type-ar-details text-ar-fg-subtle">{t(`${IX}.markers.description`)}</p>
+            <div className="flex flex-wrap items-center gap-6 p-1">
+                <span className="inline-flex items-center gap-2 type-ar-body text-ar-fg">
+                    <NewMarker />
+                    {t(`${IX}.markers.newLabel`)}
+                </span>
+                <span className="ar-attention inline-flex h-[var(--ar-h-button)] items-center rounded-ar-pill bg-ar-layer-3 px-5 type-ar-button text-ar-fg">
+                    {t(`${IX}.markers.attentionLabel`)}
+                </span>
+            </div>
+            <TokenLabel className="mt-3 block">.ar-new · .ar-attention</TokenLabel>
+        </Panel>
+    );
+}
+
+/** Tier 2 feedback: the snackbar channel (queue of three, de-dupe by key, pause on hover / focus, error tone, action). */
+function SnackbarDemo() {
+    const { t } = useI18n();
+    const snackbar = useSnackbar();
+    const label = t(`${IX}.snackbarQueue.label`);
+
+    const showQueue = () => {
+        (["first", "second", "third"] as const).forEach((step) => {
+            // Fixed keys: pressing again replaces the same three bars and restarts their timers.
+            snackbar.show({ key: `ds-queue-${step}`, label, title: t(`${IX}.snackbarQueue.${step}`) });
+        });
+    };
+
+    return (
+        <Panel title={t(`${IX}.snackbarQueue.title`)}>
+            <p className="mb-4 type-ar-details text-ar-fg-subtle">{t(`${IX}.snackbarQueue.description`)}</p>
+            <div className="flex flex-wrap gap-3">
+                <Button variant="filled" color="secondary" onClick={showQueue}>
+                    {t(`${IX}.snackbarQueue.trigger`)}
+                </Button>
+                <Button
+                    variant="outlined"
+                    onClick={() =>
+                        snackbar.show({
+                            key: "ds-error",
+                            label,
+                            title: t("designSystem.sections.progress.bannerError"),
+                            tone: "error",
+                        })
+                    }
+                >
+                    {t(`${IX}.snackbarQueue.errorTrigger`)}
+                </Button>
+                <Button
+                    variant="outlined"
+                    onClick={() =>
+                        snackbar.show({
+                            key: "ds-action",
+                            label,
+                            title: t("designSystem.demos.snackbarMessage"),
+                            action: { label: t("designSystem.demos.snackbarAction"), onAction: () => undefined },
+                        })
+                    }
+                >
+                    {t(`${IX}.snackbarQueue.actionTrigger`)}
+                </Button>
+            </div>
+            <TokenLabel className="mt-3 block">top 10vh · max 3 · 4s / 8s</TokenLabel>
+        </Panel>
+    );
+}
+
+/** Simple tooltips: portalled, 400ms hover delay, immediate on keyboard focus, Esc closes. */
+function TooltipDemo() {
+    const { t } = useI18n();
+    return (
+        <Panel title={t(`${IX}.tooltip.title`)}>
+            <p className="mb-4 type-ar-details text-ar-fg-subtle">{t(`${IX}.tooltip.description`)}</p>
+            <div className="flex flex-wrap items-center gap-4 p-1">
+                <IconButton
+                    variant="tonal"
+                    icon={mdAdd}
+                    label={t("designSystem.sections.modals.tooltipTrigger")}
+                    tooltip={t("designSystem.sections.modals.tooltipText")}
+                />
+                <IconButton
+                    variant="outlined"
+                    icon={mdSearch}
+                    label={t(`${IX}.keyHint.sample`)}
+                    tooltipShortcut="Mod+K"
+                    tooltipSide="bottom"
+                    onClick={() => dispatchUiEvent(OPEN_SEARCH_EVENT)}
+                />
+            </div>
+        </Panel>
+    );
+}
+
+/** UI sound (README 14): silent by default; the toggle lives in Settings. */
+function SoundDemo() {
+    const { t } = useI18n();
+    const enabled = useUiSoundEnabled();
+    return (
+        <Panel title={t(`${IX}.sound.title`)}>
+            <p className="mb-4 type-ar-details text-ar-fg-subtle">{t(`${IX}.sound.description`)}</p>
+            <p className="mb-4 type-ar-h6 text-ar-accent-text">
+                {t(`${IX}.sound.status`, { state: t(enabled ? "settings.sound.on" : "settings.sound.off") })}
+            </p>
+            <div className="flex flex-wrap gap-3">
+                {SOUND_SAMPLES.map((tag) => (
+                    // The Button plays its own `sound` tag through the shared delegation, so the sample
+                    // obeys the same opt-in, gesture and concurrency rules as every other control.
+                    <Button key={tag} variant="outlined" size="s" sound={tag}>
+                        {t(`${IX}.sound.play`, { name: tag.replace("UI.Sound.", "") })}
+                    </Button>
+                ))}
+            </div>
+            <TokenLabel className="mt-3 block">gameVolume × 2.5 ≤ 1 · ±5% rate · localStorage arcr-ui-sound</TokenLabel>
+        </Panel>
+    );
+}
+
 export default function DesignSystemClient() {
     const { locale, t } = useI18n();
+    const snackbar = useSnackbar();
 
     // Universal Modal states
     const [openModal, setOpenModal] = useState(false);
@@ -421,7 +743,6 @@ export default function DesignSystemClient() {
     const [openBottomSheet, setOpenBottomSheet] = useState(false);
     const [openSelector, setOpenSelector] = useState(false);
     const [openImagePreview, setOpenImagePreview] = useState(false);
-    const [openSnackbar, setOpenSnackbar] = useState(false);
     const [pickedItem, setPickedItem] = useState<SampleCatalogEntry>(SAMPLE_CATALOG_ITEMS[0]);
 
     // Inline BaseFilters demo states
@@ -581,7 +902,13 @@ export default function DesignSystemClient() {
                                     <p className="mt-1 type-ar-details text-ar-fg-muted">{t("designSystem.sections.shape.cardBody")}</p>
                                     <TokenLabel className="mt-3 block">elevated</TokenLabel>
                                 </Card>
-                                <Card variant="outlined" className="p-4" onClick={() => setOpenSnackbar(true)}>
+                                <Card
+                                    variant="outlined"
+                                    className="p-4"
+                                    onClick={() =>
+                                        snackbar.show({ key: "ds-card", title: t("designSystem.demos.snackbarMessage") })
+                                    }
+                                >
                                     <span className="flex items-center justify-between gap-2">
                                         <span className="type-ar-h4">{t("designSystem.sections.shape.cardInteractive")}</span>
                                         <Icon path={mdArrowForward} size={20} className="shrink-0 text-ar-fg-muted" />
@@ -918,25 +1245,20 @@ export default function DesignSystemClient() {
                         </Panel>
 
                         <Panel title={t("designSystem.sections.chips.keycaps")}>
+                            {/* KeyHint formats modifiers per platform (⌘K on Apple, Ctrl+K elsewhere). */}
                             <div className="flex flex-wrap items-center gap-6">
+                                <KeyHint combo="Mod+K" />
+                                <KeyHint combo="?" />
                                 <span className="inline-flex items-center gap-1">
-                                    <kbd className="ar-keycap">⌘</kbd>
-                                    <kbd className="ar-keycap">K</kbd>
+                                    <KeyHint combo="ArrowUp">↑</KeyHint>
+                                    <KeyHint combo="ArrowDown">↓</KeyHint>
+                                    <KeyHint combo="Enter">↵</KeyHint>
                                 </span>
-                                <kbd className="ar-keycap">?</kbd>
-                                <span className="inline-flex items-center gap-1">
-                                    <kbd className="ar-keycap">↑</kbd>
-                                    <kbd className="ar-keycap">↓</kbd>
-                                    <kbd className="ar-keycap">↵</kbd>
-                                </span>
-                                <kbd className="ar-keycap">Esc</kbd>
+                                <KeyHint combo="Esc" />
                                 <div data-surface="card" className="inline-flex items-center gap-1 rounded-ar-md bg-ar-bg px-3 py-2">
-                                    <kbd className="ar-keycap">Ctrl</kbd>
-                                    <kbd className="ar-keycap">K</kbd>
+                                    <KeyHint combo="Mod+K" />
                                 </div>
-                                <span className="inline-flex items-center gap-1">
-                                    <kbd className="ar-keycap ar-keycap--dark">M</kbd>
-                                </span>
+                                <KeyHint combo="M" tone="dark" />
                             </div>
                         </Panel>
                     </DemoSection>
@@ -960,6 +1282,7 @@ export default function DesignSystemClient() {
                                                 aria-label={`${item.names[locale]} · ${tierName(item.tier)}`}
                                                 onClick={() => setSelectedTile(selected ? null : item.id)}
                                                 className={cn("ar-item-tile ar-glow", RARITY_CLASS[item.tier])}
+                                                {...itemTooltipProps(item.id)}
                                             >
                                                 <Icon path={CATEGORY_ICON[item.category]} className="ar-item-tile-icon p-[calc(10px*var(--ar-scale))]" />
                                                 <span className="ar-item-tile-bar">
@@ -988,12 +1311,35 @@ export default function DesignSystemClient() {
                                 </li>
                             </ul>
                         </Panel>
+
+                        <Panel title={t(`${IX}.itemTooltip.title`)}>
+                            <p className="mb-4 max-w-3xl type-ar-details text-ar-fg-subtle">{t(`${IX}.itemTooltip.description`)}</p>
+                            {/* The static card is the same component the hover / focus layer portals next to a tile. */}
+                            <ItemTooltipCard entry={TILE_ITEMS[2] ?? SAMPLE_CATALOG_ITEMS[0]} className="max-w-full" />
+                        </Panel>
+                        {/* Hover (fine pointer, ~300ms) or keyboard focus on the tiles above shows the item tooltip. */}
+                        <ItemTooltipLayer items={TILE_ITEMS} />
                     </DemoSection>
 
-                    {/* 9. Overlays (interactive lab) */}
+                    {/* 9. Interaction rules */}
+                    <DemoSection id="interaction" index={9} title={t(`${IX}.title`)} description={t(`${IX}.description`)}>
+                        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                            <HoldDemo />
+                            <KeyHintDemo />
+                            <TabsDemo />
+                            <SegmentedDemo />
+                            <OptionRowDemo />
+                            <MarkersDemo />
+                            <SnackbarDemo />
+                            <TooltipDemo />
+                        </div>
+                        <SoundDemo />
+                    </DemoSection>
+
+                    {/* 10. Overlays (interactive lab) */}
                     <DemoSection
                         id="overlays"
-                        index={9}
+                        index={10}
                         title={t("designSystem.sections.modals.title")}
                         description={t("designSystem.sections.modals.description")}
                     >
@@ -1017,7 +1363,15 @@ export default function DesignSystemClient() {
                                 <Button variant="outlined" icon={mdImage} onClick={() => setOpenImagePreview(true)}>
                                     {t("designSystem.sections.modals.openImagePreview")}
                                 </Button>
-                                <Button variant="elevated" onClick={() => setOpenSnackbar(true)}>
+                                <Button
+                                    variant="elevated"
+                                    onClick={() =>
+                                        snackbar.show({
+                                            key: "ds-overlay-snackbar",
+                                            title: t("designSystem.demos.snackbarMessage"),
+                                        })
+                                    }
+                                >
                                     {t("designSystem.sections.modals.triggerSnackbar")}
                                 </Button>
                                 <Menu
@@ -1033,9 +1387,6 @@ export default function DesignSystemClient() {
                                         </Button>
                                     )}
                                 />
-                                <Tooltip label={t("designSystem.sections.modals.tooltipText")}>
-                                    <IconButton variant="tonal" icon={mdAdd} label={t("designSystem.sections.modals.tooltipTrigger")} />
-                                </Tooltip>
                             </div>
 
                             <div className="mt-4 flex flex-wrap items-center gap-2 rounded-ar-md bg-ar-layer-2 px-4 py-3 type-ar-details text-ar-fg-muted">
@@ -1048,10 +1399,10 @@ export default function DesignSystemClient() {
                         </Panel>
                     </DemoSection>
 
-                    {/* 10. Universal filters (card presentation) */}
+                    {/* 11. Universal filters (card presentation) */}
                     <DemoSection
                         id="filters"
-                        index={10}
+                        index={11}
                         title={t("designSystem.sections.filters.title")}
                         description={t("designSystem.sections.filters.description")}
                     >
@@ -1110,10 +1461,10 @@ export default function DesignSystemClient() {
                         </BaseFilters>
                     </DemoSection>
 
-                    {/* 11. Progress, loading, banners */}
+                    {/* 12. Progress, loading, banners */}
                     <DemoSection
                         id="progress"
-                        index={11}
+                        index={12}
                         title={t("designSystem.sections.progress.title")}
                         description={t("designSystem.sections.progress.description")}
                     >
@@ -1153,10 +1504,10 @@ export default function DesignSystemClient() {
                         </Panel>
                     </DemoSection>
 
-                    {/* 12. Motion */}
+                    {/* 13. Motion */}
                     <DemoSection
                         id="motion"
-                        index={12}
+                        index={13}
                         title={t("designSystem.sections.motion.title")}
                         description={t("designSystem.sections.motion.description")}
                     >
@@ -1177,7 +1528,7 @@ export default function DesignSystemClient() {
                             {t("common.action.cancel")}
                         </Button>
                         <Button variant="filled" size="m" onClick={() => setOpenModal(false)}>
-                            {t("common.action.confirm")}
+                            {t("designSystem.demos.modalPrimary")}
                         </Button>
                     </>
                 }
@@ -1185,27 +1536,18 @@ export default function DesignSystemClient() {
                 <p className="type-ar-body text-ar-fg-subtle">{t("designSystem.demos.modalBody")}</p>
             </Modal>
 
-            <Dialog
-                isOpen={openDialog}
+            <ConfirmDialog
+                open={openDialog}
                 onClose={() => setOpenDialog(false)}
-                icon={mdRestartAlt}
-                title={t("designSystem.demos.dialogTitle")}
-                supportingText={t("designSystem.demos.dialogBody")}
-                actions={
-                    <>
-                        <Button variant="elevated" onClick={() => setOpenDialog(false)}>
-                            {t("common.action.cancel")}
-                        </Button>
-                        <Button
-                            variant="filled"
-                            onClick={() => {
-                                setOpenDialog(false);
-                                setOpenSnackbar(true);
-                            }}
-                        >
-                            {t("common.action.confirm")}
-                        </Button>
-                    </>
+                title={t("designSystem.demos.confirmTitle")}
+                body={t("designSystem.demos.confirmBody")}
+                cancelLabel={t("designSystem.demos.confirmKeep")}
+                confirmLabel={t("designSystem.demos.confirmReset")}
+                tone="danger"
+                irreversible
+                hold
+                onConfirm={() =>
+snackbar.show({ key: "ds-confirm", title: t("designSystem.demos.confirmDone") })
                 }
             />
 
@@ -1273,13 +1615,6 @@ export default function DesignSystemClient() {
                 fileName="arcr-icon.png"
             />
 
-            <Snackbar
-                open={openSnackbar}
-                onClose={() => setOpenSnackbar(false)}
-                message={t("designSystem.demos.snackbarMessage")}
-                actionLabel={t("designSystem.demos.snackbarAction")}
-                onAction={() => setOpenSnackbar(false)}
-            />
         </MainLayout>
     );
 }

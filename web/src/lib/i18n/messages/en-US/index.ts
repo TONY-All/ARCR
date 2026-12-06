@@ -623,6 +623,9 @@ const enUS = {
                     reducedMotion: "With reduced motion, progress updates in steps and rolls back instantly. The hold time stays the same.",
                     action: "Clear Demo Slots",
                     done: "Demo slots cleared",
+                    confirmTitle: "Clear the demo slots?",
+                    confirmBody: "The 3 items in the demo slots will be removed.",
+                    keep: "Keep Slots",
                 },
                 keyHint: {
                     title: "Key Hints",
@@ -671,15 +674,22 @@ const enUS = {
                     first: "Loadout draft saved",
                     second: "Filters synced",
                     third: "Terminal cache updated",
+                    errorTrigger: "Send an Error",
+                    actionTrigger: "Send with an Action",
                 },
                 tooltip: {
                     title: "Tooltip",
                     description: "Appears after a short hover or on keyboard focus, closes with Esc, and renders on the top layer so containers never clip it.",
                 },
+                itemTooltip: {
+                    title: "Item Tooltip",
+                    description: "Hover a tile above with a mouse for about 0.3 seconds, or focus it with the keyboard, to show the 380-wide cream item card beside it: name, notes, uses, stats, and value. Clicking still opens the details; touch never shows it.",
+                },
                 sound: {
                     title: "Interface Sounds",
                     description: "Buttons, tabs, and notifications each have a sound level. Sounds are off by default and only play after you turn on Interface Sounds in Settings.",
                     play: "Play: {name}",
+                    status: "Currently: {state}",
                 },
             },
         },

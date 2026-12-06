@@ -623,6 +623,9 @@ const zhCN = {
                     reducedMotion: "开启减少动效时，进度逐级更新且不做平滑回退，所需时长不变。",
                     action: "清空演示槽位",
                     done: "已清空演示槽位",
+                    confirmTitle: "清空演示槽位？",
+                    confirmBody: "演示槽位中的 3 件物品将被移除。",
+                    keep: "保留槽位",
                 },
                 keyHint: {
                     title: "按键提示",
@@ -671,15 +674,22 @@ const zhCN = {
                     first: "配装草稿已保存",
                     second: "筛选条件已同步",
                     third: "终端缓存已更新",
+                    errorTrigger: "触发错误通知",
+                    actionTrigger: "触发带操作的通知",
                 },
                 tooltip: {
                     title: "提示框",
                     description: "悬停片刻或键盘聚焦时出现，按 Esc 关闭，渲染在顶层，不会被容器裁切。",
                 },
+                itemTooltip: {
+                    title: "物品提示框",
+                    description: "用鼠标悬停约 0.3 秒或用键盘聚焦上方的物品格，旁边会出现 380 宽的米白物品卡，内容按名称、说明、用途、属性与价值排列。点击仍打开详情，触屏不显示。",
+                },
                 sound: {
                     title: "界面音效",
                     description: "按钮、页签与通知各有对应的音效等级。音效默认关闭，在设置中开启“界面音效”后才会出声。",
                     play: "试听：{name}",
+                    status: "当前状态：{state}",
                 },
             },
         },
