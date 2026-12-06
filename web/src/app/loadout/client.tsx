@@ -1,22 +1,25 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import SelectorModal from "@/components/common/SelectorModal";
 import MainLayout from "@/components/MainLayout";
-import { ItemTile, RarityChip, formatValue, formatWeight } from "@/app/items/item-visuals";
+import { ItemTooltipLayer, itemTooltipProps } from "@/app/items/ItemTooltip";
+import { EmptySlotTile, ItemTile, RarityChip, formatValue, formatWeight } from "@/app/items/item-visuals";
 import {
     Banner,
     Button,
+    HoldButton,
     Icon,
     PageContainer,
     PageHeader,
     cn,
+    useSnackbar,
 } from "@/components/md3";
+import { ConfirmDialog } from "@/components/md3/ConfirmDialog";
 import {
     mdAdd,
     mdClose,
     mdInfo,
-    mdRestartAlt,
     mdTune,
 } from "@/components/md3/icons";
 import { useI18n } from "@/contexts/I18nContext";
@@ -24,6 +27,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { NAV_GROUP_LABEL_KEYS, findNavInfo } from "@/lib/navigation";
 import {
     SAMPLE_CATALOG_ITEMS,
+    type CatalogCategory,
     type LoadoutSlotKind,
     type RarityTier,
     type SampleCatalogEntry,
@@ -41,18 +45,36 @@ const SLOT_DEFINITIONS: { key: SlotKey; kind: LoadoutSlotKind }[] = [
     { key: "consumable", kind: "consumable" },
 ];
 
+/** The category an empty slot accepts, drawn as its placeholder icon (TILE-2). */
+const SLOT_CATEGORY: Record<LoadoutSlotKind, CatalogCategory> = {
+    primary: "weapon",
+    secondary: "weapon",
+    shield: "shield",
+    gadget: "gadget",
+    consumable: "consumable",
+};
+
+/** Pressed / hover sounds of a slot tile (README 14), like the item grid. */
+const TILE_SOUND = "UI.Sound.Button.Small";
+const TILE_HOVER_SOUND = "UI.Sound.Button.Highlight";
+
 const SELECTOR_FIELDS = [FIELD_ID, FIELD_TIER, FIELD_WEIGHT, FIELD_VALUE];
 const LOADOUT_GROUP_LABEL_KEY: string | undefined = NAV_GROUP_LABEL_KEYS[findNavInfo("/loadout")?.group.href ?? ""];
 
 export default function LoadoutClient() {
     const { locale, t } = useI18n();
     const { isShowSpoiler } = useTheme();
+    const snackbar = useSnackbar();
+    /** Each slot's select button, to take focus back when its own controls go away. */
+    const slotButtonRefs = useRef<Partial<Record<SlotKey, HTMLButtonElement | null>>>({});
 
     const [loadout, setLoadout] = useState<Partial<Record<SlotKey, SampleCatalogEntry>>>({
         primary: SAMPLE_CATALOG_ITEMS[0],
         shield: SAMPLE_CATALOG_ITEMS[4],
     });
     const [activeSlotKey, setActiveSlotKey] = useState<SlotKey | null>(null);
+    /** Assistive-tech fallback of the hold-to-clear button (a click cannot hold). */
+    const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
 
     const activeSlotDef = SLOT_DEFINITIONS.find((s) => s.key === activeSlotKey) ?? null;
 
@@ -68,12 +90,33 @@ export default function LoadoutClient() {
     const totalValue = equippedEntries.reduce((acc, e) => acc + e.salvageValue, 0);
 
     const tierLabel = (tier: RarityTier) => t(`items.tiers.t${tier}`);
-    const removeSlot = (key: SlotKey) =>
+    const focusSlot = (key: SlotKey) => {
+        requestAnimationFrame(() => slotButtonRefs.current[key]?.focus());
+    };
+
+    // The slot's remove button unmounts with the item: focus goes to the slot itself.
+    const removeSlot = (key: SlotKey) => {
         setLoadout((prev) => {
             const next = { ...prev };
             delete next[key];
             return next;
         });
+        focusSlot(key);
+    };
+
+    // Clearing every slot is held for 0.8s (README 10.3, D2), then confirmed with
+    // a snackbar. No undo. The button turns disabled, so focus goes to the first slot.
+    const clearAllSlots = () => {
+        const count = equippedEntries.length;
+        if (count === 0) return;
+        setLoadout({});
+        snackbar.show({
+            key: "loadout-cleared",
+            label: t("loadout.title"),
+            title: t("feedback.loadoutCleared", { count }),
+        });
+        focusSlot(SLOT_DEFINITIONS[0].key);
+    };
 
     return (
         <MainLayout>
@@ -84,15 +127,15 @@ export default function LoadoutClient() {
                         title={t("loadout.title")}
                         description={t("loadout.subtitle")}
                         actions={
-                            <Button
+                            <HoldButton
                                 variant="tonal"
                                 size="s"
-                                icon={mdRestartAlt}
                                 disabled={equippedEntries.length === 0}
-                                onClick={() => setLoadout({})}
+                                onHoldComplete={clearAllSlots}
+                                onFallback={() => setIsClearConfirmOpen(true)}
                             >
-                                {t("loadout.clearAll")}
-                            </Button>
+                                {t("common.action.holdPrefix", { action: t("loadout.clearAll") })}
+                            </HoldButton>
                         }
                     />
 
@@ -147,12 +190,13 @@ export default function LoadoutClient() {
 
                     {/* Loadout slots: each slot is a panel holding one item tile. */}
                     <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                        {SLOT_DEFINITIONS.map(({ key }) => {
+                        {SLOT_DEFINITIONS.map(({ key, kind }) => {
                             const equipped = loadout[key];
                             const slotLabel = t(`loadout.slots.${key}`);
+                            const editing = activeSlotKey === key;
                             // The panel is not a button so its own remove button can live inside it:
                             // a button may not nest another interactive element. It must not clip
-                            // either (no overflow-hidden): the select button's hover glow sits 4px out.
+                            // either (no overflow-hidden): the tile's hover glow sits 4px out.
                             return (
                                 <li
                                     key={key}
@@ -168,7 +212,12 @@ export default function LoadoutClient() {
                                         {equipped && <RarityChip tier={equipped.tier} label={tierLabel(equipped.tier)} />}
                                     </div>
 
+                                    {/* The tile is the glow host (TILE-1): the row stays the click
+                                        target, only the tile lights up. */}
                                     <button
+                                        ref={(node) => {
+                                            slotButtonRefs.current[key] = node;
+                                        }}
                                         type="button"
                                         onClick={() => setActiveSlotKey(key)}
                                         aria-label={
@@ -176,12 +225,17 @@ export default function LoadoutClient() {
                                                 ? `${t("loadout.replaceAction")}: ${slotLabel}`
                                                 : `${t("loadout.selectPrompt")}: ${slotLabel}`
                                         }
-                                        className="ar-glow flex w-full items-center gap-3 rounded-ar-md p-1 text-left text-ar-fg"
+                                        aria-haspopup="dialog"
+                                        aria-current={editing ? "true" : undefined}
+                                        data-ar-sound={TILE_SOUND}
+                                        data-ar-hover-sound={TILE_HOVER_SOUND}
+                                        {...(equipped ? itemTooltipProps(equipped.id) : {})}
+                                        className="flex w-full items-center gap-3 rounded-ar-md p-1 text-left text-ar-fg"
                                     >
                                         {equipped ? (
-                                            <ItemTile entry={equipped} />
+                                            <ItemTile entry={equipped} glow selected={editing} />
                                         ) : (
-                                            <span className="ar-item-tile ar-item-tile--empty" />
+                                            <EmptySlotTile category={SLOT_CATEGORY[kind]} glow selected={editing} />
                                         )}
                                         {equipped ? (
                                             <span className="min-w-0 flex-1">
@@ -198,7 +252,6 @@ export default function LoadoutClient() {
                                                 <span className="truncate">{t("loadout.selectPrompt")}</span>
                                             </span>
                                         )}
-                                        <span className="ar-glow-fx" aria-hidden="true" />
                                     </button>
 
                                     {equipped && (
@@ -211,6 +264,7 @@ export default function LoadoutClient() {
                                                 size="xs"
                                                 color="error"
                                                 icon={mdClose}
+                                                aria-label={t("loadout.removeSlotAria", { slot: slotLabel })}
                                                 onClick={() => removeSlot(key)}
                                             >
                                                 {t("loadout.removeAction")}
@@ -223,6 +277,22 @@ export default function LoadoutClient() {
                     </ul>
                 </div>
             </PageContainer>
+
+            {/* Item tooltip on the slot tiles and the picker rows (TT-1 / TT-3). */}
+            <ItemTooltipLayer items={SAMPLE_CATALOG_ITEMS} />
+
+            {/* What a screen reader or switch user gets instead of the hold (D2). */}
+            <ConfirmDialog
+                open={isClearConfirmOpen}
+                onClose={() => setIsClearConfirmOpen(false)}
+                title={t("loadout.clearConfirm.title")}
+                body={t("loadout.clearConfirm.body", { count: equippedEntries.length })}
+                confirmLabel={t("loadout.clearConfirm.confirm")}
+                cancelLabel={t("loadout.clearConfirm.cancel")}
+                tone="danger"
+                irreversible
+                onConfirm={clearAllSlots}
+            />
 
             {/* Universal SelectorModal */}
             <SelectorModal<SampleCatalogEntry>
@@ -247,6 +317,7 @@ export default function LoadoutClient() {
                         return next;
                     });
                 }}
+                clearLabel={t("loadout.unequipAction")}
                 searchPlaceholder={t("loadout.selectorPlaceholder")}
                 searchFieldsConfig={SELECTOR_FIELDS}
                 getSearchTexts={(item) => [
@@ -271,7 +342,8 @@ export default function LoadoutClient() {
                 renderItem={(item, isSelected) => (
                     // Rendered inside SelectorModal's own button: no interactive children, and
                     // the name follows the row's text color so the selected fill stays readable.
-                    <span className="flex min-w-0 items-center gap-3">
+                    // The marker gives the row button the item tooltip (TT-3).
+                    <span className="flex min-w-0 items-center gap-3" {...itemTooltipProps(item.id)}>
                         <ItemTile entry={item} bar={false} className="size-12" />
                         <span className="min-w-0 flex-1 space-y-1">
                             <span className="flex items-center gap-2">

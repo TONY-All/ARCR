@@ -17,6 +17,9 @@ import { useI18n } from "@/contexts/I18nContext";
 import { useQuickFilter, useQuickFilterContext } from "@/contexts/QuickFilterContext";
 import { NAV_GROUP_LABEL_KEYS, findNavInfo } from "@/lib/navigation";
 
+/** id of the filter panel (FilterDrawer), for the header button's aria-controls. */
+const FILTER_DRAWER_ID = "filter-drawer";
+
 /** Widths of the skeleton field rows in the reserved schema slot (decorative, no data). */
 const SCHEMA_SKELETON_ROWS = ["w-2/5", "w-3/5", "w-1/3", "w-1/2"] as const;
 
@@ -28,7 +31,7 @@ interface ReservedModuleViewProps {
 export default function ReservedModuleView({ moduleKey, iconPath }: ReservedModuleViewProps) {
     const { t } = useI18n();
     const groupLabelKey: string | undefined = NAV_GROUP_LABEL_KEYS[findNavInfo(`/${moduleKey}`)?.group.href ?? ""];
-    const { open: openFilterDrawer, isDocked } = useQuickFilterContext();
+    const { open: openFilterDrawer, isDocked, isOpen: isFilterOpen } = useQuickFilterContext();
     const [searchQuery, setSearchQuery] = useState("");
     const [activeTag, setActiveTag] = useState<string | null>(null);
     const [isSchemaModalOpen, setIsSchemaModalOpen] = useState(false);
@@ -62,7 +65,9 @@ export default function ReservedModuleView({ moduleKey, iconPath }: ReservedModu
         </BaseFilters>
     ), [activeTag, searchQuery, t]);
 
-    useQuickFilter(t("common.filter.title"), filterNode, [filterNode]);
+    // Badge count for the filter entry points (FB-07). No data yet, so no result count.
+    const activeFilterCount = (searchQuery.trim() ? 1 : 0) + (activeTag ? 1 : 0);
+    useQuickFilter(t("common.filter.title"), filterNode, [filterNode], { activeCount: activeFilterCount });
 
     return (
         <MainLayout>
@@ -80,6 +85,8 @@ export default function ReservedModuleView({ moduleKey, iconPath }: ReservedModu
                                         size="s"
                                         icon={mdFilterList}
                                         onClick={openFilterDrawer}
+                                        aria-controls={FILTER_DRAWER_ID}
+                                        aria-expanded={isFilterOpen}
                                     >
                                         {t("common.filter.title")}
                                     </Button>

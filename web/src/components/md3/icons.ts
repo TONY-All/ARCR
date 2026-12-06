@@ -6,10 +6,10 @@
  * emits only the used paths into `icons.generated.ts`.
  *
  * Reserved for primitives and settings rows that land alongside the ARC interaction
- * pass (locked tabs, option-row arrows, the UI sound toggle). The generator reads
+ * pass (locked tabs, option-row arrows, the UI sound toggle, item tooltip value strip). The generator reads
  * this file as text, so the import below keeps the symbols generated before their
  * first real import exists:
  *
- * import { mdLock, mdChevronLeft, mdChevronRight, mdVolumeUp, mdVolumeOff, mdArrowBack, mdRestartAlt } from "@/components/md3/icons";
+ * import { mdLock, mdChevronLeft, mdChevronRight, mdVolumeUp, mdVolumeOff, mdArrowBack, mdRestartAlt, mdWeight, mdToll } from "@/components/md3/icons";
  */
 export * from "./icons.generated";

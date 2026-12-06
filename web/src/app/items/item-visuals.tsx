@@ -31,25 +31,41 @@ export function formatValue(value: number): string {
     return `¤ ${formatNumber(value)}`;
 }
 
+/** The empty span the hover glow is drawn in when the tile is the glow host (README 10.11). */
+function TileGlow() {
+    return <span className="ar-glow-fx" aria-hidden="true" />;
+}
+
 /**
  * ARC item tile: dark well, rarity tint along the bottom and a 1.5px rarity
  * edge. The tier number sits in the bottom bar so the color never stands alone.
  * `fluid` stretches the tile to its column as a square (inventory grids).
+ *
+ * `glow` makes the tile the glow host: placed as the direct child of a button
+ * or link, the whole control stays the click target but only the tile lights
+ * up on hover / focus (TILE-1). `selected` draws the 2px selected frame.
  */
 export function ItemTile({
     entry,
     fluid = false,
     bar = true,
+    glow = false,
+    selected = false,
     className,
 }: {
     entry: Pick<SampleCatalogEntry, "category" | "tier" | "stackSize">;
     fluid?: boolean;
     /** Bottom bar with the tier and stack size; drop it for small list tiles. */
     bar?: boolean;
+    /** Carry the hover / focus glow of the enclosing control. */
+    glow?: boolean;
+    /** Selected frame (the inspected entry, the slot being edited). */
+    selected?: boolean;
     className?: string;
 }) {
     return (
         <span
+            data-selected={selected ? "true" : undefined}
             className={cn(
                 "ar-item-tile",
                 `ar-rarity-${entry.tier}`,
@@ -72,6 +88,33 @@ export function ItemTile({
                     <span className="ar-item-tile-qty">×{entry.stackSize}</span>
                 </span>
             )}
+            {glow && <TileGlow />}
+        </span>
+    );
+}
+
+/**
+ * Empty slot tile (README 10.11, TILE-2): the outline tile with the icon of
+ * the category the slot accepts, in SecondaryDark × 0.4, instead of a plus.
+ */
+export function EmptySlotTile({
+    category,
+    glow = false,
+    selected = false,
+    className,
+}: {
+    category: CatalogCategory;
+    glow?: boolean;
+    selected?: boolean;
+    className?: string;
+}) {
+    return (
+        <span
+            data-selected={selected ? "true" : undefined}
+            className={cn("ar-item-tile ar-item-tile--empty", className)}
+        >
+            <Icon path={CATEGORY_ICONS[category]} size={64} />
+            {glow && <TileGlow />}
         </span>
     );
 }
