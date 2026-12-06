@@ -268,8 +268,10 @@ export default function SettingsPanel({ isOpen, onClose }: SettingsPanelProps) {
                         {t("settings.preferences.resetLocalStateDesc")}
                     </p>
                     <div className="pt-1.5">
+                        {/* The panel's one action, so it takes the amber (DESIGN.md 1.2). */}
                         <HoldButton
-                            variant="tonal"
+                            variant="filled"
+                            color="primary"
                             size="m"
                             fullWidth
                             disabled={resetDisabled}
