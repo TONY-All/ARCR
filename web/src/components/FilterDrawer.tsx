@@ -396,7 +396,9 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
                                 <span id={railCountId} className="sr-only">{activeCountText}</span>
                             </>
                         )}
-                        <span className="mt-2 max-h-[60%] overflow-hidden type-ar-button [writing-mode:vertical-rl]">{resolvedTitle}</span>
+                        {/* Clipped along the column only: the vertical line box is one em wide, and
+                            CJK glyphs reach a little past it. */}
+                        <span className="mt-2 max-h-[60%] overflow-y-clip type-ar-button [writing-mode:vertical-rl]">{resolvedTitle}</span>
                     </button>
                 </aside>
             )}

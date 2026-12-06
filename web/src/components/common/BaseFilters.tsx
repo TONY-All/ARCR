@@ -339,7 +339,7 @@ export default function BaseFilters({
                         <button
                             type="button"
                             onClick={handleReset}
-                            className="focus-ring -mr-3 h-[var(--ar-h-compact)] cursor-pointer rounded-ar-pill px-3 type-ar-button text-ar-fg-muted transition-colors duration-ar-micro ease-ar-standard hover:text-ar-fg"
+                            className="focus-ring h-[var(--ar-h-compact)] cursor-pointer rounded-ar-pill px-3 type-ar-button text-ar-fg-muted transition-colors duration-ar-micro ease-ar-standard hover:text-ar-fg"
                         >
                             {t("common.filter.reset")}
                         </button>

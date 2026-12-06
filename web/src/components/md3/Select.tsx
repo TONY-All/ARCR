@@ -265,7 +265,7 @@ export function Select<T extends string | number>({
 
     return (
         <div className={withOverrides("min-w-0 w-full", className)}>
-            {label && <label htmlFor={controlId} className="mb-1.5 block truncate px-1 type-ar-h6 text-ar-fg-muted">{label}</label>}
+            {label && <label htmlFor={controlId} className="mb-1.5 block truncate px-1 type-ar-h6 text-ar-fg-muted [--ar-truncate-room:0px]">{label}</label>}
             <div ref={fieldRef} className={searchable ? fieldClass : undefined}>
                 {searchable ? (
                     <>

@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useI18n } from "@/contexts/I18nContext";
 import { HOLD_MS } from "@/lib/motion";
 import { playUiSound } from "@/lib/uiSound";
-import { Button, type ButtonProps } from "./Button";
+import { Button, type ButtonProps, type ButtonSize } from "./Button";
 import { cn } from "./cn";
 import { KeyHint } from "./KeyHint";
 
@@ -22,10 +22,30 @@ import { KeyHint } from "./KeyHint";
      open a ConfirmDialog) or, with fallback="click", confirms directly.
    - The ring is drawn by CSS (.ar-hold / .is-holding / .is-done around the
      .ar-keycap); reduced motion keeps the duration and steps the ring.
+   - Size: never below the standard 56 button (README 10.3: button 56, keycap
+     30, ring 40), so the ring keeps 8 clear of the pill's top, bottom and
+     rounded end; xs / s render as m. The label wraps (and the pill grows)
+     rather than pushing the keycap out of a narrow, equal-width button.
    ========================================================================== */
 
 /** Played when a hold completes: the submit press (README 14, DarkDouble 0.35). */
 const HOLD_COMPLETE_SOUND = "UI.Sound.Button.Small.DarkDouble";
+/**
+ * Hold buttons start at m (56): a compact pill (40) is exactly the ring's
+ * height and its 16px end padding puts the ring on the rounded end.
+ */
+function holdSize(size: ButtonSize | undefined): ButtonSize {
+    return size === undefined || size === "xs" || size === "s" ? "m" : size;
+}
+
+/**
+ * The size's height becomes a minimum, so a wrapped label grows the pill
+ * instead of spilling out of it. Two label lines (2 × 1.1 × 20 + 2 × 5 = 54)
+ * still fit an m pill, so it only grows from a third line on and stays level
+ * with the buttons beside it in a dialog's equal-width bar.
+ */
+const HOLD_BOX = "h-auto min-h-[var(--ar-btn-h)] py-[calc(5px*var(--ar-scale))]";
+
 /** A detail-0 click this soon after a key hold is that key's own click, not an AT activation. */
 const KEY_CLICK_WINDOW_MS = 500;
 
@@ -308,6 +328,7 @@ export const HoldButton = React.forwardRef<HTMLButtonElement, HoldButtonProps>(f
         fallback,
         onFallback,
         holdDuration,
+        size,
         disabled,
         sound,
         className,
@@ -336,9 +357,10 @@ export const HoldButton = React.forwardRef<HTMLButtonElement, HoldButtonProps>(f
         <Button
             ref={ref}
             {...rest}
+            size={holdSize(size)}
             disabled={disabled}
             sound={sound ?? false}
-            className={cn(hold.className, className)}
+            className={cn(hold.className, HOLD_BOX, className)}
             data-holding={hold.phase === "holding" ? "true" : undefined}
             aria-describedby={cn(describedBy, hintId)}
             onPointerDown={chain(h.onPointerDown, onPointerDown)}
@@ -354,7 +376,8 @@ export const HoldButton = React.forwardRef<HTMLButtonElement, HoldButtonProps>(f
             onContextMenu={chain(h.onContextMenu, onContextMenu)}
         >
             <KeyHint combo={keyHint}>{keyHint === "Enter" ? "↵" : undefined}</KeyHint>
-            {children}
+            {/* Shrinks and wraps: the keycap (shrink-0) and its ring stay inside the pill. */}
+            <span className="min-w-0 whitespace-normal break-words text-center leading-[1.1] text-balance">{children}</span>
             <span id={hintId} hidden>
                 {t("common.action.holdHint")}
             </span>

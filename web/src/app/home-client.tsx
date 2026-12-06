@@ -374,12 +374,14 @@ export default function HomeClient() {
                                 {t("home.hero.description")}
                             </p>
 
+                            {/* Long labels (en "Explore Universal Modals") wrap inside the large action button
+                                on a phone instead of pushing it past the screen edge (same label span as HoldButton). */}
                             <div className={`flex flex-wrap items-center gap-4 pt-3 ${arEnter(3).className}`} style={arEnter(3).style}>
                                 <Button href="/items" variant="filled" size="xl" icon={mdFilterList}>
-                                    {t("home.hero.browseItems")}
+                                    <span className="min-w-0 whitespace-normal break-words text-center leading-[1.1] text-balance">{t("home.hero.browseItems")}</span>
                                 </Button>
                                 <Button href="/design-system" variant="elevated" size="xl" icon={mdLayers}>
-                                    {t("home.hero.openDesignSystem")}
+                                    <span className="min-w-0 whitespace-normal break-words text-center leading-[1.1] text-balance">{t("home.hero.openDesignSystem")}</span>
                                 </Button>
                             </div>
                         </div>
@@ -428,25 +430,25 @@ export default function HomeClient() {
                     </>
                 }
             >
-                {/* Setting rows (DESIGN.md 8.5): pill, field fill, 1px line, 8px apart. */}
+                {/* Setting rows (DESIGN.md 8.5): pill, field fill, 1px line, 8px apart. The
+                    description is read in full: beside the controls from sm up, under the title
+                    and controls (clear of the pill's rounded end) on a phone. */}
                 <ol className="space-y-2">
                     {sections.map((sec, idx) => (
                         <li
                             key={sec.id}
-                            className="flex min-h-[var(--ar-h-row)] items-center justify-between gap-3 rounded-ar-pill border border-ar-line bg-ar-field py-1.5 pl-5 pr-2"
+                            className="grid min-h-[var(--ar-h-row)] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-ar-pill border border-ar-line bg-ar-field py-1.5 pl-5 pr-2"
                         >
-                            <span aria-hidden="true" className="w-5 shrink-0 font-mono text-[length:var(--ar-text-details)] font-bold text-ar-fg-muted tabular-nums">
+                            <span aria-hidden="true" className="row-start-1 w-5 font-mono text-[length:var(--ar-text-details)] font-bold text-ar-fg-muted tabular-nums sm:row-end-3">
                                 {String(idx + 1).padStart(2, "0")}
                             </span>
-                            <div className="min-w-0 flex-1">
-                                <div className="type-ar-h6 text-ar-fg">
-                                    {t(`home.sections.${sec.id}.title`)}
-                                </div>
-                                <div className="truncate type-ar-caption text-ar-fg-muted">
-                                    {t(`home.sections.${sec.id}.subtitle`)}
-                                </div>
+                            <div className="col-start-2 row-start-1 type-ar-h6 text-ar-fg sm:self-end">
+                                {t(`home.sections.${sec.id}.title`)}
                             </div>
-                            <div className="flex shrink-0 items-center gap-1">
+                            <div className="col-start-2 col-end-4 row-start-2 pb-1 pr-5 type-ar-caption text-ar-fg-muted sm:col-end-3 sm:self-start sm:pb-0 sm:pr-0">
+                                {t(`home.sections.${sec.id}.subtitle`)}
+                            </div>
+                            <div className="col-start-3 row-start-1 flex items-center gap-1 sm:row-end-3">
                                 <IconButton
                                     ref={setMoveButton(`${sec.id}:up`)}
                                     icon={mdArrowUpward}

@@ -85,6 +85,7 @@ export function ItemTooltipCard({ entry, embedded = false, id, className, style 
         <div
             id={id}
             className={cn(
+                // Embedded, --ar-tt-px is 0, so .ar-tt-stats' bleed (--ar-tt-bleed) is 0 too.
                 embedded ? "ar-tooltip--item w-auto" : "ar-tooltip ar-tooltip--item",
                 className,
             )}

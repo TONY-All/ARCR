@@ -114,7 +114,9 @@ export default function MainNavbar({
                         <BrandLogo className="h-[18px] w-auto text-ar-fg sm:h-5" />
                     </LocalizedLink>
 
-                    <div className="hidden min-w-0 overflow-hidden lg:block">
+                    {/* -m-1 p-1: the clip edge sits 4px outside the row so the
+                        breadcrumb's focus rings (2px + 2px offset) are not cut. */}
+                    <div className="-m-1 hidden min-w-0 overflow-hidden p-1 lg:block">
                         <Breadcrumb />
                     </div>
                 </div>

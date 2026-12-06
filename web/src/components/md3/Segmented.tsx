@@ -181,7 +181,8 @@ function renderSegments<T extends string>(props: SegmentedButtonProps<T>, fill: 
                             "font-ui font-bold uppercase leading-none [-webkit-tap-highlight-color:transparent]",
                             density === -2 ? "text-[length:var(--ar-text-caption)]" : "text-[length:var(--ar-text-button)]",
                             "transition-colors duration-ar-micro ease-ar-standard",
-                            iconOnly ? "w-[var(--seg-h)] flex-none" : "flex-1 px-3",
+                            // grow from the label width: short labels give room to long ones before anything truncates
+                            iconOnly ? "w-[var(--seg-h)] flex-none" : "flex-auto px-3",
                             // the outer segments follow the pill; inner corners meet the dividers
                             first && last ? "rounded-ar-pill" : first ? "rounded-s-ar-pill" : last ? "rounded-e-ar-pill" : null,
                             // focus ring inside the segment: the neighbours sit flush against it

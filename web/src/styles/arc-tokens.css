@@ -270,6 +270,16 @@
     --ar-lh-mono: 1.32;
 }
 
+/* The display line heights are tuned for Prompt's Latin caps. The CJK faces
+   (PingFang / Hiragino / YaHei) are about 1.4 em from ascent to descent, so
+   at 1.15–1.25 Chinese and Japanese headings overflow their lines and wrapped
+   lines can touch. Those locales get a floor of 1.35; Latin keeps its metrics. */
+:root:is([data-ui-locale="zh-CN"], [data-ui-locale="ja-JP"]) {
+    --ar-lh-h1: 1.35;
+    --ar-lh-h2: 1.35;
+    --ar-lh-h3: 1.35;
+}
+
 /* ── Roles: dark (default, the game's own values) ────────────────────────
    [data-surface="inverse"] re-declares the dark set inside a light page, for
    blocks that stay dark in both themes (dialog button bar, snackbar). */
@@ -871,7 +881,9 @@
 
     /* ── New content marker (README 11.3, M_NewThingMarker) ────────────────
        16px: an amber dot pulsing once a second inside an arc turning
-       clockwise every 2s. Override the color with --ar-new-color. */
+       clockwise every 2s. Override the color with --ar-new-color. The arc
+       turns by animating the gradient's start angle, not by rotating the
+       box: a rotated square reaches 3px past the 16px marker. */
     .ar-new {
         --ar-new-color: var(--ar-complementary);
         position: relative;
@@ -897,14 +909,14 @@
         inset: 0;
         border-radius: 50%;
         background: conic-gradient(
-            from 0deg,
+            from var(--ar-new-angle, 0deg),
             transparent 0 0.3turn,
             color-mix(in srgb, var(--ar-new-color) 30%, transparent) 0.3turn,
             var(--ar-new-color) 0.75turn,
             transparent 0.75turn
         );
         mask-image: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
-        animation: ar-spin 2s linear infinite;
+        animation: ar-new-spin 2s linear infinite;
     }
 
     /* ── Attention border (README 11.3, M_UI_GenericAttentionBorder) ───────
@@ -1074,9 +1086,17 @@
     }
 
     /* Stat rows: Details, name left / value right, 37 high, 1px rule below;
-       the group reaches 8 past the text column on both sides. */
+       the group reaches 8 past the text column on both sides, into the card's
+       side padding. --ar-tt-bleed caps that at the padding, so a card with no
+       padding of its own (embedded in a dialog, --ar-tt-px: 0) keeps the rows
+       inside its box. */
+    .ar-tooltip,
+    .ar-tooltip--item {
+        --ar-tt-bleed: min(calc(8px * var(--ar-scale)), var(--ar-tt-px));
+    }
+
     .ar-tt-stats {
-        margin: calc(4px * var(--ar-scale)) calc(-8px * var(--ar-scale));
+        margin: calc(4px * var(--ar-scale)) calc(-1 * var(--ar-tt-bleed, calc(8px * var(--ar-scale))));
     }
 
     .ar-tt-stats--effects {
@@ -1111,7 +1131,7 @@
     .ar-tt-info {
         display: grid;
         gap: calc(4px * var(--ar-scale));
-        margin: calc(8px * var(--ar-scale)) calc(-8px * var(--ar-scale)) calc(4px * var(--ar-scale));
+        margin: calc(8px * var(--ar-scale)) calc(-1 * var(--ar-tt-bleed, calc(8px * var(--ar-scale)))) calc(4px * var(--ar-scale));
     }
 
     .ar-tt-info > * {
@@ -1368,8 +1388,8 @@
     }
 }
 
-/* Registered so the hold ring and the attention comet can transition and
-   animate a single number / angle. */
+/* Registered so the hold ring, the attention comet and the new-marker arc
+   can transition and animate a single number / angle. */
 @property --ar-hold-p {
     syntax: "<number>";
     inherits: true;
@@ -1382,8 +1402,14 @@
     initial-value: 0deg;
 }
 
-@keyframes ar-spin {
-    to { transform: rotate(360deg); }
+@property --ar-new-angle {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
+}
+
+@keyframes ar-new-spin {
+    to { --ar-new-angle: 360deg; }
 }
 
 @keyframes ar-new-pulse {

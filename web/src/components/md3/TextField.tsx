@@ -175,7 +175,7 @@ export const TextField = React.forwardRef<HTMLInputElement, TextFieldProps>(func
         <div className={withOverrides("w-full", className)}>
             {/* The label sits above the pill instead of floating inside it. */}
             {label && (
-                <label htmlFor={inputId} className={cn("mb-1.5 block truncate px-1 type-ar-h6", isError ? "text-ar-negative-text" : "text-ar-fg-muted")}>
+                <label htmlFor={inputId} className={cn("mb-1.5 block truncate px-1 type-ar-h6 [--ar-truncate-room:0px]", isError ? "text-ar-negative-text" : "text-ar-fg-muted")}>
                     {label}
                     {required && " *"}
                 </label>

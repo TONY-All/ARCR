@@ -59,7 +59,7 @@ import {
     parseSearchQuery,
 } from "@/lib/searchQuery";
 import { ItemTooltipCard, ItemTooltipLayer, itemTooltipProps } from "./ItemTooltip";
-import { CATEGORY_ICONS, ItemTile, RarityChip, TAG_TEXT, formatValue, formatWeight } from "./item-visuals";
+import { CATEGORY_ICONS, ItemTile, RarityChip, TAG_TEXT, formatNumber, formatValue, formatWeight } from "./item-visuals";
 
 const ALL_CATEGORIES: CatalogCategory[] = ["weapon", "shield", "gadget", "material", "consumable"];
 const ALL_TIERS: RarityTier[] = [1, 2, 3, 4, 5];
@@ -500,10 +500,9 @@ function ItemsCatalogContent() {
         toggleTier,
     ]);
 
-    const filterSubtitle = t("feedback.resultsCount", {
-        shown: filteredItems.length,
-        total: SAMPLE_CATALOG_ITEMS.length,
-    });
+    // The drawer title bar's subtitle is the bare "shown / total" count (DESIGN.md 14.4): a
+    // sentence does not fit beside the title in the 20rem pane and would be cut off.
+    const filterSubtitle = `${formatNumber(filteredItems.length)} / ${formatNumber(SAMPLE_CATALOG_ITEMS.length)}`;
     useQuickFilter(t("common.filter.title"), filterPanelNode, [filterPanelNode], {
         activeCount: activeFilterCount,
         subtitle: filterSubtitle,
@@ -534,8 +533,11 @@ function ItemsCatalogContent() {
                                         {t("common.filter.title")}
                                     </Button>
                                 )}
+                                {/* Sized (w-auto), so both segments take the widest label instead of
+                                    halving the summed widths and cutting off the selected one. */}
                                 <SegmentedButton
                                     density={-2}
+                                    className="w-auto"
                                     aria-label={t("items.viewMode.label")}
                                     value={viewMode}
                                     onValueChange={(val) => {
@@ -627,10 +629,11 @@ function ItemsCatalogContent() {
                                                 <span className="line-clamp-2 min-h-[2.8em] type-ar-details font-bold text-ar-fg">
                                                     {entry.names[locale]}
                                                 </span>
-                                                <span className="flex items-center justify-between gap-2 type-ar-caption text-ar-fg-muted">
-                                                    <span className="inline-flex min-w-0 items-center gap-1">
-                                                        <Icon path={CATEGORY_ICONS[entry.category]} size={14} />
-                                                        <span className="truncate">{categoryLabel(entry.category)}</span>
+                                                {/* A two-word category wraps to a second line rather than being cut off. */}
+                                                <span className="flex items-start justify-between gap-2 type-ar-caption text-ar-fg-muted">
+                                                    <span className="inline-flex min-w-0 items-start gap-1">
+                                                        <Icon path={CATEGORY_ICONS[entry.category]} size={14} className="mt-[calc((1lh-14px)/2)]" />
+                                                        <span className="line-clamp-2 min-w-0 break-words">{categoryLabel(entry.category)}</span>
                                                     </span>
                                                     <span className="shrink-0 font-mono font-bold tabular-nums text-ar-fg-subtle">
                                                         {formatValue(entry.salvageValue)}
@@ -696,7 +699,7 @@ function ItemsCatalogContent() {
                                                 </span>
                                                 <span className="hidden min-w-0 items-center gap-1.5 type-ar-caption text-ar-fg-subtle sm:inline-flex">
                                                     <Icon path={CATEGORY_ICONS[entry.category]} size={16} className="text-ar-fg-muted" />
-                                                    <span className="truncate">{categoryLabel(entry.category)}</span>
+                                                    <span className="line-clamp-2 min-w-0 break-words">{categoryLabel(entry.category)}</span>
                                                 </span>
                                                 <span className="hidden text-right font-mono text-sm font-bold tabular-nums text-ar-fg-subtle sm:block">
                                                     {formatWeight(entry.weightKg)}

@@ -312,7 +312,7 @@ function MotionSamples() {
     return (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Panel title={t("designSystem.sections.motion.rise")}>
-                <div className="flex min-h-24 items-center justify-between gap-4">
+                <div className="flex min-h-24 flex-wrap items-center justify-between gap-4">
                     <motion.div
                         key={rise}
                         className={cn(tileCls, "flex h-16 w-28 items-center justify-center")}
@@ -329,7 +329,7 @@ function MotionSamples() {
             </Panel>
 
             <Panel title={t("designSystem.sections.motion.stagger")}>
-                <div className="flex min-h-24 items-center justify-between gap-4">
+                <div className="flex min-h-24 flex-wrap items-center justify-between gap-4">
                     <div key={stagger} className="flex gap-2">
                         {Array.from({ length: 6 }, (_, i) => (
                             <motion.span
@@ -350,7 +350,7 @@ function MotionSamples() {
             </Panel>
 
             <Panel title={t("designSystem.sections.motion.swap")}>
-                <div className="flex min-h-24 items-center justify-between gap-4">
+                <div className="flex min-h-24 flex-wrap items-center justify-between gap-4">
                     {/* Both labels share one grid cell and cross-fade over 500ms. */}
                     <div className="grid type-ar-h4 text-ar-fg" aria-live="polite">
                         <span
@@ -380,7 +380,7 @@ function MotionSamples() {
             </Panel>
 
             <Panel title={t("designSystem.sections.motion.emphasis")}>
-                <div className="flex min-h-24 items-center justify-between gap-4">
+                <div className="flex min-h-24 flex-wrap items-center justify-between gap-4">
                     <motion.div
                         key={emphasis}
                         className="flex h-16 w-28 items-center justify-center rounded-ar-md bg-ar-card text-ar-fg"
@@ -549,7 +549,7 @@ function TabsDemo() {
     return (
         <Panel title={t(`${IX}.tabs.title`)}>
             <p className="mb-4 type-ar-details text-ar-fg-subtle">{t(`${IX}.tabs.description`)}</p>
-            <Tabs hotkeys value={tab} onValueChange={setTab} items={items} aria-label={t(`${IX}.tabs.title`)} />
+            <Tabs hotkeys scrollable value={tab} onValueChange={setTab} items={items} aria-label={t(`${IX}.tabs.title`)} />
             <div className="mt-4 rounded-ar-md bg-ar-layer-2 px-4 py-3 type-ar-h4 text-ar-fg">{current?.label}</div>
             <TokenLabel className="mt-2 block">Q / E · ← / → · Home / End · interp 24</TokenLabel>
         </Panel>
@@ -1042,8 +1042,9 @@ export default function DesignSystemClient() {
 
                         <Panel title={t("designSystem.sections.buttons.fab")}>
                             <div className="flex flex-wrap items-center gap-6 p-1">
-                                <Fab icon={mdFilterList} label={t("designSystem.sections.filters.title")} extended color="secondary" />
-                                <Fab icon={mdFilterList} label={t("designSystem.sections.filters.title")} color="secondary" />
+                                {/* The label of the real filter entry: a FAB names one short action, not a section. */}
+                                <Fab icon={mdFilterList} label={t("common.filter.title")} extended color="secondary" />
+                                <Fab icon={mdFilterList} label={t("common.filter.title")} color="secondary" />
                             </div>
                         </Panel>
                     </DemoSection>
@@ -1162,7 +1163,9 @@ export default function DesignSystemClient() {
                                         ]}
                                     />
                                 </div>
+                                {/* Scrollable: long labels (e.g. "Shields & Gear") never squeeze on a phone. */}
                                 <Tabs
+                                    scrollable
                                     value={tabVal}
                                     onValueChange={setTabVal}
                                     items={["all", "weapon", "shield", "gadget", "material"].map((cat) => ({
@@ -1410,7 +1413,7 @@ export default function DesignSystemClient() {
                             variant="card"
                             filteredCount={5}
                             totalCount={12}
-                            countUnit="entries"
+                            countUnit={t("items.countUnit")}
                             searchQuery={demoQuery}
                             onSearchChange={setDemoQuery}
                             searchHelp={

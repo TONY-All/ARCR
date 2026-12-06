@@ -65,6 +65,8 @@ export function TitleBar({
     className,
 }: TitleBarProps) {
     const { t } = useI18n();
+    /** A count or tag-sized subtitle (e.g. "12 / 12") that should never be cut. */
+    const shortSubtitle = (typeof subtitle === "string" || typeof subtitle === "number") && String(subtitle).length <= 12;
     return (
         <div
             className={withOverrides(
@@ -94,14 +96,15 @@ export function TitleBar({
                 </>
             )}
             <div className="flex min-w-0 flex-1 items-center">
-                <Heading id={titleId} className="min-w-0 max-w-full shrink-0 truncate type-ar-h5 text-ar-fg">
+                <Heading id={titleId} className={cn("min-w-0 max-w-full truncate type-ar-h5 text-ar-fg", !shortSubtitle && "shrink-0")}>
                     {title}
                 </Heading>
                 {subtitle !== undefined && subtitle !== null && subtitle !== "" && (
                     <>
                         <span aria-hidden="true" className="mx-[calc(8.5px*var(--ar-scale))] h-px w-[calc(16px*var(--ar-scale))] shrink-0 bg-ar-line" />
-                        {/* The subtitle gives way first: the title is the layer's name. */}
-                        <span className="min-w-0 truncate type-ar-h6 text-ar-fg-subtle">{subtitle}</span>
+                        {/* A long subtitle gives way first (the title is the layer's name); a
+                            short one, like a "12 / 12" count, keeps its width and the title truncates. */}
+                        <span className={cn("min-w-0 truncate type-ar-h6 text-ar-fg-subtle", shortSubtitle && "shrink-0")}>{subtitle}</span>
                     </>
                 )}
             </div>

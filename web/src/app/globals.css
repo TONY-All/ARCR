@@ -80,6 +80,20 @@ body {
   box-decoration-break: clone;
 }
 
+/* Single-line truncation (`truncate`) clips at the padding box. Labels set in
+   a line-height of 1 (buttons, segments, type-ar-button) have a line box
+   shorter than the CJK / fallback fonts' ascent + descent, so the clip cut
+   2px off the glyphs. The padding gives the clip room above and below and the
+   equal negative margin takes it back, so nothing moves. In base so a margin
+   or padding utility on the element still wins; set --ar-truncate-room: 0px
+   to opt out where the element's own vertical margin must stay exact. */
+@layer base {
+  .truncate {
+    padding-block: var(--ar-truncate-room, 0.2em);
+    margin-block: calc(-1 * var(--ar-truncate-room, 0.2em));
+  }
+}
+
 /* Theme switch (GUIDELINES 8): only colors move, 250ms linear, while
    ThemeContext holds :root.theme-switching (about 300ms). Every other
    transition is suspended for that moment. */

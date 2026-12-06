@@ -247,9 +247,12 @@ export default function LoadoutClient() {
                                                 </span>
                                             </span>
                                         ) : (
+                                            // The prompt wraps instead of truncating: it is the only
+                                            // text in an empty slot, so it must stay readable. 1.2
+                                            // leading keeps a second line clear of the first.
                                             <span className="inline-flex min-w-0 flex-1 items-center gap-1.5 type-ar-button text-ar-fg-subtle">
                                                 <Icon path={mdAdd} size={20} />
-                                                <span className="truncate">{t("loadout.selectPrompt")}</span>
+                                                <span className="min-w-0 leading-[1.2] break-words">{t("loadout.selectPrompt")}</span>
                                             </span>
                                         )}
                                     </button>
@@ -357,7 +360,7 @@ export default function LoadoutClient() {
                                 </span>
                                 <RarityChip tier={item.tier} label={tierLabel(item.tier)} />
                             </span>
-                            <span className="block truncate type-ar-details font-bold">{item.names[locale]}</span>
+                            <span className="line-clamp-2 type-ar-details font-bold">{item.names[locale]}</span>
                             <span
                                 className={cn(
                                     "block font-mono text-xs font-bold tabular-nums",

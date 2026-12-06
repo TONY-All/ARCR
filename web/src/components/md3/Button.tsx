@@ -69,15 +69,17 @@ const TEXT_COMPACT = "text-[length:var(--ar-text-caption)]";
 const TEXT_BUTTON = "text-[length:var(--ar-text-button)]";
 const TEXT_LARGE = "text-[length:var(--ar-text-h4)]";
 
+// Each size sets --ar-btn-h to its height, so a variant that has to grow
+// (HoldButton's wrapping label) can keep it as a minimum.
 const SIZE: Record<ButtonSize, { box: string; text: string; round: string; square: string; glow: string; icon: number }> = {
-    xs: { box: "h-[calc(35px*var(--ar-scale))] px-3 font-bold", text: TEXT_COMPACT, round: "rounded-ar-pill", square: "rounded-ar-md", glow: "ar-glow-pill", icon: 20 },
-    s: { box: "h-[var(--ar-h-compact)] px-4 font-bold", text: TEXT_COMPACT, round: "rounded-ar-pill", square: "rounded-ar-md", glow: "ar-glow-pill", icon: 20 },
-    m: { box: "h-[var(--ar-h-button)] px-6 font-bold", text: TEXT_BUTTON, round: "rounded-ar-pill", square: "rounded-ar-md", glow: "ar-glow-pill", icon: 20 },
-    l: { box: "h-[calc(70px*var(--ar-scale))] px-8 font-bold", text: TEXT_LARGE, round: "rounded-ar-pill", square: "rounded-ar-md", glow: "ar-glow-pill", icon: 24 },
+    xs: { box: "[--ar-btn-h:calc(35px*var(--ar-scale))] h-[var(--ar-btn-h)] px-3 font-bold", text: TEXT_COMPACT, round: "rounded-ar-pill", square: "rounded-ar-md", glow: "ar-glow-pill", icon: 20 },
+    s: { box: "[--ar-btn-h:var(--ar-h-compact)] h-[var(--ar-btn-h)] px-4 font-bold", text: TEXT_COMPACT, round: "rounded-ar-pill", square: "rounded-ar-md", glow: "ar-glow-pill", icon: 20 },
+    m: { box: "[--ar-btn-h:var(--ar-h-button)] h-[var(--ar-btn-h)] px-6 font-bold", text: TEXT_BUTTON, round: "rounded-ar-pill", square: "rounded-ar-md", glow: "ar-glow-pill", icon: 20 },
+    l: { box: "[--ar-btn-h:calc(70px*var(--ar-scale))] h-[var(--ar-btn-h)] px-8 font-bold", text: TEXT_LARGE, round: "rounded-ar-pill", square: "rounded-ar-md", glow: "ar-glow-pill", icon: 24 },
     // The large action button is a 12px rounded rectangle in either shape, so it
     // reads as "move the flow forward" next to the pills.
     xl: {
-        box: "h-[var(--ar-h-action)] px-10 font-black",
+        box: "[--ar-btn-h:var(--ar-h-action)] h-[var(--ar-btn-h)] px-10 font-black",
         text: TEXT_LARGE,
         round: "rounded-ar-lg",
         square: "rounded-ar-lg",
