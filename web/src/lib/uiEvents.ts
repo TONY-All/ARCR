@@ -10,6 +10,12 @@ export const PREFS_RESET_EVENT = "arcr:prefs-reset";
 export const FILTERS_OPEN_FOCUS_EVENT = "arcr:filters-open-focus";
 /** Return keyboard focus from the filters to the result list (Esc / ArrowDown in the search field). */
 export const LIST_RETURN_FOCUS_EVENT = "arcr:list-return-focus";
+/**
+ * Ask the shell to open the command palette. Dispatch it as a cancelable
+ * CustomEvent: the shell calls preventDefault() when it handles it, so the
+ * sender can fall back (e.g. navigate to /items) when nothing is mounted.
+ */
+export const OPEN_SEARCH_EVENT = "arcr:open-search";
 
 export type FiltersOpenFocusTarget = "search" | "filters";
 
@@ -26,6 +32,7 @@ export interface UiEventDetailMap {
     [PREFS_RESET_EVENT]: undefined;
     [FILTERS_OPEN_FOCUS_EVENT]: FiltersOpenFocusDetail;
     [LIST_RETURN_FOCUS_EVENT]: ListReturnFocusDetail;
+    [OPEN_SEARCH_EVENT]: undefined;
 }
 
 export type UiEventName = keyof UiEventDetailMap;

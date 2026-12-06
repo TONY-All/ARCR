@@ -31,7 +31,8 @@ function ExpandButton({
             onClick={onClick}
             className={cn(
                 "focus-ring relative flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-ar-fg-muted",
-                "transition-colors duration-ar-micro ease-ar-standard hover:bg-ar-layer-3 hover:text-ar-fg",
+                // Navigation hover only brightens the text (README 10.4): no fill.
+                "transition-colors duration-ar-micro ease-ar-standard hover:text-ar-fg",
                 // Touch: a transparent 40px hit area around the 24px button (DESIGN.md 5.3).
                 "pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-['']",
             )}

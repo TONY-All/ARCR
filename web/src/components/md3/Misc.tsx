@@ -179,7 +179,7 @@ const TOOLTIP_LEAVE_GRACE_MS = 100;
 const TOOLTIP_GAP = 8;
 const TOOLTIP_VIEWPORT_MARGIN = 8;
 
-export type TooltipSide = "top" | "bottom";
+export type TooltipSide = "top" | "bottom" | "right";
 
 /** Set by <Tooltip> so a wrapped IconButton does not open a second bubble. */
 const TooltipSuppressContext = React.createContext(false);
@@ -405,12 +405,22 @@ function TooltipBubble({
         const vh = window.innerHeight;
         const above = a.top - b.height - TOOLTIP_GAP;
         const below = a.bottom + TOOLTIP_GAP;
-        let top = side === "top" ? above : below;
-        // Flip to the other side when the preferred one would leave the viewport.
-        if (side === "top" && above < TOOLTIP_VIEWPORT_MARGIN) top = below;
-        if (side === "bottom" && below + b.height > vh - TOOLTIP_VIEWPORT_MARGIN) top = above;
+        let top: number;
+        let left: number;
+        if (side === "right") {
+            // Beside the trigger, vertically centred; flip to the left when there is no room.
+            top = a.top + a.height / 2 - b.height / 2;
+            left = a.right + TOOLTIP_GAP;
+            if (left + b.width > vw - TOOLTIP_VIEWPORT_MARGIN) left = a.left - b.width - TOOLTIP_GAP;
+        } else {
+            top = side === "top" ? above : below;
+            // Flip to the other side when the preferred one would leave the viewport.
+            if (side === "top" && above < TOOLTIP_VIEWPORT_MARGIN) top = below;
+            if (side === "bottom" && below + b.height > vh - TOOLTIP_VIEWPORT_MARGIN) top = above;
+            left = a.left + a.width / 2 - b.width / 2;
+        }
         top = clamp(top, TOOLTIP_VIEWPORT_MARGIN, vh - b.height - TOOLTIP_VIEWPORT_MARGIN);
-        const left = clamp(a.left + a.width / 2 - b.width / 2, TOOLTIP_VIEWPORT_MARGIN, vw - b.width - TOOLTIP_VIEWPORT_MARGIN);
+        left = clamp(left, TOOLTIP_VIEWPORT_MARGIN, vw - b.width - TOOLTIP_VIEWPORT_MARGIN);
         el.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
         el.style.visibility = "visible";
     }, [anchor, side, children, shortcut]);

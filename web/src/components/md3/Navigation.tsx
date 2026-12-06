@@ -3,19 +3,32 @@ import React from "react";
 import LocalizedLink from "@/components/LocalizedLink";
 import { cn, withOverrides } from "./cn";
 import { Icon } from "./Icon";
+import { composeTooltipHandlers, useTooltip } from "./Misc";
 
 /* ==========================================================================
-   Navigation primitives (DESIGN.md 9.1)
+   Navigation primitives (DESIGN.md 9.1, README 10.4: navigation and tabs are
+   one control)
    - NavigationDrawerItem: 40 high pill, Urbanist 700 uppercase; muted, fg on
                            hover; the current page is fg text in a 2px fg
                            pill frame (the tab language). No glow: too dense.
    - NavigationRailItem:   collapsed rail, a 24 icon only (the label stays for
-                           assistive tech); the current page gets a 2px ring
+                           assistive tech and shows as the ARC tooltip); the
+                           current page gets a 2px ring
    - NavigationBar(Item):  bottom bar for compact windows
    - TopAppBar:            small / center-aligned / medium / large
    Selection is shown by the frame and the text color, not a filled icon:
    `activeIcon` is kept for compatibility and only used when there is no icon.
+
+   `active` is the real current page (aria-current). `selected` is what the
+   item shows, so a container can move the selection the moment an item is
+   clicked, before the route has changed (defaults to `active`). With
+   `sharedFrame` the item leaves the frame to its container, which slides one
+   frame between items; the element the frame should hug is marked
+   data-nav-frame="selected".
    ========================================================================== */
+
+/** Pressed sound of navigation items and tabs (README 14). */
+const NAV_SOUND = "UI.Sound.Button.Tab";
 
 interface NavItemBaseProps {
     href: string;
@@ -26,9 +39,14 @@ interface NavItemBaseProps {
     activeIcon?: string;
     /** Custom leading node (overrides icon). */
     leading?: React.ReactNode;
+    /** The current page: sets aria-current="page". */
     active?: boolean;
+    /** Visual selection (defaults to `active`), e.g. optimistic on click. */
+    selected?: boolean;
+    /** The container draws one shared sliding frame; the item draws none. */
+    sharedFrame?: boolean;
     badge?: React.ReactNode;
-    onClick?: () => void;
+    onClick?: (event: React.MouseEvent<HTMLElement>) => void;
     prefetch?: boolean;
     className?: string;
     /** Extra data attributes (e.g. keyboard nav index). */
@@ -50,60 +68,106 @@ export function NavigationDrawerItem({
     activeIcon,
     leading,
     active,
+    selected = active,
+    sharedFrame,
     badge,
     onClick,
     prefetch = false,
     className,
     dataAttrs,
     density = "standard",
-}: NavItemBaseProps & { density?: "standard" | "compact" }) {
+    reserved,
+    reservedLabel,
+}: NavItemBaseProps & {
+    density?: "standard" | "compact";
+    /** A placeholder module: a hollow marker after the label. */
+    reserved?: boolean;
+    /** Read out after the label and shown as the tooltip of a reserved item. */
+    reservedLabel?: string;
+}) {
     const path = navIcon(icon, activeIcon);
+    // The reserved label is already read out (sr-only text): tooltip only, no aria-describedby.
+    const tip = useTooltip<HTMLAnchorElement>({ content: reserved ? reservedLabel : undefined, disabled: !reserved });
+    const handlers = composeTooltipHandlers<HTMLAnchorElement>(tip.triggerProps, {});
     return (
         <LocalizedLink
             href={href}
             prefetch={prefetch}
             onClick={onClick}
             aria-current={active ? "page" : undefined}
+            data-ar-sound={NAV_SOUND}
+            data-nav-frame={selected ? "selected" : ""}
             className={withOverrides(
                 "focus-ring flex h-10 items-center gap-3 rounded-ar-pill type-ar-subheader",
                 NAV_COLOR,
                 density === "compact" ? "px-3 [@media(any-pointer:coarse)]:min-h-11" : "pl-4 pr-5",
-                active ? cn("text-ar-fg", ACTIVE_FRAME) : "text-ar-fg-muted hover:text-ar-fg",
+                selected ? cn("text-ar-fg", !sharedFrame && ACTIVE_FRAME) : "text-ar-fg-muted hover:text-ar-fg",
                 className,
             )}
             {...dataAttrs}
+            {...handlers}
         >
             {leading ?? (path && <Icon path={path} size={20} />)}
             <span className="min-w-0 flex-1 truncate">{label}</span>
             {badge && <span className="shrink-0 type-ar-caption text-ar-fg-muted">{badge}</span>}
+            {reserved && (
+                // A hollow marker instead of a text tag: uppercase UI type leaves no
+                // room for both in a 276px rail (EN/JA labels were truncated).
+                <span className="flex shrink-0 items-center">
+                    <span aria-hidden className="size-2 rounded-full ring-[1.5px] ring-inset ring-ar-fg-muted" />
+                    {reservedLabel && <span className="sr-only">{reservedLabel}</span>}
+                </span>
+            )}
+            {tip.bubble}
         </LocalizedLink>
     );
 }
 
-export function NavigationRailItem({ href, label, icon, activeIcon, leading, active, badge, onClick, prefetch = false, className, dataAttrs }: NavItemBaseProps) {
+export function NavigationRailItem({
+    href,
+    label,
+    icon,
+    activeIcon,
+    leading,
+    active,
+    selected = active,
+    sharedFrame,
+    badge,
+    onClick,
+    prefetch = false,
+    className,
+    dataAttrs,
+}: NavItemBaseProps) {
     const path = navIcon(icon, activeIcon);
+    // The label is the accessible name already (sr-only): tooltip only. It opens
+    // to the right of the collapsed rail so it never covers the neighbouring icon.
+    const tip = useTooltip<HTMLAnchorElement>({ content: label, side: "right" });
+    const handlers = composeTooltipHandlers<HTMLAnchorElement>(tip.triggerProps, {});
     return (
         <LocalizedLink
             href={href}
             prefetch={prefetch}
             onClick={onClick}
             aria-current={active ? "page" : undefined}
-            title={typeof label === "string" ? label : undefined}
+            data-ar-sound={NAV_SOUND}
             className={withOverrides("group/rail flex w-full justify-center rounded-ar-pill outline-none", className)}
             {...dataAttrs}
+            {...handlers}
         >
             <span
+                data-nav-frame={selected ? "selected" : ""}
                 className={cn(
                     "relative flex size-10 items-center justify-center rounded-full",
                     NAV_COLOR,
                     "group-focus-visible/rail:outline-2 group-focus-visible/rail:outline-offset-2 group-focus-visible/rail:outline-ar-fg",
-                    active ? cn("text-ar-fg", ACTIVE_FRAME) : "text-ar-fg-muted group-hover/rail:text-ar-fg",
+                    selected ? cn("text-ar-fg", !sharedFrame && ACTIVE_FRAME) : "text-ar-fg-muted group-hover/rail:text-ar-fg",
                 )}
             >
                 {leading ?? (path && <Icon path={path} size={24} />)}
                 {badge && <span className="absolute -right-0.5 -top-0.5">{badge}</span>}
             </span>
             <span className="sr-only">{label}</span>
+            {tip.bubble}
         </LocalizedLink>
     );
 }
@@ -154,13 +218,13 @@ export function NavigationBarItem({
     const cls = withOverrides("group/bar focus-ring flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 pb-2 pt-1.5", className);
     if (asButton) {
         return (
-            <button type="button" onClick={onClick} className={cls} aria-pressed={active}>
+            <button type="button" onClick={onClick} className={cls} aria-pressed={active} data-ar-sound={NAV_SOUND}>
                 {inner}
             </button>
         );
     }
     return (
-        <LocalizedLink href={href} prefetch={prefetch} onClick={onClick} aria-current={active ? "page" : undefined} className={cls}>
+        <LocalizedLink href={href} prefetch={prefetch} onClick={onClick} aria-current={active ? "page" : undefined} className={cls} data-ar-sound={NAV_SOUND}>
             {inner}
         </LocalizedLink>
     );

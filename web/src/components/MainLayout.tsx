@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import ArcrLoader from "@/components/ArcrLoader";
 import CommandPalette from "@/components/CommandPalette";
 import FilterDrawer from "@/components/FilterDrawer";
 import FilterTabHandle from "@/components/FilterTabHandle";
@@ -17,12 +16,11 @@ import { useI18n } from "@/contexts/I18nContext";
 import { useQuickFilterContext } from "@/contexts/QuickFilterContext";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { localizePath } from "@/lib/localized-path";
-import { readSidebarCollapsed, writeSidebarCollapsed } from "@/lib/sidebarState";
+import { toggleSidebarCollapsed, useSidebarCollapsed } from "@/lib/sidebarState";
+import { OPEN_SEARCH_EVENT } from "@/lib/uiEvents";
 
 interface MainLayoutProps {
     children: React.ReactNode;
-    isLoading?: boolean;
-    showLoader?: boolean;
     hideFooter?: boolean;
 }
 
@@ -35,8 +33,6 @@ interface MainLayoutProps {
  */
 export default function MainLayout({
     children,
-    isLoading = false,
-    showLoader = false,
     hideFooter = false,
 }: MainLayoutProps) {
     const router = useRouter();
@@ -47,23 +43,11 @@ export default function MainLayout({
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
-    const [isDesktopCollapsed, setIsDesktopCollapsed] = useState(false);
-
-    useEffect(() => {
-        // The width itself already follows html[data-sidebar] (bootstrap script);
-        // this only syncs the rail / full content and the toggle's label.
-        if (readSidebarCollapsed()) {
-            setIsDesktopCollapsed(true);
-        }
-    }, []);
-
-    const toggleDesktopSidebar = useCallback(() => {
-        // html[data-sidebar] is the source of truth for the width, so derive the
-        // next state from it, then persist and animate this one change.
-        const next = document.documentElement.dataset.sidebar !== "collapsed";
-        writeSidebarCollapsed(next, { animate: true });
-        setIsDesktopCollapsed(next);
-    }, []);
+    // html[data-sidebar] (written by the bootstrap script before first paint)
+    // is the source of truth, read through an external store: a page change
+    // remounts this shell already collapsed, with no expand-then-collapse.
+    // Only an explicit toggle animates the width.
+    const isDesktopCollapsed = useSidebarCollapsed();
 
     const navigateTo = useCallback((path: string) => {
         const localized = localizePath(path, routeLocale);
@@ -71,9 +55,20 @@ export default function MainLayout({
         router.push(withSlash);
     }, [routeLocale, router]);
 
+    // Pages (e.g. the 404) ask the shell to open the command palette; cancelling
+    // the event tells the sender it was handled, so it skips its fallback.
+    useEffect(() => {
+        const onOpenSearch = (event: Event) => {
+            event.preventDefault();
+            setIsSearchOpen(true);
+        };
+        window.addEventListener(OPEN_SEARCH_EVENT, onOpenSearch);
+        return () => window.removeEventListener(OPEN_SEARCH_EVENT, onOpenSearch);
+    }, []);
+
     useKeyboardShortcuts(
         {
-            onToggleSidebar: toggleDesktopSidebar,
+            onToggleSidebar: toggleSidebarCollapsed,
             onToggleSettings: () => setIsSettingsOpen((v) => !v),
             onToggleSearch: () => setIsSearchOpen((v) => !v),
             onToggleShortcutsHelp: () => setIsShortcutsOpen((v) => !v),
@@ -86,6 +81,8 @@ export default function MainLayout({
             onNavigateLoadout: () => navigateTo("/loadout"),
         },
         {
+            // The shell's own overlays toggle themselves; any other modal (item
+            // detail, filter sheet) is handled inside the hook.
             disabled: isMobileMenuOpen || isSettingsOpen || isSearchOpen || isShortcutsOpen,
         },
     );
@@ -104,21 +101,18 @@ export default function MainLayout({
 
     return (
         <div className="relative flex min-h-screen flex-col bg-ar-bg text-ar-fg">
-            {showLoader && <ArcrLoader isLoading={isLoading} />}
-
             <MainNavbar
                 onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
                 onOpenSettings={() => setIsSettingsOpen(true)}
                 onOpenSearch={() => setIsSearchOpen(true)}
                 onOpenShortcutsHelp={() => setIsShortcutsOpen(true)}
                 isDesktopCollapsed={isDesktopCollapsed}
-                onToggleDesktopSidebar={toggleDesktopSidebar}
+                onToggleDesktopSidebar={toggleSidebarCollapsed}
             />
 
             <Sidebar
                 isOpen={isMobileMenuOpen}
                 onClose={() => setIsMobileMenuOpen(false)}
-                isDesktopCollapsed={isDesktopCollapsed}
             />
 
             <FilterDrawer isSidebarOpen={true} />

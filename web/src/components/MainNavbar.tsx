@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import LocalizedLink from "@/components/LocalizedLink";
 import Breadcrumb from "@/components/Breadcrumb";
 import BrandLogo from "@/components/common/BrandLogo";
-import { Icon, IconButton } from "@/components/md3";
+import { Icon, IconButton, KeyHint } from "@/components/md3";
 import { mdKeyboard, mdMenu, mdMenuOpen, mdSearch, mdSettings } from "@/components/md3/icons";
 import { useI18n } from "@/contexts/I18nContext";
 
@@ -78,6 +78,7 @@ export default function MainNavbar({
                         <IconButton
                             icon={isDesktopCollapsed ? mdMenu : mdMenuOpen}
                             label={isDesktopCollapsed ? t("layout.nav.expandSidebar") : t("layout.nav.collapseSidebar")}
+                            tooltipShortcut="["
                             onClick={onToggleDesktopSidebar}
                         />
                     </div>
@@ -95,7 +96,9 @@ export default function MainNavbar({
                     </div>
                 </div>
 
-                {/* Middle: search pill with the ⌘K keycap */}
+                {/* Middle: search pill with the ⌘K keycap: the platform's modifier
+                    (⌘K on Apple, Ctrl+K elsewhere), shown on fine pointers and
+                    keyboards, hidden on touch input (README 12). */}
                 <button
                     type="button"
                     onClick={onOpenSearch}
@@ -104,7 +107,7 @@ export default function MainNavbar({
                 >
                     <Icon path={mdSearch} size={20} className="text-ar-fg" />
                     <span className="hidden flex-1 truncate text-left type-ar-details sm:inline">{t("layout.nav.search")}</span>
-                    <kbd className="ar-keycap hidden sm:inline-flex">⌘K</kbd>
+                    <KeyHint combo="Mod+K" when="no-touch" className="hidden sm:inline-flex" />
                     <span className="ar-glow-fx" aria-hidden="true" />
                 </button>
 
@@ -123,6 +126,7 @@ export default function MainNavbar({
                         icon={mdSettings}
                         variant="tonal"
                         label={t("layout.nav.settings")}
+                        tooltipShortcut="Mod+,"
                         onClick={onOpenSettings}
                     />
                 </div>

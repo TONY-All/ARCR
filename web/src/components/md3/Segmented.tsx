@@ -1,17 +1,28 @@
 "use client";
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { useI18n } from "@/contexts/I18nContext";
+import { useInterpRect } from "@/hooks/useInterpRect";
+import { rectsEqual, type InterpRect } from "@/lib/interp";
+import { clampIndex, isEditableEventTarget, isKeyboardEventComposing } from "@/lib/shortcuts";
+import { getTopModal, hasOpenModal } from "@/lib/uiEvents";
+import { playUiSound } from "@/lib/uiSound";
 import { cn, withOverrides } from "./cn";
 import { Icon } from "./Icon";
-import { mdCheck } from "./icons";
-import { isKeyboardEventComposing } from "@/lib/shortcuts";
+import { mdCheck, mdLock } from "./icons";
+import { KeyHint } from "./KeyHint";
+import { composeTooltipHandlers, useTooltip } from "./Misc";
 
 /* ==========================================================================
    SegmentedButton / ConnectedButtonGroup (DESIGN.md 8.6): 2–5 options, single
    or multi select. Both draw the same ARC control: a 1px c-line pill split by
    1px lines; the selected segments fill with SecondaryLight, blue-black text
    and a check. No glow (segments sit 0px apart, the ring would cover the
-   neighbours) and no press morph. Arrow keys move between options.
+   neighbours) and no press morph. Arrow keys move between options and stop
+   at the first and last one (README 12); Home / End jump to the ends.
    ========================================================================== */
+
+/** Pressed sound of tabs, segments and navigation items (README 14). */
+const TAB_SOUND = "UI.Sound.Button.Tab";
 
 /**
  * Both groups fill their row unless the caller sizes them. A sized group is
@@ -45,6 +56,12 @@ type SingleProps<T extends string> = SegmentedBaseProps<T> & {
     multiple?: false;
     value: T;
     onValueChange: (value: T) => void;
+    /**
+     * "auto" (default): arrow keys move focus and select, like a radio group.
+     * "manual": arrow keys only move focus; Enter / Space or a click commits.
+     * Use manual when committing is expensive (e.g. it navigates).
+     */
+    activation?: "auto" | "manual";
 };
 
 type MultiProps<T extends string> = SegmentedBaseProps<T> & {
@@ -65,8 +82,15 @@ const SEGMENT_DENSITY = {
     [-2]: "[--seg-h:var(--ar-h-compact)]",
 } as const;
 
-function moveOptionFocus(e: React.KeyboardEvent<HTMLDivElement>, nodes: HTMLButtonElement[], vertical = false) {
+/**
+ * Arrow / Home / End focus movement among `nodes` (roving tabindex). Arrows
+ * stop at the ends instead of wrapping (README 12); the key is still consumed
+ * there so the page does not scroll. Returns the newly focused node, or null
+ * when the key was not handled or focus did not move.
+ */
+function moveOptionFocus(e: React.KeyboardEvent<HTMLDivElement>, nodes: HTMLButtonElement[], vertical = false): HTMLButtonElement | null {
     if (e.defaultPrevented || isKeyboardEventComposing(e.nativeEvent)) return null;
+    if (e.altKey || e.ctrlKey || e.metaKey) return null;
     const keys = vertical ? ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"] : ["ArrowLeft", "ArrowRight", "Home", "End"];
     if (!keys.includes(e.key) || !nodes.length) return null;
     const current = (e.target as HTMLElement).closest<HTMLButtonElement>("button");
@@ -74,18 +98,40 @@ function moveOptionFocus(e: React.KeyboardEvent<HTMLDivElement>, nodes: HTMLButt
     const rtl = window.getComputedStyle(e.currentTarget).direction === "rtl";
     const forward = e.key === "ArrowDown" || (e.key === "ArrowRight" ? !rtl : e.key === "ArrowLeft" && rtl);
     const next = e.key === "Home" ? 0 : e.key === "End" ? nodes.length - 1
-        : index < 0 ? (forward ? 0 : nodes.length - 1) : (index + (forward ? 1 : -1) + nodes.length) % nodes.length;
+        : index < 0 ? (forward ? 0 : nodes.length - 1) : clampIndex(index + (forward ? 1 : -1), nodes.length);
     e.preventDefault();
+    if (next === index) return null;
     nodes[next].focus();
-    return next;
+    return nodes[next];
 }
 
 function onSegmentKeyDown<T extends string>(e: React.KeyboardEvent<HTMLDivElement>, props: SegmentedButtonProps<T>) {
     if (props.multiple) return;
     const nodes = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]:not([disabled])'));
-    const next = moveOptionFocus(e, nodes, true);
-    const option = next === null ? undefined : props.options.filter((opt) => !opt.disabled)[next];
-    if (option) props.onValueChange(option.value);
+    const target = moveOptionFocus(e, nodes, true);
+    if (!target || props.activation === "manual") return;
+    const option = props.options.find((opt) => !opt.disabled && opt.value === target.dataset.value);
+    if (option && option.value !== props.value) {
+        props.onValueChange(option.value);
+        playUiSound(TAB_SOUND);
+    }
+}
+
+/** One segment. Icon-only segments show their name in the ARC tooltip (no native title). */
+function Segment({
+    name,
+    children,
+    ...rest
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { name?: string; "data-value": string }) {
+    const tip = useTooltip<HTMLButtonElement>({ content: name, disabled: rest.disabled });
+    // The name is already the accessible label: no aria-describedby.
+    const handlers = composeTooltipHandlers<HTMLButtonElement>(tip.triggerProps, {});
+    return (
+        <button type="button" aria-label={name} data-ar-sound={TAB_SOUND} {...rest} {...handlers}>
+            {children}
+            {tip.bubble}
+        </button>
+    );
 }
 
 /** The shared segment row; `fill` is the layout of an unsized group. */
@@ -97,7 +143,7 @@ function renderSegments<T extends string>(props: SegmentedButtonProps<T>, fill: 
         if (props.multiple) {
             const next = props.value.includes(v) ? props.value.filter((x) => x !== v) : [...props.value, v];
             props.onValueChange(next);
-        } else {
+        } else if (v !== props.value) {
             props.onValueChange(v);
         }
     };
@@ -120,14 +166,13 @@ function renderSegments<T extends string>(props: SegmentedButtonProps<T>, fill: 
                 const last = i === options.length - 1;
                 const name = iconOnly && typeof opt.label === "string" ? opt.label : undefined;
                 return (
-                    <button
+                    <Segment
                         key={opt.value}
-                        type="button"
+                        data-value={opt.value}
+                        name={name}
                         role={props.multiple ? undefined : "radio"}
                         aria-checked={props.multiple ? undefined : selected}
                         aria-pressed={props.multiple ? selected : undefined}
-                        aria-label={name}
-                        title={name}
                         disabled={opt.disabled}
                         tabIndex={opt.disabled ? -1 : props.multiple || opt.value === tabStopValue ? 0 : -1}
                         onClick={() => toggle(opt.value)}
@@ -159,7 +204,7 @@ function renderSegments<T extends string>(props: SegmentedButtonProps<T>, fill: 
                                 <span className="truncate">{opt.label}</span>
                             </>
                         )}
-                    </button>
+                    </Segment>
                 );
             })}
         </div>
@@ -177,10 +222,19 @@ export function ConnectedButtonGroup<T extends string>(props: SegmentedButtonPro
 }
 
 /* ==========================================================================
-   Tabs (DESIGN.md 8.6): 32px tall, Urbanist 700 uppercase. Unselected tabs are
-   muted and brighten on hover; the selected one is fg with a 2px fg pill frame
-   that slides between tabs (250ms smoothstep). No glow, no underline. The
-   primary / secondary variants look the same in ARC; both stay for callers.
+   Tabs (DESIGN.md 8.6, README 10.4): 32px tall, Urbanist 700 uppercase.
+   Unselected tabs are muted and brighten on hover; the selected one is fg with
+   a 2px fg pill frame that slides between tabs with the ARC interpolation
+   (speed 24, ~0.15–0.2s; snaps on first paint, resize, density change and
+   under reduced motion). No glow, no underline.
+   - Arrow keys select and stop at the ends; Home / End jump.
+   - `hotkeys`: Q / E select the previous / next tab from anywhere on the page
+     (not while typing, composing or under a modal that does not contain the
+     tabs), with Q / E keycaps on either side once the keyboard is in use.
+     Only the most recently mounted Tabs with `hotkeys` answers.
+   - Locked tabs: 40% muted with a 20px lock, focusable (aria-disabled) with a
+     tooltip giving the reason; clicks, arrows and Q / E never select them.
+   The primary / secondary variants look the same in ARC; both stay for callers.
    ========================================================================== */
 
 export interface TabItem<T extends string = string> {
@@ -189,6 +243,10 @@ export interface TabItem<T extends string = string> {
     icon?: string;
     badge?: React.ReactNode;
     disabled?: boolean;
+    /** Shown but not selectable; still focusable so the reason can be read. */
+    locked?: boolean;
+    /** Tooltip / description of a locked tab (defaults to "Locked"). */
+    lockedReason?: string;
 }
 
 export interface TabsProps<T extends string> {
@@ -198,8 +256,103 @@ export interface TabsProps<T extends string> {
     variant?: "primary" | "secondary";
     /** Scrollable (left aligned) instead of fixed equal widths. */
     scrollable?: boolean;
+    /** Bind Q / E to the previous / next tab (one primary Tabs per page). */
+    hotkeys?: boolean;
     className?: string;
     "aria-label"?: string;
+}
+
+/** Tabs with `hotkeys`, in mount order: only the last one answers Q / E. */
+const hotkeyOwners: symbol[] = [];
+
+function isSelectableTab(item: TabItem<string>): boolean {
+    return !item.disabled && !item.locked;
+}
+
+/** The next selectable tab from `value` in `direction`, or null at the end (no wrap). */
+function stepTab<T extends string>(items: ReadonlyArray<TabItem<T>>, value: T, direction: 1 | -1): TabItem<T> | null {
+    const index = items.findIndex((item) => item.value === value);
+    const start = index < 0 ? (direction > 0 ? 0 : items.length - 1) : index + direction;
+    for (let i = start; i >= 0 && i < items.length; i += direction) {
+        if (isSelectableTab(items[i])) return items[i];
+    }
+    return null;
+}
+
+function prefersReducedMotion(): boolean {
+    return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+}
+
+function findTab(list: HTMLElement, value: string): HTMLButtonElement | null {
+    return Array.from(list.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find((node) => node.dataset.tabValue === value) ?? null;
+}
+
+interface TabButtonProps<T extends string> {
+    item: TabItem<T>;
+    selected: boolean;
+    tabStop: boolean;
+    scrollable?: boolean;
+    onSelect: (value: T) => void;
+}
+
+function TabButton<T extends string>({ item, selected, tabStop, scrollable, onSelect }: TabButtonProps<T>) {
+    const { t } = useI18n();
+    const locked = Boolean(item.locked);
+    const reason = locked ? (item.lockedReason ?? t("common.state.locked")) : undefined;
+    const tip = useTooltip<HTMLButtonElement>({ content: reason, disabled: !locked || item.disabled });
+    const handlers = composeTooltipHandlers<HTMLButtonElement>(tip.triggerProps, {});
+    return (
+        <button
+            type="button"
+            role="tab"
+            data-tab-value={item.value}
+            aria-selected={selected}
+            aria-disabled={locked || undefined}
+            aria-describedby={tip.descriptionId}
+            tabIndex={!item.disabled && tabStop ? 0 : -1}
+            disabled={item.disabled}
+            data-ar-sound={TAB_SOUND}
+            onClick={() => {
+                if (!locked && !selected) onSelect(item.value);
+            }}
+            {...handlers}
+            className={cn(
+                "group/tab relative flex shrink-0 select-none items-center justify-center",
+                "[-webkit-tap-highlight-color:transparent] focus-visible:outline-none",
+                "transition-colors duration-ar-micro ease-ar-standard",
+                scrollable ? "" : "min-w-0 flex-1",
+                locked
+                    ? "cursor-not-allowed text-ar-fg-muted/40"
+                    : selected
+                      ? "cursor-pointer text-ar-fg"
+                      : "cursor-pointer text-ar-fg-muted hover:text-ar-fg",
+                item.disabled && "pointer-events-none text-ar-fg-muted/40",
+            )}
+        >
+            <span
+                data-tab-content
+                className={cn(
+                    "flex h-[var(--ar-h-compact)] min-w-0 items-center gap-2 rounded-ar-pill px-[calc(18px*var(--ar-scale))] type-ar-subheader",
+                    "group-focus-visible/tab:outline-2 group-focus-visible/tab:outline-offset-2 group-focus-visible/tab:outline-ar-fg",
+                )}
+            >
+                {locked ? (
+                    <Icon path={mdLock} size={20} />
+                ) : (
+                    item.icon && (
+                        <span className="relative flex">
+                            <Icon path={item.icon} size={20} />
+                            {item.badge}
+                        </span>
+                    )
+                )}
+                <span className="whitespace-nowrap">{item.label}</span>
+                {(locked || !item.icon) && item.badge}
+            </span>
+            {tip.description}
+            {tip.bubble}
+        </button>
+    );
 }
 
 export function Tabs<T extends string>({
@@ -208,106 +361,235 @@ export function Tabs<T extends string>({
     onValueChange,
     variant = "primary",
     scrollable,
+    hotkeys,
     className,
     "aria-label": ariaLabel,
 }: TabsProps<T>) {
     const listRef = useRef<HTMLDivElement>(null);
-    const [frame, setFrame] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+    const frameNodeRef = useRef<HTMLSpanElement | null>(null);
+    // The rect the frame was last sent to; null while there is no selected tab.
+    const lastTargetRef = useRef<InterpRect | null>(null);
+    const scrolledOnceRef = useRef(false);
+    const frame = useInterpRect<HTMLSpanElement>();
+    const { ref: frameRef, moveTo } = frame;
+    const itemsKey = items.map((item) => item.value).join("\u0001");
 
+    const setFrameNode = useCallback(
+        (node: HTMLSpanElement | null) => {
+            frameNodeRef.current = node;
+            frameRef(node);
+        },
+        [frameRef],
+    );
+
+    /** Where the frame belongs: the selected tab's label pill, relative to the list. */
+    const measure = useCallback((): InterpRect | null => {
+        const list = listRef.current;
+        if (!list) return null;
+        const active = list.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+        if (!active) return null;
+        // the frame hugs the label pill, not the (possibly stretched) tab
+        const content = active.querySelector<HTMLElement>("[data-tab-content]") ?? active;
+        const listRect = list.getBoundingClientRect();
+        const r = content.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) return null;
+        return {
+            x: r.left - listRect.left + list.scrollLeft - list.clientLeft,
+            y: r.top - listRect.top + list.scrollTop - list.clientTop,
+            w: r.width,
+            h: r.height,
+        };
+    }, []);
+
+    /**
+     * Send the frame to the selected tab. `snap` jumps (layout changes); a new
+     * selection slides. Unchanged targets are ignored, so a resize callback
+     * that changes nothing never cuts a slide short.
+     */
+    const syncFrame = useCallback(
+        (snap: boolean) => {
+            const target = measure();
+            const node = frameNodeRef.current;
+            if (!target) {
+                lastTargetRef.current = null;
+                if (node) node.style.opacity = "0";
+                return;
+            }
+            const wasHidden = lastTargetRef.current === null;
+            if (rectsEqual(target, lastTargetRef.current)) return;
+            lastTargetRef.current = target;
+            if (node) node.style.opacity = "";
+            moveTo(target, { snap: snap || wasHidden });
+        },
+        [measure, moveTo],
+    );
+
+    // New selection: slide (the first measure snaps).
     useLayoutEffect(() => {
+        syncFrame(false);
+    }, [value, itemsKey, variant, scrollable, syncFrame]);
+
+    // Scrollable row: bring the selected tab into view horizontally only, so a
+    // Q / E press never scrolls the page.
+    useEffect(() => {
+        const list = listRef.current;
+        if (!scrollable || !list) return;
+        const active = findTab(list, value);
+        if (!active) return;
+        const pad = 4;
+        const left = active.offsetLeft - pad;
+        const right = active.offsetLeft + active.offsetWidth + pad;
+        const behavior: ScrollBehavior = !scrolledOnceRef.current || prefersReducedMotion() ? "auto" : "smooth";
+        scrolledOnceRef.current = true;
+        if (left < list.scrollLeft) list.scrollTo({ left, behavior });
+        else if (right > list.scrollLeft + list.clientWidth) list.scrollTo({ left: right - list.clientWidth, behavior });
+    }, [value, scrollable]);
+
+    // Layout changes snap the frame: list resize, label resize (fonts, badges,
+    // language), density change.
+    useEffect(() => {
         const list = listRef.current;
         if (!list) return;
-        const update = () => {
-            const active = list.querySelector<HTMLElement>('[aria-selected="true"]');
-            if (!active) return setFrame(null);
-            // the frame hugs the label pill, not the (possibly stretched) tab
-            const content = active.querySelector<HTMLElement>("[data-tab-content]") ?? active;
-            const listRect = list.getBoundingClientRect();
-            const r = content.getBoundingClientRect();
-            setFrame({
-                left: r.left - listRect.left + list.scrollLeft,
-                top: r.top - listRect.top + list.scrollTop,
-                width: r.width,
-                height: r.height,
-            });
-        };
-        update();
-        const ro = new ResizeObserver(update);
+        let cancelled = false;
+        const ro = new ResizeObserver(() => syncFrame(true));
         ro.observe(list);
-        return () => ro.disconnect();
-    }, [value, items, variant]);
+        list.querySelectorAll("[data-tab-content]").forEach((node) => ro.observe(node));
+        document.fonts?.ready.then(() => {
+            if (!cancelled) syncFrame(true);
+        });
+        return () => {
+            cancelled = true;
+            ro.disconnect();
+        };
+    }, [itemsKey, syncFrame]);
 
-    const tabStopValue = items.find((item) => !item.disabled && item.value === value)?.value ?? items.find((item) => !item.disabled)?.value;
+    const select = useCallback(
+        (next: TabItem<T>, focus: boolean) => {
+            onValueChange(next.value);
+            playUiSound(TAB_SOUND);
+            if (focus && listRef.current) findTab(listRef.current, next.value)?.focus();
+        },
+        [onValueChange],
+    );
+
+    /** Q / E and the keycaps: step to the previous / next selectable tab. */
+    const stepRef = useRef<(direction: 1 | -1) => void>(() => {});
+    useEffect(() => {
+        stepRef.current = (direction) => {
+            const next = stepTab(items, value, direction);
+            if (!next) return;
+            const list = listRef.current;
+            select(next, Boolean(list && list.contains(document.activeElement)));
+        };
+    });
+
+    useEffect(() => {
+        if (!hotkeys) return;
+        const id = Symbol("tabs-hotkeys");
+        hotkeyOwners.push(id);
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (hotkeyOwners[hotkeyOwners.length - 1] !== id) return;
+            if (e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            if (isKeyboardEventComposing(e) || isEditableEventTarget(e.target)) return;
+            const key = e.key.toLowerCase();
+            if (key !== "q" && key !== "e") return;
+            const list = listRef.current;
+            if (!list || !list.isConnected) return;
+            // Under a modal only the tabs inside the top-most layer respond.
+            if (hasOpenModal() && !getTopModal()?.contains(list)) return;
+            // Non-modal popups (menus, listboxes) keep their own keys.
+            if (e.target instanceof Element && e.target.closest('[role="menu"], [role="listbox"]')) return;
+            e.preventDefault();
+            stepRef.current(key === "q" ? -1 : 1);
+        };
+        document.addEventListener("keydown", onKeyDown);
+        return () => {
+            document.removeEventListener("keydown", onKeyDown);
+            const index = hotkeyOwners.indexOf(id);
+            if (index >= 0) hotkeyOwners.splice(index, 1);
+        };
+    }, [hotkeys]);
+
+    const tabStopValue =
+        items.find((item) => !item.disabled && item.value === value)?.value ?? items.find((item) => !item.disabled)?.value;
+
     const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+        // Locked tabs take focus (to read the reason) but are never selected.
         const nodes = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]:not([disabled])'));
-        const index = moveOptionFocus(e, nodes);
-        const next = index === null ? undefined : items.filter((item) => !item.disabled)[index];
-        if (next) onValueChange(next.value);
+        const target = moveOptionFocus(e, nodes);
+        if (!target) return;
+        const next = items.find((item) => item.value === target.dataset.tabValue);
+        if (next && isSelectableTab(next) && next.value !== value) {
+            onValueChange(next.value);
+            playUiSound(TAB_SOUND);
+        }
     };
 
+    const tablist = (
+        <div
+            ref={listRef}
+            role="tablist"
+            aria-label={ariaLabel}
+            aria-keyshortcuts={hotkeys ? "Q E" : undefined}
+            onKeyDown={onKeyDown}
+            // 4px of room around the labels for the focus ring, which a
+            // scrolling row would otherwise cut off
+            className={cn("relative flex py-1", scrollable ? "scrollbar-hide overflow-x-auto px-1" : "", hotkeys && "min-w-0 flex-1")}
+        >
+            {items.map((item) => (
+                <TabButton
+                    key={item.value}
+                    item={item}
+                    selected={item.value === value}
+                    tabStop={item.value === tabStopValue}
+                    scrollable={scrollable}
+                    onSelect={(next) => {
+                        if (next !== value) {
+                            onValueChange(next);
+                        }
+                    }}
+                />
+            ))}
+            {/* The sliding frame: placed by useInterpRect (transform + size), decorative. */}
+            <span
+                ref={setFrameNode}
+                aria-hidden
+                className="pointer-events-none absolute left-0 top-0 rounded-ar-pill shadow-[inset_0_0_0_2px_var(--ar-c-fg)]"
+            />
+        </div>
+    );
+
+    if (!hotkeys) {
+        return <div className={withOverrides("relative", className)}>{tablist}</div>;
+    }
+
+    const canPrev = stepTab(items, value, -1) !== null;
+    const canNext = stepTab(items, value, 1) !== null;
+    // Keycaps: decorative (aria-hidden; the tablist carries aria-keyshortcuts),
+    // shown only once the keyboard is in use; a pointer press steps too.
+    const keycap = (combo: "Q" | "E", direction: 1 | -1, enabled: boolean) => (
+        <span
+            aria-hidden="true"
+            data-hint="keyboard"
+            onPointerDown={(e) => {
+                if (e.button !== 0) return;
+                e.preventDefault();
+                stepRef.current(direction);
+            }}
+            className={cn(
+                "flex shrink-0 cursor-pointer select-none transition-opacity duration-ar-micro ease-ar-standard",
+                !enabled && "cursor-default opacity-40",
+            )}
+        >
+            <KeyHint combo={combo} />
+        </span>
+    );
+
     return (
-        <div className={withOverrides("relative", className)}>
-            <div
-                ref={listRef}
-                role="tablist"
-                aria-label={ariaLabel}
-                onKeyDown={onKeyDown}
-                // 4px of room around the labels for the focus ring, which a
-                // scrolling row would otherwise cut off
-                className={cn("relative flex py-1", scrollable ? "scrollbar-hide overflow-x-auto px-1" : "")}
-            >
-                {items.map((item) => {
-                    const selected = item.value === value;
-                    return (
-                        <button
-                            key={item.value}
-                            type="button"
-                            role="tab"
-                            data-tab-value={item.value}
-                            aria-selected={selected}
-                            tabIndex={!item.disabled && item.value === tabStopValue ? 0 : -1}
-                            disabled={item.disabled}
-                            onClick={() => onValueChange(item.value)}
-                            className={cn(
-                                "group/tab relative flex shrink-0 cursor-pointer select-none items-center justify-center",
-                                "[-webkit-tap-highlight-color:transparent] focus-visible:outline-none",
-                                "transition-colors duration-ar-micro ease-ar-standard",
-                                scrollable ? "" : "min-w-0 flex-1",
-                                selected ? "text-ar-fg" : "text-ar-fg-muted hover:text-ar-fg",
-                                // locked: muted at 40%
-                                item.disabled && "pointer-events-none text-ar-fg-muted/40",
-                            )}
-                        >
-                            <span
-                                data-tab-content
-                                className={cn(
-                                    "flex h-[var(--ar-h-compact)] min-w-0 items-center gap-2 rounded-ar-pill px-[calc(18px*var(--ar-scale))] type-ar-subheader",
-                                    "group-focus-visible/tab:outline-2 group-focus-visible/tab:outline-offset-2 group-focus-visible/tab:outline-ar-fg",
-                                )}
-                            >
-                                {item.icon && (
-                                    <span className="relative flex">
-                                        <Icon path={item.icon} size={20} />
-                                        {item.badge}
-                                    </span>
-                                )}
-                                <span className="whitespace-nowrap">{item.label}</span>
-                                {!item.icon && item.badge}
-                            </span>
-                        </button>
-                    );
-                })}
-                {frame && (
-                    <span
-                        aria-hidden
-                        className={cn(
-                            "pointer-events-none absolute rounded-ar-pill shadow-[inset_0_0_0_2px_var(--ar-c-fg)]",
-                            "transition-[left,top,width,height] duration-ar-fast ease-ar-standard motion-reduce:transition-none",
-                        )}
-                        style={{ left: frame.left, top: frame.top, width: frame.width, height: frame.height }}
-                    />
-                )}
-            </div>
+        <div className={withOverrides("relative flex items-center gap-2", className)}>
+            {keycap("Q", -1, canPrev)}
+            {tablist}
+            {keycap("E", 1, canNext)}
         </div>
     );
 }
