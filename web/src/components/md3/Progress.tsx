@@ -1,16 +1,41 @@
 "use client";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { cn, withOverrides } from "./cn";
 import { useI18n } from "@/contexts/I18nContext";
 
 /* ==========================================================================
-   Progress and loading (DESIGN.md 8.9)
-   - LinearProgress:   6 high, 3 corners; track c-track, fill fg. The
-                       indeterminate bar is a 30% block sweeping back and forth.
-   - CircularProgress: 4 stroke, positive fill on a mid-grey track.
-   - LoadingIndicator: the three-arc spinner, fg at 40%, one turn per 2.094s (3 rad/s)
-                       (it breathes instead of turning with reduced motion).
+   Progress and loading (DESIGN.md 8.9; design system README 10.9, 13)
+   - LinearProgress:   6 high, 3 corners; track c-track, fill fg. For values
+                       only: the indeterminate sweep is deprecated (ARC has
+                       no such bar) and stands still under reduced motion.
+   - CircularProgress: 4 stroke, positive fill on a mid-grey track, for values.
+                       Without a value it renders the LoadingIndicator.
+   - LoadingIndicator: the one wait indicator of the site: the three-arc
+                       spinner, fg at 40%, one turn per 2.094s (3 rad/s)
+                       (it breathes instead of turning with reduced motion,
+                       DESIGN.md 7.2 (7)). It appears only after `delayMs`
+                       (300 by default), so quick operations never flash it.
    ========================================================================== */
+
+/** Default delay before a wait indicator shows (README 13: no flash for quick operations). */
+export const LOADING_DELAY_MS = 300;
+
+/**
+ * True once `active` has stayed true for `delayMs`; false again as soon as it
+ * turns false. A delay of 0 or less shows at once.
+ */
+export function useDelayedFlag(active: boolean, delayMs: number = LOADING_DELAY_MS): boolean {
+    const [elapsed, setElapsed] = useState(false);
+    useEffect(() => {
+        if (!active || delayMs <= 0) return;
+        const timer = window.setTimeout(() => setElapsed(true), delayMs);
+        return () => {
+            window.clearTimeout(timer);
+            setElapsed(false);
+        };
+    }, [active, delayMs]);
+    return active && (delayMs <= 0 || elapsed);
+}
 
 export interface ProgressProps {
     /** 0–1. Omit for indeterminate. */
@@ -35,6 +60,13 @@ export interface LinearProgressProps extends ProgressProps {
     stop?: boolean;
 }
 
+/** A bar that shows a value (0–1). */
+export function LinearProgress(props: LinearProgressProps & { value: number }): React.JSX.Element;
+/**
+ * @deprecated The indeterminate bar (no `value`) is not part of the ARC
+ * language: use `LoadingIndicator` (or `LoadingState`) to show a wait.
+ */
+export function LinearProgress(props: LinearProgressProps): React.JSX.Element;
 export function LinearProgress({ value, tickMs, className, "aria-label": label }: LinearProgressProps) {
     const { t } = useI18n();
     const determinate = typeof value === "number";
@@ -66,27 +98,31 @@ export function LinearProgress({ value, tickMs, className, "aria-label": label }
 export interface CircularProgressProps extends ProgressProps {
     size?: number;
     strokeWidth?: number;
+    /** Without a value only: ms before the LoadingIndicator shows (default 300). */
+    delayMs?: number;
 }
 
-export function CircularProgress({ value, size = 48, strokeWidth = 4, className, "aria-label": label }: CircularProgressProps) {
+/**
+ * Radial progress for a value (README 10.9, WBP_RadialProgressBar). Without a
+ * value there is nothing to measure, so it renders the site's one wait
+ * indicator, the LoadingIndicator, at the same size.
+ */
+export function CircularProgress({ value, size = 48, strokeWidth = 4, delayMs, className, "aria-label": label }: CircularProgressProps) {
     const { t } = useI18n();
-    const determinate = typeof value === "number";
+    if (typeof value !== "number") {
+        return <LoadingIndicator size={size} delayMs={delayMs} className={className} aria-label={label} />;
+    }
     const r = (size - strokeWidth) / 2;
     const c = 2 * Math.PI * r;
-    const pct = determinate ? Math.max(0, Math.min(1, value)) : 0.25;
+    const pct = Math.max(0, Math.min(1, value));
     return (
         <span
             role="progressbar"
             aria-label={label ?? t("common.md3.loading")}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-valuenow={determinate ? Math.round(pct * 100) : undefined}
-            className={withOverrides(
-                "inline-flex",
-                // Steady turn, no easing; with reduced motion the arc breathes in place.
-                !determinate && "animate-[md3-loading-spin_1.4s_linear_infinite] motion-reduce:animate-[md3-loading-breathe_2.1s_linear_infinite]",
-                className,
-            )}
+            aria-valuenow={Math.round(pct * 100)}
+            className={withOverrides("inline-flex", className)}
             style={{ width: size, height: size }}
         >
             <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
@@ -110,20 +146,35 @@ export function CircularProgress({ value, size = 48, strokeWidth = 4, className,
 /**
  * Loading indicator: the ARC spinner, a ring of three arcs drawn in CSS
  * (`.md3-loading-shape`) turning once every 2.094s (3 rad/s) at a steady speed.
+ * Until `delayMs` has passed it is an empty box of the same size marked
+ * aria-busy, so the layout does not move when the spinner appears.
  */
 export function LoadingIndicator({
     size = 48,
     contained,
+    delayMs = LOADING_DELAY_MS,
     className,
     "aria-label": label,
 }: {
     size?: number;
     /** Show on a dark disc (for use over images and other content). */
     contained?: boolean;
+    /** ms before the spinner shows (default 300); 0 shows it at once. */
+    delayMs?: number;
     className?: string;
     "aria-label"?: string;
 }) {
     const { t } = useI18n();
+    const visible = useDelayedFlag(true, delayMs);
+    if (!visible) {
+        return (
+            <span
+                aria-busy="true"
+                className={withOverrides("inline-flex", className)}
+                style={{ width: size, height: size }}
+            />
+        );
+    }
     return (
         <span
             role="progressbar"

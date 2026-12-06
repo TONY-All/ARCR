@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import BrandLogo from "@/components/common/BrandLogo";
+import { LoadingIndicator } from "@/components/md3";
 import { useI18n } from "@/contexts/I18nContext";
 
 interface ArcrLoaderProps {
@@ -17,8 +18,11 @@ const EXIT_MS = 200;
 
 /**
  * Full-screen startup overlay (DESIGN.md 8.9): the page background, the ARCR
- * wordmark centered, an indeterminate linear progress bar below it. Stays up
+ * wordmark centered, the ARC spinner (LoadingIndicator) below it. Stays up
  * for at least `minDuration` ms, then fades out over 200ms.
+ * No longer used for ordinary waits: a full-screen takeover is tier 5 of the
+ * feedback ladder (design system README 13), so pages wait inside the shell
+ * with LoadingState instead. Kept for a possible cold-start splash.
  */
 export default function ArcrLoader({
     isLoading = true,
@@ -63,9 +67,10 @@ export default function ArcrLoader({
             }`}
         >
             <BrandLogo className="h-auto w-56 text-ar-fg sm:w-72" />
-            <div aria-hidden="true" className="relative mt-8 h-1.5 w-56 overflow-hidden rounded-[3px] bg-ar-track sm:w-72">
-                <div className="md3-linear-indeterminate absolute inset-y-0 rounded-[3px] bg-ar-fg" />
-            </div>
+            {/* The status text below names the wait; the spinner itself is decorative here. */}
+            <span aria-hidden="true" className="mt-8 inline-flex">
+                <LoadingIndicator size={48} delayMs={0} />
+            </span>
             <p className="mt-4 type-ar-caption uppercase text-ar-fg-muted">
                 {t("layout.loader.initializing")}
             </p>

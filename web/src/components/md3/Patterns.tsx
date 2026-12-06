@@ -3,8 +3,9 @@ import React from "react";
 import { cn, withOverrides } from "./cn";
 import { Icon } from "./Icon";
 import { Button } from "./Button";
-import { LoadingIndicator } from "./Progress";
+import { LOADING_DELAY_MS, LoadingIndicator, useDelayedFlag } from "./Progress";
 import { mdErrorFill, mdInfo, mdRefresh, mdSearchOff, mdWarningFill } from "./icons";
+import { useI18n } from "@/contexts/I18nContext";
 
 /* ==========================================================================
    Page-level MD3 patterns shared by every module page.
@@ -21,11 +22,26 @@ function titleGap(title: React.ReactNode, highlight: React.ReactNode): string {
 }
 
 /**
+ * Staggered entrance (design system README 11.1 / 11.2 rule 4, DESIGN.md 7.2):
+ * class and style for the `ar-enter` utility at step `index` (50ms apart,
+ * capped at step 5 by the utility). Screen changes are instant; the motion
+ * comes from the target screen's first blocks rising in. Static under reduced
+ * motion. Use it on the header and first-screen blocks only, never below the
+ * fold (a restored scroll position would show blocks still fading in).
+ */
+export function arEnter(index: number): { className: string; style: React.CSSProperties } {
+    return { className: "ar-enter", style: { "--i": index } as React.CSSProperties };
+}
+
+/**
  * Page header (DESIGN.md 8.12): amber eyebrow, H2 title, subtle description
  * and trailing actions over a faint 1px rule. List and data pages keep the
  * default start alignment so the content stays above the fold;
  * `align="center"` is only for pages whose body is itself a centered, narrower
  * column (auth cards, hubs, forms), so the header shares the body's axis.
+ * The header enters staggered (eyebrow step 0, title 1, description 2,
+ * actions 3); first-screen blocks below it continue from step 4.
+ * `enter={false}` keeps it static.
  */
 export function PageHeader({
     eyebrow,
@@ -34,6 +50,7 @@ export function PageHeader({
     description,
     actions,
     align = "start",
+    enter = true,
     className,
 }: {
     eyebrow?: React.ReactNode;
@@ -43,15 +60,26 @@ export function PageHeader({
     description?: React.ReactNode;
     actions?: React.ReactNode;
     align?: "start" | "center";
+    /** Staggered entrance on mount (default true). */
+    enter?: boolean;
     className?: string;
 }) {
     const centered = align === "center";
+    const step = (index: number) => (enter ? arEnter(index) : { className: undefined, style: undefined });
+    const eyebrowEnter = step(0);
+    const titleEnter = step(1);
+    const descriptionEnter = step(2);
+    const actionsEnter = step(3);
     return (
         <header className={withOverrides("mb-6 border-b border-ar-line-faint pb-4 sm:mb-8 sm:pb-5", centered && "text-center", className)}>
             <div className={cn("flex flex-wrap items-end gap-x-4 gap-y-3", centered ? "justify-center" : "justify-between")}>
                 <div className={cn("min-w-0", centered && "mx-auto")}>
-                    {eyebrow && <div className="mb-1.5 type-ar-h6 text-ar-accent-text">{eyebrow}</div>}
-                    <h1 className="type-ar-h3 text-ar-fg sm:type-ar-h2">
+                    {eyebrow && (
+                        <div className={cn("mb-1.5 type-ar-h6 text-ar-accent-text", eyebrowEnter.className)} style={eyebrowEnter.style}>
+                            {eyebrow}
+                        </div>
+                    )}
+                    <h1 className={cn("type-ar-h3 text-ar-fg sm:type-ar-h2", titleEnter.className)} style={titleEnter.style}>
                         {title}
                         {highlight && (
                             <>
@@ -61,10 +89,22 @@ export function PageHeader({
                         )}
                     </h1>
                     {description && (
-                        <p className={cn("mt-2 max-w-3xl type-ar-body text-ar-fg-subtle", centered && "mx-auto")}>{description}</p>
+                        <p
+                            className={cn("mt-2 max-w-3xl type-ar-body text-ar-fg-subtle", centered && "mx-auto", descriptionEnter.className)}
+                            style={descriptionEnter.style}
+                        >
+                            {description}
+                        </p>
                     )}
                 </div>
-                {actions && <div className="flex min-w-0 max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+                {actions && (
+                    <div
+                        className={cn("flex min-w-0 max-w-full shrink-0 flex-wrap items-center gap-2", actionsEnter.className)}
+                        style={actionsEnter.style}
+                    >
+                        {actions}
+                    </div>
+                )}
             </div>
         </header>
     );
@@ -133,6 +173,10 @@ const BANNER_TONE = {
  * Inline status banner (DESIGN.md 8.12): a dark panel with a 4px bar in the
  * tone's color on its leading edge and a 24 icon; the text stays fg so long
  * messages read like body copy.
+ * A banner that is part of the page is static: it is read in document order,
+ * not announced on load. Pass `live` only when the banner is inserted in
+ * response to something the user did (an error after an action): errors are
+ * then announced assertively (role=alert), other tones politely (role=status).
  */
 export function Banner({
     tone = "info",
@@ -140,6 +184,7 @@ export function Banner({
     title,
     children,
     action,
+    live = false,
     className,
 }: {
     tone?: "error" | "warning" | "info";
@@ -148,13 +193,15 @@ export function Banner({
     title?: React.ReactNode;
     children?: React.ReactNode;
     action?: React.ReactNode;
+    /** Announce the banner when it appears (dynamically inserted messages only). */
+    live?: boolean;
     className?: string;
 }) {
     const toneDef = BANNER_TONE[tone];
     const twoPart = !!title && !!children;
     return (
         <div
-            role={tone === "error" ? "alert" : "status"}
+            role={live ? (tone === "error" ? "alert" : "status") : undefined}
             className={withOverrides(
                 "flex gap-3 rounded-ar-md bg-ar-layer-1 py-3 pl-5 pr-4 text-ar-fg",
                 twoPart ? "items-start" : "items-center",
@@ -182,7 +229,11 @@ function StateIcon({ path, className }: { path: string; className?: string }) {
     );
 }
 
-/** Centered error block with a retry button (defaults to reloading the page). */
+/**
+ * Centered error block with a retry button: there is always a way forward
+ * (README 15.4). The label defaults to "Retry" and the action to reloading
+ * the page.
+ */
 export function ErrorState({
     title,
     message,
@@ -196,16 +247,15 @@ export function ErrorState({
     onRetry?: () => void;
     className?: string;
 }) {
+    const { t } = useI18n();
     return (
         <div role="alert" className={withOverrides("flex flex-col items-center justify-center gap-3 px-6 py-12 text-center", className)}>
             <StateIcon path={mdErrorFill} className="text-ar-negative-text" />
             <div className="type-ar-h4 text-ar-fg">{title}</div>
             {message && <div className="max-w-md type-ar-body text-ar-fg-muted">{message}</div>}
-            {retryLabel && (
-                <Button variant="tonal" size="s" icon={mdRefresh} onClick={onRetry ?? (() => window.location.reload())} className="mt-1">
-                    {retryLabel}
-                </Button>
-            )}
+            <Button variant="tonal" size="s" icon={mdRefresh} onClick={onRetry ?? (() => window.location.reload())} className="mt-1">
+                {retryLabel ?? t("common.action.retry")}
+            </Button>
         </div>
     );
 }
@@ -234,17 +284,39 @@ export function EmptyState({
     );
 }
 
-/** Centered loading block. */
-export function LoadingState({ label, className }: { label?: React.ReactNode; className?: string }) {
+/**
+ * Centered loading block: the LoadingIndicator with an optional caption.
+ * Both appear only after `delayMs` (300 by default), so a quick load shows
+ * nothing at all; until then the block keeps its space and is aria-busy.
+ */
+export function LoadingState({
+    label,
+    delayMs = LOADING_DELAY_MS,
+    className,
+}: {
+    label?: React.ReactNode;
+    /** ms before the indicator and caption show; 0 shows them at once. */
+    delayMs?: number;
+    className?: string;
+}) {
+    const visible = useDelayedFlag(true, delayMs);
     return (
-        <div className={withOverrides("flex min-h-[40vh] w-full flex-col items-center justify-center gap-4 text-ar-fg-muted", className)}>
-            <LoadingIndicator size={48} />
-            {label && <span className="type-ar-caption">{label}</span>}
+        <div
+            aria-busy="true"
+            className={withOverrides("flex min-h-[40vh] w-full flex-col items-center justify-center gap-4 text-ar-fg-muted", className)}
+        >
+            <LoadingIndicator size={48} delayMs={delayMs} />
+            {label && visible && <span className="type-ar-caption">{label}</span>}
         </div>
     );
 }
 
-/** "Load more" footer used by paginated list pages (keeps the keyboard shortcut hook). */
+/**
+ * "Load more" footer used by paginated list pages (keeps the keyboard shortcut
+ * hook, data-shortcut-load-more; its "M" keycap is drawn in CSS for keyboard
+ * input only). The count is not a live region: the page announces what was
+ * loaded (lib/announce) and moves keyboard focus to the new content.
+ */
 export function LoadMore({
     label,
     shown,
@@ -256,7 +328,8 @@ export function LoadMore({
     label: React.ReactNode;
     shown: number;
     total: number;
-    onLoadMore: () => void;
+    /** Receives the click: `event.detail === 0` means keyboard (or shortcut) activation, so the page can move focus to the new items. */
+    onLoadMore: (event: React.MouseEvent<HTMLButtonElement>) => void;
     allLoadedLabel?: React.ReactNode;
     className?: string;
 }) {

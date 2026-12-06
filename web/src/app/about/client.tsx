@@ -5,13 +5,16 @@ import BrandLogo from "@/components/common/BrandLogo";
 import StarMoeLogo from "@/components/common/StarMoeLogo";
 import ExternalLink from "@/components/ExternalLink";
 import MainLayout from "@/components/MainLayout";
-import { Button, Icon, PageContainer, PageHeader } from "@/components/md3";
+import { Button, Icon, PageContainer, PageHeader, cn } from "@/components/md3";
+import { arEnter } from "@/components/md3/Patterns";
 import { mdFilterList, mdLayers, mdPalette } from "@/components/md3/icons";
 import { useI18n } from "@/contexts/I18nContext";
 
 /* ==========================================================================
    About (DESIGN.md 9.2): article layout. Body copy capped at 720px, a sticky
-   table of contents on the right from 1200px up.
+   table of contents on the right from 1200px up. The header enters staggered
+   (steps 0–2), then the first-screen blocks: the overview (3) and the table of
+   contents (4). Nothing below the fold animates.
    ========================================================================== */
 
 const PILLARS = [
@@ -25,6 +28,8 @@ const ANCHOR_OFFSET = "scroll-mt-[calc(var(--app-bar-h)+24px)]";
 
 export default function AboutClient() {
     const { t } = useI18n();
+    const overviewEnter = arEnter(3);
+    const tocEnter = arEnter(4);
 
     return (
         <MainLayout>
@@ -37,7 +42,7 @@ export default function AboutClient() {
 
                 <div className="large:grid large:grid-cols-[minmax(0,720px)_minmax(0,220px)] large:justify-between large:gap-16">
                     <article className="max-w-[720px] space-y-12">
-                        <section aria-labelledby="about-overview" className="space-y-5">
+                        <section aria-labelledby="about-overview" className={cn("space-y-5", overviewEnter.className)} style={overviewEnter.style}>
                             <h2 id="about-overview" className={`type-ar-h3 text-ar-fg ${ANCHOR_OFFSET}`}>
                                 {t("about.overviewTitle")}
                             </h2>
@@ -92,7 +97,7 @@ export default function AboutClient() {
                     </article>
 
                     {/* Table of contents: wide windows only. */}
-                    <aside className="hidden large:block">
+                    <aside className={cn("hidden large:block", tocEnter.className)} style={tocEnter.style}>
                         <nav aria-label={t("about.tocTitle")} className="sticky top-[calc(var(--app-bar-h)+24px)]">
                             <p className="mb-3 type-ar-h6 text-ar-fg-muted">{t("about.tocTitle")}</p>
                             <ol className="space-y-1 border-l border-ar-line-faint">
