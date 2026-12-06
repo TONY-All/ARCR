@@ -4,6 +4,7 @@ import LocalizedLink from "@/components/LocalizedLink";
 import { cn, withOverrides } from "./cn";
 import { Icon } from "./Icon";
 import { mdCheck } from "./icons";
+import { composeTooltipHandlers, useTooltip, type TooltipSide } from "./Misc";
 
 /* ==========================================================================
    ARC buttons (DESIGN.md 8.1)
@@ -15,7 +16,29 @@ import { mdCheck } from "./icons";
    - Hover / keyboard focus show the glow ring (.ar-glow, DESIGN.md 6.4); the
      fill and text color stay put. Text buttons have no glow, they brighten
      their text instead.
+   - Sound (design system README 14): each button carries a sound tag as
+     data-ar-sound (played on press by lib/uiSound.ts, silent unless the user
+     turned UI sound on); glow hosts also carry data-ar-hover-sound.
    ========================================================================== */
+
+/** Pressed sound for the one primary (amber) action of a screen. */
+const SOUND_BIG = "UI.Sound.Button.Big";
+/** Pressed sound for filled (non-primary) and tonal buttons, and FABs. */
+const SOUND_SMALL = "UI.Sound.Button.Small";
+/** Pressed sound for the dark secondary buttons: outlined, text, elevated, IconButton. */
+const SOUND_SMALL_DARK = "UI.Sound.Button.Small.Dark";
+/** Pressed sound for type="submit" buttons that are not the amber primary. */
+const SOUND_SUBMIT = "UI.Sound.Button.Small.DarkDouble";
+/** Hover sound on glow hosts. */
+const SOUND_HOVER = "UI.Sound.Button.Highlight";
+
+/** data-ar-sound / data-ar-hover-sound attributes; `false` / empty skips them. */
+function soundAttrs(sound: string | false | undefined, hover: string | false | undefined) {
+    return {
+        "data-ar-sound": sound || undefined,
+        "data-ar-hover-sound": hover || undefined,
+    };
+}
 
 export type ButtonVariant = "filled" | "tonal" | "outlined" | "text" | "elevated";
 export type ButtonSize = "xs" | "s" | "m" | "l" | "xl";
@@ -113,6 +136,17 @@ interface ButtonOwnProps {
     href?: string;
     /** Extra props for the link (target, prefetch, …). */
     linkProps?: Omit<React.ComponentProps<typeof LocalizedLink>, "href" | "className" | "children">;
+    /** With `href`: replace the current history entry instead of pushing (runs after onClick). */
+    replace?: boolean;
+    /**
+     * Pressed sound tag (README 14, DESIGN.md 14.10). Defaults to
+     * UI.Sound.Button.Big for the amber filled primary, Small.DarkDouble for
+     * other submit buttons, Small for filled / tonal and Small.Dark for
+     * outlined / text / elevated; `false` mutes it.
+     */
+    sound?: string | false;
+    /** Hover sound tag on glow hosts (default UI.Sound.Button.Highlight); `false` mutes it. */
+    hoverSound?: string | false;
 }
 
 export type ButtonProps = ButtonOwnProps & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "color">;
@@ -120,6 +154,18 @@ export type ButtonProps = ButtonOwnProps & Omit<React.ButtonHTMLAttributes<HTMLB
 /** Text buttons brighten on hover instead of showing the glow. */
 function hasGlow(variant: ButtonVariant) {
     return variant !== "text";
+}
+
+/** Default pressed tag by consequence (DESIGN.md 14.10). */
+function defaultButtonSound(
+    variant: ButtonVariant,
+    color: ButtonColor,
+    selected: boolean | undefined,
+    type: React.ButtonHTMLAttributes<HTMLButtonElement>["type"],
+) {
+    if (variant === "filled" && color === "primary" && selected === undefined) return SOUND_BIG;
+    if (type === "submit") return SOUND_SUBMIT;
+    return variant === "filled" || variant === "tonal" ? SOUND_SMALL : SOUND_SMALL_DARK;
 }
 
 export function buttonClassName({
@@ -164,6 +210,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
         fullWidth,
         href,
         linkProps,
+        replace,
+        sound,
+        hoverSound,
         className,
         children,
         disabled,
@@ -173,6 +222,10 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
     ref,
 ) {
     const cls = withOverrides(buttonClassName({ variant, size, shape, color, selected, fullWidth, disabled }), className);
+    const sounds = soundAttrs(
+        sound === undefined ? defaultButtonSound(variant, color, selected, type) : sound,
+        hasGlow(variant) && !disabled ? (hoverSound ?? SOUND_HOVER) : false,
+    );
     const iconSize = SIZE[size].icon;
     // A selected toggle ends in a check, which takes the trailing icon's place.
     const trailing = selected === true ? mdCheck : trailingIcon;
@@ -186,7 +239,14 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
     );
     if (href && !disabled) {
         return (
-            <LocalizedLink href={href} className={cls} {...rest as unknown as React.AnchorHTMLAttributes<HTMLAnchorElement>} {...linkProps}>
+            <LocalizedLink
+                href={href}
+                replace={replace}
+                className={cls}
+                {...sounds}
+                {...rest as unknown as React.AnchorHTMLAttributes<HTMLAnchorElement>}
+                {...linkProps}
+            >
                 {content}
             </LocalizedLink>
         );
@@ -198,6 +258,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
             className={cls}
             disabled={disabled}
             aria-pressed={selected === undefined ? undefined : selected}
+            {...sounds}
             {...rest}
         >
             {content}
@@ -247,14 +308,29 @@ export interface IconButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLBut
     icon: string;
     /** Icon shown when `selected` is true. Kept for compatibility; ARC marks selection with the frame and color, not a filled glyph. */
     selectedIcon?: string;
-    /** Required accessible label (also used as title tooltip). */
+    /** Required accessible label (also the default tooltip). */
     label: string;
+    /**
+     * ARC simple tooltip (README 10.6) shown on hover (400ms) and keyboard
+     * focus. Defaults to `title`, then `label`; `false` turns it off. The
+     * native title attribute is never rendered.
+     */
+    tooltip?: React.ReactNode | false;
+    /** Shortcut combo drawn as a keycap inside the tooltip (lib/shortcuts.ts syntax). */
+    tooltipShortcut?: string;
+    tooltipSide?: TooltipSide;
     variant?: IconButtonVariant;
     size?: ButtonSize;
     width?: IconButtonWidth;
     shape?: ButtonShape;
     selected?: boolean;
     href?: string;
+    /** With `href`: replace the current history entry instead of pushing. */
+    replace?: boolean;
+    /** Pressed sound tag (default UI.Sound.Button.Small.Dark); `false` mutes it. */
+    sound?: string | false;
+    /** Hover sound tag (default UI.Sound.Button.Highlight); `false` mutes it. */
+    hoverSound?: string | false;
 }
 
 function iconDotClass(variant: IconButtonVariant, selected: boolean | undefined, disabled: boolean | undefined): string {
@@ -294,15 +370,41 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(f
         shape = "round",
         selected,
         href,
+        replace,
+        sound,
+        hoverSound,
+        tooltip,
+        tooltipShortcut,
+        tooltipSide,
         className,
         disabled,
         type = "button",
         title,
+        onPointerEnter,
+        onPointerLeave,
+        onPointerDown,
+        onFocus,
+        onBlur,
+        onKeyDown,
         ...rest
     },
     ref,
 ) {
     const s = ICON_SIZE[size];
+    const tooltipContent = tooltip === false ? null : (tooltip ?? title ?? label);
+    const tip = useTooltip<HTMLElement>({ content: tooltipContent, shortcut: tooltipShortcut, side: tooltipSide, disabled });
+    const handlers = composeTooltipHandlers<HTMLElement>(tip.triggerProps, {
+        onPointerEnter,
+        onPointerLeave,
+        onPointerDown,
+        onFocus,
+        onBlur,
+        onKeyDown,
+    } as Parameters<typeof composeTooltipHandlers<HTMLElement>>[1]);
+    // The label is already the accessible name: only describe when the tooltip says more.
+    const describedBy =
+        cn(rest["aria-describedby"], tooltipContent !== label && tooltipContent !== null ? tip.descriptionId : undefined) || undefined;
+    const sounds = soundAttrs(sound === undefined ? SOUND_SMALL_DARK : sound, disabled ? false : (hoverSound ?? SOUND_HOVER));
     const round = shape === "round";
     const cls = withOverrides(
         "group/ib relative isolate inline-flex shrink-0 cursor-pointer select-none items-center justify-center p-0",
@@ -338,28 +440,46 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(f
             {/* positioned so it paints above the dot */}
             <Icon path={path} size={s.icon} className="relative" />
             {!disabled && <GlowFx />}
+            {tooltipContent !== label && tip.description}
         </>
     );
     if (href && !disabled) {
         return (
-            <LocalizedLink href={href} className={cls} aria-label={label} title={title ?? label} {...rest as unknown as React.AnchorHTMLAttributes<HTMLAnchorElement>}>
-                {content}
-            </LocalizedLink>
+            <>
+                <LocalizedLink
+                    href={href}
+                    replace={replace}
+                    className={cls}
+                    aria-label={label}
+                    {...sounds}
+                    {...rest as unknown as React.AnchorHTMLAttributes<HTMLAnchorElement>}
+                    {...(handlers as React.DOMAttributes<HTMLAnchorElement>)}
+                    aria-describedby={describedBy}
+                >
+                    {content}
+                </LocalizedLink>
+                {tip.bubble}
+            </>
         );
     }
     return (
-        <button
-            ref={ref}
-            type={type}
-            className={cls}
-            aria-label={label}
-            title={title ?? label}
-            disabled={disabled}
-            aria-pressed={selected === undefined ? undefined : selected}
-            {...rest}
-        >
-            {content}
-        </button>
+        <>
+            <button
+                ref={ref}
+                type={type}
+                className={cls}
+                aria-label={label}
+                disabled={disabled}
+                aria-pressed={selected === undefined ? undefined : selected}
+                {...sounds}
+                {...rest}
+                {...(handlers as React.DOMAttributes<HTMLButtonElement>)}
+                aria-describedby={describedBy}
+            >
+                {content}
+            </button>
+            {tip.bubble}
+        </>
     );
 });
 
@@ -396,10 +516,14 @@ export interface FabProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElem
     color?: FabColor;
     /** Drop the overlay halo (a FAB resting on a surface rather than floating). */
     lowered?: boolean;
+    /** Pressed sound tag (default UI.Sound.Button.Small); `false` mutes it. */
+    sound?: string | false;
+    /** Hover sound tag (default UI.Sound.Button.Highlight); `false` mutes it. */
+    hoverSound?: string | false;
 }
 
 export const Fab = React.forwardRef<HTMLButtonElement, FabProps>(function Fab(
-    { icon, label, extended, size = "s", color = "primary-container", lowered, className, type = "button", ...rest },
+    { icon, label, extended, size = "s", color = "primary-container", lowered, sound, hoverSound, className, type = "button", ...rest },
     ref,
 ) {
     const s = FAB_SIZE[size];
@@ -418,6 +542,7 @@ export const Fab = React.forwardRef<HTMLButtonElement, FabProps>(function Fab(
                 lowered ? "shadow-none" : "shadow-ar-overlay",
                 className,
             )}
+            {...soundAttrs(sound === undefined ? SOUND_SMALL : sound, rest.disabled ? false : (hoverSound ?? SOUND_HOVER))}
             {...rest}
         >
             <Icon path={icon} size={s.icon} />

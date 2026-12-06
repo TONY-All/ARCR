@@ -17,8 +17,7 @@ import { useI18n } from "@/contexts/I18nContext";
 import { useQuickFilterContext } from "@/contexts/QuickFilterContext";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { localizePath } from "@/lib/localized-path";
-
-const SIDEBAR_COLLAPSED_STORAGE_KEY = "arcr-sidebar-collapsed";
+import { readSidebarCollapsed, writeSidebarCollapsed } from "@/lib/sidebarState";
 
 interface MainLayoutProps {
     children: React.ReactNode;
@@ -51,26 +50,19 @@ export default function MainLayout({
     const [isDesktopCollapsed, setIsDesktopCollapsed] = useState(false);
 
     useEffect(() => {
-        try {
-            const saved = localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY);
-            if (saved !== null) {
-                setIsDesktopCollapsed(saved === "true");
-            }
-        } catch {
-            // ignore
+        // The width itself already follows html[data-sidebar] (bootstrap script);
+        // this only syncs the rail / full content and the toggle's label.
+        if (readSidebarCollapsed()) {
+            setIsDesktopCollapsed(true);
         }
     }, []);
 
     const toggleDesktopSidebar = useCallback(() => {
-        setIsDesktopCollapsed((prev) => {
-            const next = !prev;
-            try {
-                localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(next));
-            } catch {
-                // ignore
-            }
-            return next;
-        });
+        // html[data-sidebar] is the source of truth for the width, so derive the
+        // next state from it, then persist and animate this one change.
+        const next = document.documentElement.dataset.sidebar !== "collapsed";
+        writeSidebarCollapsed(next, { animate: true });
+        setIsDesktopCollapsed(next);
     }, []);
 
     const navigateTo = useCallback((path: string) => {
@@ -99,8 +91,10 @@ export default function MainLayout({
     );
 
     // Compute xlarge (>= 1600px) left offset when the docked filter rail is mounted alongside Sidebar
+    // The docked filter rail opening / closing animates the offset; sidebar
+    // toggles animate it through html[data-sidebar-animating] (globals.css).
     const contentOffsetClasses = cn(
-        "transition-[padding-left] duration-ar-standard ease-ar-standard",
+        "transition-[padding-left] duration-ar-standard ease-ar-standard motion-reduce:transition-none",
         hasFilters
             ? isFilterOpen
                 ? "lg:pl-[calc(var(--sidebar-w)+0.75rem)] xlarge:pl-[calc(var(--sidebar-w)+var(--filter-drawer-w))]"
@@ -109,12 +103,7 @@ export default function MainLayout({
     );
 
     return (
-        <div
-            style={{
-                "--sidebar-w": isDesktopCollapsed ? "5.25rem" : "17.25rem",
-            } as React.CSSProperties}
-            className="relative flex min-h-screen flex-col bg-ar-bg text-ar-fg"
-        >
+        <div className="relative flex min-h-screen flex-col bg-ar-bg text-ar-fg">
             {showLoader && <ArcrLoader isLoading={isLoading} />}
 
             <MainNavbar
@@ -136,7 +125,7 @@ export default function MainLayout({
             <FilterTabHandle isSidebarOpen={!isDesktopCollapsed} />
             <ScrollToTop />
 
-            <div className={cn("flex min-h-screen flex-1 flex-col pt-[var(--app-bar-h)]", contentOffsetClasses)}>
+            <div data-sidebar-offset className={cn("flex min-h-screen flex-1 flex-col pt-[var(--app-bar-h)]", contentOffsetClasses)}>
                 <main className="flex-1">{children}</main>
                 {!hideFooter && <MainFooter />}
             </div>

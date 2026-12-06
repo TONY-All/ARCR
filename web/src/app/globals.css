@@ -15,6 +15,31 @@
   --filter-rail-w: 5rem;
 }
 
+/* Collapsed desktop sidebar. html[data-sidebar] is written before first paint
+   by the bootstrap in app/layout.tsx and kept in sync by lib/sidebarState, so
+   every page renders at the right width from its first frame. */
+html[data-sidebar="collapsed"] {
+  --sidebar-w: 5.25rem;
+}
+
+/* The width / offset only animate while html[data-sidebar-animating] is set
+   (an explicit toggle), never on navigation or first paint. Mark the pane with
+   data-sidebar-pane and the content column with data-sidebar-offset, or use
+   the sidebar-animating: variant. */
+html[data-sidebar-animating] [data-sidebar-pane] {
+  transition: width var(--ar-dur-standard) var(--ar-ease-standard);
+}
+
+html[data-sidebar-animating] [data-sidebar-offset] {
+  transition: padding-left var(--ar-dur-standard) var(--ar-ease-standard);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-sidebar-animating] :is([data-sidebar-pane], [data-sidebar-offset]) {
+    transition: none;
+  }
+}
+
 @theme {
   --animate-pulse-fast: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   --animate-shimmer: shimmer 2s linear infinite;
@@ -55,12 +80,26 @@ body {
   box-decoration-break: clone;
 }
 
+/* Theme switch (GUIDELINES 8): only colors move, 250ms linear, while
+   ThemeContext holds :root.theme-switching (about 300ms). Every other
+   transition is suspended for that moment. */
 :root.theme-switching,
 :root.theme-switching *,
 :root.theme-switching *::before,
 :root.theme-switching *::after {
-  transition: none !important;
-  animation-play-state: paused !important;
+  transition-property: background-color, color, border-color, fill, stroke, box-shadow, outline-color !important;
+  transition-duration: 250ms !important;
+  transition-timing-function: linear !important;
+  transition-delay: 0s !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root.theme-switching,
+  :root.theme-switching *,
+  :root.theme-switching *::before,
+  :root.theme-switching *::after {
+    transition: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -114,7 +153,8 @@ body {
   }
 }
 
-button[data-shortcut-load-more="true"]::after {
+/* The load-more button's "M" key hint: keyboard input only (README 12). */
+html[data-input="keyboard"] button[data-shortcut-load-more="true"]::after {
   content: "M";
   display: inline-flex;
   align-items: center;

@@ -367,8 +367,8 @@
     animation: md3-linear-indeterminate 1.6s linear infinite;
 }
 
-/* Loading indicator (DESIGN.md 8.9): a ring of three arcs turning at a steady
-   2.1s per revolution. Drawn by masking the element's own background, so the
+/* Loading indicator (DESIGN.md 8.9): a ring of three arcs turning clockwise at
+   3 rad/s, 2.094s per revolution (README 10.9, the game's spinner speed). Drawn by masking the element's own background, so the
    color comes from whatever bg-* sits next to the class. */
 .md3-loading-shape {
     border-radius: 50%;
@@ -377,7 +377,7 @@
         conic-gradient(#000 0 25%, transparent 0 33.333%, #000 0 58.333%, transparent 0 66.667%, #000 0 91.667%, transparent 0),
         radial-gradient(closest-side, transparent 72%, #000 calc(72% + 0.5px));
     mask-composite: intersect;
-    animation: md3-loading-spin 2.1s linear infinite;
+    animation: md3-loading-spin 2.094s linear infinite;
 }
 
 @keyframes md3-loading-spin {
@@ -390,20 +390,27 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    /* No sweep: a steady faint full-width bar still reads as "working". */
     .md3-linear-indeterminate {
-        animation-duration: 3s;
+        left: 0;
+        width: 100%;
+        opacity: 0.4;
+        animation: none;
     }
 
     /* No rotation: the ring breathes instead. */
     .md3-loading-shape {
-        animation: md3-loading-breathe 2.1s linear infinite;
+        animation: md3-loading-breathe 2.094s linear infinite;
     }
 }
 
-/* ── Menu enter (DESIGN.md 8.7): fade in with a 4px drop, 150ms ─────────── */
+/* ── Menu enter (DESIGN.md 8.7): a 150ms fade ─────────────────────────────
+   Opacity only: the one vertical move allowed is rising from below (README
+   11.2 rule 2), so menus and selects no longer drop in from above. The exit
+   is an instant unmount. */
 @keyframes md3-menu-enter {
-    from { opacity: 0; transform: translateY(-4px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 .md3-menu-enter {
@@ -411,5 +418,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .md3-menu-enter { animation-duration: 1ms; }
+    .md3-menu-enter { animation: none; }
 }

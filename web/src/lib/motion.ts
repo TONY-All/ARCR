@@ -2,8 +2,7 @@
  * Motion presets for Framer Motion, following the ARC motion rules
  * (DESIGN.md 7): one smoothstep curve, no springs, no overshoot.
  * The MD3-era export names are kept so call sites do not change; every one of
- * them is now a 300ms smoothstep tween, except `springMomentum`, which still
- * hands a finger's release velocity to a spring (bottom sheet flicks).
+ * them is now a 300ms smoothstep tween.
  * Honour prefers-reduced-motion via getMotionTransition({ reducedMotion }).
  */
 
@@ -16,6 +15,17 @@ export const arEaseEmphasis = [0.333, 1.1, 0.667, 1] as const;
 
 /** Panels, drawers, dialogs, menus: 300ms smoothstep. */
 export const arTween: Transition = { type: "tween", duration: 0.3, ease: arEaseStandard };
+
+/**
+ * A dragged sheet that was not pulled far or fast enough to dismiss settles
+ * back: 250ms smoothstep, no spring (README 11.2 rule 1).
+ */
+export const arSnapBack: Transition = { type: "tween", duration: 0.25, ease: arEaseStandard };
+
+/** Hold to confirm: a linear 0.8s fill (README 10.3; --ar-dur-hold in CSS). */
+export const HOLD_MS = 800;
+/** Released early, the hold progress rolls back to 0 in 0.1s (--ar-dur-hold-rollback). */
+export const HOLD_ROLLBACK_MS = 100;
 
 /* ------------------------------------------------------------------------
  * Former Material 3 Expressive spring tokens, now all the standard tween.
@@ -43,13 +53,6 @@ export const springSoft: Transition = arTween;
 /** Sheet / drawer */
 export const springSheet: Transition = arTween;
 
-/** Momentum / flick handoff: still a spring, it carries the release velocity. */
-export const springMomentum: Transition = {
-  type: "spring",
-  bounce: 0.2,
-  duration: 0.4,
-};
-
 /** Instant press highlight (CSS-friendly ms) */
 export const pressDurationMs = 100;
 
@@ -60,65 +63,25 @@ export const reducedMotionFade: Transition = {
   ease: arEaseStandard,
 };
 
-export type MotionPresetName = "snappy" | "soft" | "sheet" | "momentum" | "spatialFast" | "spatial" | "spatialSlow" | "effects";
+export type MotionPresetName = "snappy" | "soft" | "sheet" | "spatialFast" | "spatial" | "spatialSlow" | "effects";
 
-/**
- * Filter drawer enter/exit — slides in from the left edge with a short
- * horizontal offset. Kept subtle (14px) because the drawer is a docked panel at
- * `lg` and up, where a large travel distance would read as a layout glitch
- * rather than a transition. Exit mirrors the entry at 2/3 of its duration.
- */
-export const filterDrawerVariants = {
-  initial: { opacity: 0, x: -14 },
-  animate: { opacity: 1, x: 0, transition: md3SpatialDefault },
-  exit: { opacity: 0, x: -10, transition: { type: "tween", duration: 0.2, ease: arEaseStandard } },
-} as const;
 const PRESETS: Record<MotionPresetName, Transition> = {
   snappy: springSnappy,
   soft: springSoft,
   sheet: springSheet,
-  momentum: springMomentum,
   spatialFast: md3SpatialFast,
   spatial: md3SpatialDefault,
   spatialSlow: md3SpatialSlow,
   effects: md3EffectsDefault,
 };
 
-/** Pick a preset; falls back to reduced-motion fade when requested. Velocity only applies to springs. */
+/** Pick a preset; falls back to reduced-motion fade when requested. */
 export function getMotionTransition(
   name: MotionPresetName = "snappy",
-  options?: { reducedMotion?: boolean; velocity?: number }
+  options?: { reducedMotion?: boolean }
 ): Transition {
   if (options?.reducedMotion) {
     return reducedMotionFade;
   }
-  const base = PRESETS[name] ?? springSnappy;
-  if (base.type === "spring" && typeof options?.velocity === "number" && Number.isFinite(options.velocity)) {
-    return { ...base, velocity: options.velocity };
-  }
-  return base;
-}
-
-/**
- * Apple scroll-style momentum projection (exponential decay).
- * Returns how far motion would coast from release velocity (px).
- */
-export function projectMomentum(
-  initialVelocityPxPerSec: number,
-  decelerationRate = 0.998
-): number {
-  if (!Number.isFinite(initialVelocityPxPerSec) || decelerationRate >= 1 || decelerationRate <= 0) {
-    return 0;
-  }
-  return ((initialVelocityPxPerSec / 1000) * decelerationRate) / (1 - decelerationRate);
-}
-
-/** Rubber-band resistance past a boundary (Apple sample form). */
-export function rubberband(
-  overshoot: number,
-  dimension: number,
-  constant = 0.55
-): number {
-  if (!dimension) return 0;
-  return (overshoot * dimension * constant) / (dimension + constant * Math.abs(overshoot));
+  return PRESETS[name] ?? springSnappy;
 }

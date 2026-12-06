@@ -157,6 +157,14 @@
     --ar-dur-swap: 500ms;
     --ar-ease-standard: cubic-bezier(0.333, 0, 0.667, 1);
     --ar-ease-emphasis: cubic-bezier(0.333, 1.1, 0.667, 1);
+    /* Hold to confirm (README 10.3): a linear 0.8s fill, a 0.1s rollback when
+       released early. lib/motion.ts HOLD_MS / HOLD_ROLLBACK_MS mirror these. */
+    --ar-dur-hold: 800ms;
+    --ar-dur-hold-rollback: 100ms;
+    /* Staggered entrance (DESIGN.md 7.2): 50ms per step, at most 6 steps,
+       rising 16px (never more than 24). */
+    --ar-enter-step: 50ms;
+    --ar-enter-rise: 16px;
 
     /* Blur (DESIGN.md 6.1) */
     --ar-blur-card: 4px;
@@ -324,9 +332,11 @@
 }
 
 /* ── Roles: light ─────────────────────────────────────────────────────────
-   Also the role set of a cream card ([data-surface="card"]) in either theme. */
+   Also the role set of a cream card ([data-surface="card"]) and of the cream
+   tooltip (.ar-tooltip) in either theme. */
 :root[data-theme="light"],
-[data-surface="card"] {
+[data-surface="card"],
+.ar-tooltip {
     --ar-c-bg: #F9EEDF;
     --ar-c-bg-rgb: 249 238 223;
     --ar-c-fg: #090C19;
@@ -381,12 +391,14 @@
 
 /* A cream card's own fill is the page theme's card color: warm cream on the
    dark page, paper white (with a 1px edge) on the light one. */
-[data-surface="card"] {
+[data-surface="card"],
+.ar-tooltip {
     --ar-c-bg: #F9EEDF;
     --ar-c-bg-rgb: 249 238 223;
 }
 
-:root[data-theme="light"] [data-surface="card"] {
+:root[data-theme="light"] [data-surface="card"],
+:root[data-theme="light"] .ar-tooltip {
     --ar-c-bg: #FFFCF7;
     --ar-c-bg-rgb: 255 252 247;
 }
@@ -597,6 +609,738 @@
         background-size: 2px 36%, 36% 2px;
         box-shadow: inset 0 0 0 1px var(--ar-c-line);
     }
+
+    /* Empty slot with a category icon (README 10.11): the icon replaces the
+       plus, 64/96 of the tile in SecondaryDark × 0.4.
+       <span class="ar-item-tile ar-item-tile--empty"><svg …/></span> */
+    .ar-item-tile--empty:has(> svg, > img) {
+        background-image: none;
+    }
+
+    .ar-item-tile--empty > :is(svg, img) {
+        width: 66.667%;
+        height: 66.667%;
+        color: rgb(96 102 118 / 0.4);
+        opacity: 1;
+    }
+
+    :root[data-theme="light"] .ar-item-tile--empty > :is(svg, img) {
+        color: rgb(96 102 118 / 0.5);
+    }
+
+    /* ── Item tile as the glow host (README 10.11, TILE-1) ─────────────────
+       The whole button stays the click target, but only the tile lights up:
+       <button data-shortcut-item>
+         <span class="ar-item-tile …">… <span class="ar-glow-fx" aria-hidden="true"></span></span>
+         <span>name …</span>
+       </button>
+       The tile is already position: relative with --ar-glow-host-radius. */
+    .ar-item-tile .ar-glow-fx {
+        position: absolute;
+        inset: calc(-1 * var(--ar-glow-offset));
+        z-index: 3;
+        display: none;
+        box-sizing: border-box;
+        padding: var(--ar-glow-width);
+        overflow: hidden;
+        border-radius: calc(var(--ar-glow-host-radius) + var(--ar-glow-offset));
+        pointer-events: none;
+        mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+        mask-clip: content-box, border-box;
+        mask-composite: exclude;
+    }
+
+    .ar-item-tile .ar-glow-fx::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: var(--ar-glow-band-w);
+        height: var(--ar-glow-band-h);
+        background: var(--ar-glow-image) 0 0 / 100% 100% no-repeat;
+        animation:
+            ar-glow-phase var(--ar-glow-duration) linear infinite,
+            ar-glow-wobble var(--ar-glow-wobble) linear infinite;
+    }
+
+    /* Hover lights the tile, except while the keyboard drives the grid: then
+       only the focused tile glows (one cursor, README 12 / KB-9). */
+    @media (hover: hover) {
+        html:not([data-input="keyboard"]) :is(button, a, [role="button"]):hover > .ar-item-tile .ar-glow-fx {
+            display: block;
+        }
+    }
+
+    :is(button, a, [role="button"]):focus-visible > .ar-item-tile .ar-glow-fx,
+    [data-shortcut-focused="true"] > .ar-item-tile .ar-glow-fx,
+    [data-glow="on"] > .ar-item-tile .ar-glow-fx {
+        display: block;
+    }
+
+    :is(button, a, [role="button"]):is(:disabled, [aria-disabled="true"]) > .ar-item-tile .ar-glow-fx {
+        display: none;
+    }
+
+    /* The focus ring moves to the tile with the glow; the host keeps no ring
+       of its own, so there is a single indicator. */
+    :is(button, a, [role="button"]):has(> .ar-item-tile .ar-glow-fx):is(:focus-visible, [data-shortcut-focused="true"]) {
+        outline: none;
+    }
+
+    :is(button, a, [role="button"]):focus-visible > .ar-item-tile:has(.ar-glow-fx),
+    [data-shortcut-focused="true"] > .ar-item-tile:has(.ar-glow-fx) {
+        outline: 2px solid var(--ar-c-fg);
+        outline-offset: 0;
+    }
+
+    /* Selected (inspected entry, menu target): the 2px fg frame on the tile. */
+    [data-selected="true"] > .ar-item-tile,
+    :is(button, a)[aria-pressed="true"] > .ar-item-tile,
+    :is(button, a)[aria-current]:not([aria-current="false"]) > .ar-item-tile {
+        outline: 2px solid var(--ar-c-fg);
+        outline-offset: 0;
+    }
+
+    /* Plain glow hosts inside a keyboard-driven grid lose their hover glow too. */
+    @media (hover: hover) {
+        html[data-input="keyboard"] [data-shortcut-grid] .ar-glow:hover:not(:focus-visible, [data-shortcut-focused="true"], [data-glow="on"]) > .ar-glow-fx {
+            display: none;
+        }
+    }
+
+    /* ── Key hints (README 10.3, 12) ──────────────────────────────────────
+       Keyboard-only hints (KeyHint / Callout when="keyboard") render with
+       data-hint="keyboard" and show only once the keyboard is in use
+       (html[data-input="keyboard"], lib/inputModality). data-hint="no-touch"
+       hides a hint on touch input only. */
+    html:not([data-input="keyboard"]) [data-hint="keyboard"],
+    html[data-input="touch"] [data-hint="no-touch"] {
+        display: none !important;
+    }
+
+    /* Keycap + 16 + label, e.g. "ESC  Back". */
+    .ar-callout {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        gap: calc(16px * var(--ar-scale));
+        color: var(--ar-c-fg);
+        font-family: var(--ar-font-body);
+        font-size: var(--ar-text-input-key);
+        font-weight: 700;
+        line-height: 1;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    /* A screen-edge hint bar: the whole hint at 0.6. */
+    .ar-callout--dim {
+        opacity: 0.6;
+    }
+
+    /* On a cream card: dark text, black keycap, also at 0.6. */
+    .ar-callout--dark {
+        color: var(--ar-secondary);
+        opacity: 0.6;
+    }
+
+    .ar-callout--dark .ar-keycap,
+    .ar-callout-pill .ar-keycap {
+        background-color: #000000;
+        color: var(--ar-primary);
+    }
+
+    /* A callout that is also a control (Callout onActivate): no button chrome;
+       its keycap keeps the role colors rather than the in-button black one. */
+    button.ar-callout {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: var(--ar-radius-sm);
+        background: none;
+        cursor: pointer;
+    }
+
+    button.ar-callout:not(.ar-callout--dark) > .ar-keycap {
+        background-color: var(--ar-c-key);
+        color: var(--ar-c-key-fg);
+    }
+
+    button.ar-callout:focus-visible {
+        outline: 2px solid var(--ar-c-fg);
+        outline-offset: 2px;
+    }
+
+    @media (hover: hover) {
+        button.ar-callout:hover {
+            opacity: 1;
+        }
+    }
+
+    /* Bottom-bar pill ("TAB  Inventory"): cream, 44 high, r22, left 11 / right 16. */
+    .ar-callout-pill {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        gap: calc(16px * var(--ar-scale));
+        box-sizing: border-box;
+        height: calc(44px * var(--ar-scale));
+        padding: 0 calc(16px * var(--ar-scale)) 0 calc(11px * var(--ar-scale));
+        border-radius: calc(22px * var(--ar-scale));
+        background-color: var(--ar-primary);
+        color: var(--ar-secondary);
+        font-family: var(--ar-font-body);
+        font-size: var(--ar-text-input-key);
+        font-weight: 700;
+        line-height: 1;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    :root[data-theme="light"] .ar-callout-pill {
+        background-color: var(--ar-paper);
+        box-shadow: inset 0 0 0 1px var(--ar-secondary-light);
+    }
+
+    /* A row of hints (README 10.4 WBP_CalloutList): 30 between hints. */
+    .ar-callout-list {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: calc(12px * var(--ar-scale)) calc(30px * var(--ar-scale));
+    }
+
+    /* ── Hold to confirm (README 10.3) ─────────────────────────────────────
+       <button class="ar-hold …"><kbd class="ar-keycap">↵</kbd> label</button>
+       A rounded-square ring around the keycap (30 → 40 box, r10, 3.5 stroke)
+       fills clockwise from the top centre while the button is held:
+       .is-holding (or data-holding="true") runs --ar-hold-p 0 → 1 over 0.8s,
+       letting go rolls it back in 0.1s, .is-done resets it with no transition.
+       The ring is currentColor on a 0.4 track, so on the amber button it is
+       Secondary on Secondary × 0.4. The transition lives on the ring itself
+       (the value is inherited), so the button's own transition utilities
+       cannot override it. */
+    .ar-hold {
+        --ar-hold-p: 0;
+        --ar-hold-fill: currentColor;
+        --ar-hold-track: color-mix(in srgb, currentColor 40%, transparent);
+        position: relative;
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+        touch-action: manipulation;
+    }
+
+    .ar-hold.is-holding,
+    .ar-hold[data-holding="true"] {
+        --ar-hold-p: 1;
+    }
+
+    .ar-hold.is-done,
+    .ar-hold[data-hold-done="true"] {
+        --ar-hold-p: 0;
+    }
+
+    .ar-hold .ar-keycap {
+        position: relative;
+        overflow: visible;
+    }
+
+    .ar-hold .ar-keycap::after {
+        content: "";
+        position: absolute;
+        inset: calc(-5px * var(--ar-scale));
+        box-sizing: border-box;
+        padding: calc(3.5px * var(--ar-scale));
+        border-radius: calc(10px * var(--ar-scale));
+        background: conic-gradient(var(--ar-hold-fill) calc(var(--ar-hold-p) * 1turn), var(--ar-hold-track) 0);
+        pointer-events: none;
+        mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+        mask-clip: content-box, border-box;
+        mask-composite: exclude;
+        transition: --ar-hold-p var(--ar-dur-hold-rollback) linear;
+    }
+
+    .ar-hold:is(.is-holding, [data-holding="true"]) .ar-keycap::after {
+        transition: --ar-hold-p var(--ar-dur-hold) linear;
+    }
+
+    .ar-hold:is(.is-done, [data-hold-done="true"]) .ar-keycap::after {
+        transition: none;
+    }
+
+    /* ── New content marker (README 11.3, M_NewThingMarker) ────────────────
+       16px: an amber dot pulsing once a second inside an arc turning
+       clockwise every 2s. Override the color with --ar-new-color. */
+    .ar-new {
+        --ar-new-color: var(--ar-complementary);
+        position: relative;
+        display: inline-block;
+        flex: none;
+        width: 16px;
+        height: 16px;
+        vertical-align: middle;
+    }
+
+    .ar-new::before {
+        content: "";
+        position: absolute;
+        inset: 4px;
+        border-radius: 50%;
+        background-color: var(--ar-new-color);
+        animation: ar-new-pulse 1s var(--ar-ease-standard) infinite;
+    }
+
+    .ar-new::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: conic-gradient(
+            from 0deg,
+            transparent 0 0.3turn,
+            color-mix(in srgb, var(--ar-new-color) 30%, transparent) 0.3turn,
+            var(--ar-new-color) 0.75turn,
+            transparent 0.75turn
+        );
+        mask-image: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+        animation: ar-spin 2s linear infinite;
+    }
+
+    /* ── Attention border (README 11.3, M_UI_GenericAttentionBorder) ───────
+       A cyan-headed comet with a fading purple tail running clockwise around
+       the host every ~2.08s, for in-progress states. Set the corner with
+       --ar-attention-radius (defaults to the host's own radius). */
+    .ar-attention {
+        position: relative;
+    }
+
+    .ar-attention::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        box-sizing: border-box;
+        padding: 2px;
+        border-radius: var(--ar-attention-radius, inherit);
+        background: conic-gradient(
+            from var(--ar-attention-angle),
+            transparent 0 0.62turn,
+            rgb(110 40 170 / 0.6) 0.8turn,
+            #009FBC 0.97turn,
+            transparent 0.97turn
+        );
+        pointer-events: none;
+        mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+        mask-clip: content-box, border-box;
+        mask-composite: exclude;
+        animation: ar-attention-spin 2.08s linear infinite;
+    }
+
+    /* ── Tooltips (README 10.6) ────────────────────────────────────────────
+       Cream card, r8, dark text. The class re-declares the card role set
+       (see the role blocks above), so keycaps and text roles inside adapt.
+       .ar-tooltip           generic: 400 wide, 20 / 16, H4 title + Body
+       .ar-tooltip--simple   fits its text up to 400, 12 / 6, caption caps
+       .ar-tooltip--item     380 wide, 24 / 16, a column of sections */
+    .ar-tooltip {
+        --ar-tt-px: calc(20px * var(--ar-scale));
+        --ar-tt-py: calc(16px * var(--ar-scale));
+        position: relative;
+        box-sizing: border-box;
+        width: calc(400px * var(--ar-scale));
+        max-width: calc(100vw - 16px);
+        padding: var(--ar-tt-py) var(--ar-tt-px);
+        border-radius: var(--ar-radius-md);
+        background-color: var(--ar-c-bg);
+        color: var(--ar-c-fg);
+        box-shadow: 0 0 4px 0 rgb(0 0 0 / 0.25);
+        font-family: var(--ar-font-body);
+        font-size: var(--ar-text-body);
+        font-weight: 500;
+        line-height: var(--ar-lh-body);
+        text-align: start;
+        text-transform: none;
+        overflow-wrap: break-word;
+    }
+
+    :root[data-theme="light"] .ar-tooltip {
+        box-shadow: 0 0 4px 0 rgb(9 12 25 / 0.14), inset 0 0 0 1px var(--ar-secondary-light);
+    }
+
+    .ar-tooltip__title {
+        margin: 0;
+        font-family: var(--ar-font-ui);
+        font-size: var(--ar-text-h4);
+        font-weight: 900;
+        line-height: var(--ar-lh-ui);
+        text-transform: uppercase;
+    }
+
+    .ar-tooltip__body {
+        margin: calc(8px * var(--ar-scale)) 0 0;
+        font-size: var(--ar-text-body);
+        line-height: var(--ar-lh-body);
+    }
+
+    .ar-tooltip--simple {
+        --ar-tt-px: calc(12px * var(--ar-scale));
+        --ar-tt-py: 6px;
+        width: max-content;
+        max-width: min(calc(400px * var(--ar-scale)), calc(100vw - 16px));
+        font-size: var(--ar-text-caption);
+        font-weight: 600;
+        line-height: var(--ar-lh-caption);
+        text-transform: uppercase;
+    }
+
+    .ar-tooltip--simple .ar-tooltip__title {
+        font-family: var(--ar-font-body);
+        font-size: var(--ar-text-caption);
+        font-weight: 600;
+        line-height: var(--ar-lh-caption);
+    }
+
+    .ar-tooltip--simple .ar-tooltip__body {
+        margin-top: 2px;
+        font-size: var(--ar-text-caption);
+        font-weight: 500;
+        line-height: var(--ar-lh-caption);
+        text-transform: uppercase;
+    }
+
+    /* Item tooltip: section margins add up like the game's slot paddings, so
+       the sections sit in a flex column (block margins would collapse). */
+    .ar-tooltip--item {
+        --ar-tt-px: calc(24px * var(--ar-scale));
+        display: flex;
+        flex-direction: column;
+        width: calc(380px * var(--ar-scale));
+    }
+
+    .ar-tooltip--item .ar-tooltip__title {
+        margin: calc(4px * var(--ar-scale)) 0;
+    }
+
+    /* Description: Body, Secondary × 0.8. */
+    .ar-tooltip--item .ar-tooltip__body {
+        margin: calc(4px * var(--ar-scale)) 0;
+        color: rgb(var(--ar-c-fg-rgb) / var(--ar-op-backplate-emphasis));
+    }
+
+    /* Category / rarity chips: 24 high segments 2 apart, colored by rarity. */
+    .ar-tooltip__tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px;
+        margin: 0 0 calc(4px * var(--ar-scale));
+    }
+
+    .ar-tt-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: calc(4px * var(--ar-scale));
+        box-sizing: border-box;
+        height: calc(24px * var(--ar-scale));
+        padding: 0 calc(6px * var(--ar-scale));
+        border-radius: var(--ar-radius-xs);
+        background-color: var(--ar-rarity, var(--ar-rarity-common));
+        color: var(--ar-rarity-fg, var(--ar-primary));
+        font-family: var(--ar-font-body);
+        font-size: var(--ar-text-caption);
+        font-weight: 600;
+        line-height: 1;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    .ar-tt-chip--icon {
+        justify-content: center;
+        width: calc(24px * var(--ar-scale));
+        padding: 0;
+        border-radius: var(--ar-radius-xs) 0 0 var(--ar-radius-xs);
+    }
+
+    .ar-tt-chip--icon > svg {
+        width: 80%;
+        height: 80%;
+    }
+
+    /* "Used to craft …" and similar lines: Body, SecondaryDark. */
+    .ar-tooltip__meta {
+        margin: calc(4px * var(--ar-scale)) 0;
+        color: var(--ar-c-fg-muted);
+        font-size: var(--ar-text-body);
+        line-height: var(--ar-lh-body);
+    }
+
+    /* Stat rows: Details, name left / value right, 37 high, 1px rule below;
+       the group reaches 8 past the text column on both sides. */
+    .ar-tt-stats {
+        margin: calc(4px * var(--ar-scale)) calc(-8px * var(--ar-scale));
+    }
+
+    .ar-tt-stats--effects {
+        margin-top: calc(8px * var(--ar-scale));
+    }
+
+    .ar-tt-stat {
+        display: flex;
+        align-items: center;
+        gap: calc(16px * var(--ar-scale));
+        box-sizing: border-box;
+        min-height: calc(37px * var(--ar-scale));
+        padding: calc(8px * var(--ar-scale));
+        border-bottom: 1px solid var(--ar-secondary-light);
+        font-size: var(--ar-text-details);
+        line-height: 1.15;
+    }
+
+    .ar-tt-stat > :first-child {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .ar-tt-stat > :last-child:not(:first-child) {
+        font-family: var(--ar-font-mono);
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        text-align: end;
+    }
+
+    /* Notes: SecondaryPale block, 1px SecondaryLight edge, r8, 16 / 8. */
+    .ar-tt-info {
+        display: grid;
+        gap: calc(4px * var(--ar-scale));
+        margin: calc(8px * var(--ar-scale)) calc(-8px * var(--ar-scale)) calc(4px * var(--ar-scale));
+    }
+
+    .ar-tt-info > * {
+        display: flex;
+        align-items: center;
+        gap: calc(8px * var(--ar-scale));
+        padding: calc(8px * var(--ar-scale)) calc(16px * var(--ar-scale));
+        border-radius: var(--ar-radius-md);
+        background-color: var(--ar-secondary-pale);
+        box-shadow: inset 0 0 0 1px var(--ar-secondary-light);
+        color: var(--ar-secondary);
+    }
+
+    .ar-tt-section {
+        margin: calc(8px * var(--ar-scale)) 0;
+    }
+
+    .ar-tt-section__title {
+        margin: 0;
+        font-family: var(--ar-font-ui);
+        font-size: var(--ar-text-h6);
+        font-weight: 700;
+        line-height: var(--ar-lh-ui);
+        text-transform: uppercase;
+    }
+
+    /* Value strip: 48 high, SecondaryLight, flush with the card's bottom and
+       sides; quantity / weight / value in equal thirds split by 2px card-color
+       rules running the full height. */
+    .ar-statbar {
+        display: flex;
+        align-items: stretch;
+        flex: none;
+        height: calc(48px * var(--ar-scale));
+        margin: calc(12px * var(--ar-scale)) calc(-1 * var(--ar-tt-px)) calc(-1 * var(--ar-tt-py));
+        border-radius: 0 0 var(--ar-radius-md) var(--ar-radius-md);
+        background-color: var(--ar-secondary-light);
+        color: var(--ar-secondary);
+        font-family: var(--ar-font-ui);
+        font-size: var(--ar-text-h6);
+        font-weight: 700;
+        line-height: var(--ar-lh-ui);
+        text-transform: uppercase;
+    }
+
+    .ar-statbar > * {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        gap: calc(6px * var(--ar-scale));
+        min-width: 0;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .ar-statbar > * + * {
+        border-left: 2px solid var(--ar-c-bg);
+    }
+
+    .ar-statbar svg {
+        flex: none;
+        width: calc(24px * var(--ar-scale));
+        height: calc(24px * var(--ar-scale));
+    }
+
+    /* ── Option rows (README 10.8, WBP_OptionButtonBase) ───────────────────
+       <div class="ar-option ar-glow ar-glow-pill" tabindex="0">
+         <span class="ar-option__dot"></span>            (only when changed)
+         <span class="ar-option__name">Color mode</span>
+         <span class="ar-option__value">Dark</span>
+         <button class="ar-option__arrow">‹</button><button class="ar-option__arrow">›</button>
+       </div>
+       56 high pill on Secondary × 0.6 with a 1px line; the name starts 45 in
+       (room for the changed dot), the value and arrows end 22 from the right.
+       Hover changes nothing but the glow. */
+    .ar-option {
+        --ar-glow-host-radius: var(--ar-radius-pill);
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: calc(12px * var(--ar-scale));
+        box-sizing: border-box;
+        width: 100%;
+        min-height: var(--ar-h-row);
+        padding: calc(6px * var(--ar-scale)) calc(22px * var(--ar-scale)) calc(6px * var(--ar-scale)) calc(45px * var(--ar-scale));
+        border-radius: var(--ar-radius-pill);
+        background-color: var(--ar-c-field);
+        box-shadow: inset 0 0 0 1px var(--ar-c-line);
+        color: var(--ar-c-fg-subtle);
+        text-align: start;
+    }
+
+    .ar-option + .ar-option {
+        margin-top: calc(8px * var(--ar-scale));
+    }
+
+    .ar-option:focus-visible {
+        outline: 2px solid var(--ar-c-fg);
+        outline-offset: 0;
+    }
+
+    .ar-option[aria-disabled="true"] {
+        opacity: var(--ar-op-locked);
+    }
+
+    /* "Changed" marker: an 8px SecondaryPale dot before the name. */
+    .ar-option__dot {
+        position: absolute;
+        left: calc(28px * var(--ar-scale));
+        top: 50%;
+        width: 8px;
+        height: 8px;
+        margin-top: -4px;
+        border-radius: 50%;
+        background-color: var(--ar-c-fg-subtle);
+        pointer-events: none;
+    }
+
+    .ar-option__name {
+        flex: 1;
+        min-width: 0;
+        font-family: var(--ar-font-body);
+        font-size: var(--ar-text-body);
+        font-weight: 500;
+        line-height: var(--ar-lh-body);
+    }
+
+    .ar-option__desc {
+        display: block;
+        color: var(--ar-c-fg-muted);
+        font-size: var(--ar-text-details);
+        line-height: var(--ar-lh-details);
+    }
+
+    .ar-option__value {
+        flex: none;
+        color: var(--ar-c-fg-muted);
+        font-family: var(--ar-font-ui);
+        font-size: var(--ar-text-button);
+        font-weight: 700;
+        line-height: 1;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    /* The ‹ › pair: 32 boxes, pure white on the dark page, fg on the light
+       one; dimmed to 0.4 at either end of the value list. */
+    .ar-option__arrows {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        margin-left: calc(-4px * var(--ar-scale));
+    }
+
+    .ar-option__arrow {
+        display: inline-grid;
+        flex: none;
+        place-items: center;
+        width: calc(32px * var(--ar-scale));
+        height: calc(32px * var(--ar-scale));
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: var(--ar-radius-pill);
+        background: none;
+        color: #FFFFFF;
+        cursor: pointer;
+    }
+
+    :root[data-theme="light"] .ar-option__arrow {
+        color: var(--ar-c-fg);
+    }
+
+    .ar-option__arrow > svg {
+        width: 100%;
+        height: 100%;
+    }
+
+    .ar-option__arrow:disabled,
+    .ar-option__arrow[aria-disabled="true"] {
+        opacity: var(--ar-op-locked);
+        cursor: default;
+    }
+
+    /* Group title: Subheader in fg, a rule 32 after the text, 16 above and below. */
+    .ar-option-header {
+        display: flex;
+        align-items: center;
+        gap: calc(32px * var(--ar-scale));
+        margin: 0;
+        padding: calc(16px * var(--ar-scale)) 0;
+        color: var(--ar-c-fg);
+        font-family: var(--ar-font-ui);
+        font-size: var(--ar-text-subheader);
+        font-weight: 700;
+        line-height: var(--ar-lh-ui);
+        text-transform: uppercase;
+    }
+
+    .ar-option-header::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background-color: var(--ar-c-line);
+    }
+
+    /* ── Switch icons (README 10.8): ✕ and ✓ stacked in the knob, cross-fading
+       over 0.1s linear.
+       <span class="ar-switch-icons" data-checked="true|false">
+         <svg class="ar-switch-icon ar-switch-icon--off"/><svg class="ar-switch-icon ar-switch-icon--on"/>
+       </span> */
+    .ar-switch-icons {
+        display: inline-grid;
+        place-items: center;
+    }
+
+    .ar-switch-icons > .ar-switch-icon {
+        grid-area: 1 / 1;
+        transition: opacity 100ms linear;
+    }
+
+    .ar-switch-icons > .ar-switch-icon--on,
+    .ar-switch-icons[data-checked="true"] > .ar-switch-icon--off {
+        opacity: 0;
+    }
+
+    .ar-switch-icons[data-checked="true"] > .ar-switch-icon--on {
+        opacity: 1;
+    }
 }
 
 /* Phase: one period along −d every cycle (percent of the band itself). */
@@ -618,8 +1362,72 @@
 
 @media (prefers-reduced-motion: reduce) {
     /* The ring still shows as the hover / focus indicator; the band stands still. */
-    .ar-glow > .ar-glow-fx::before {
+    .ar-glow > .ar-glow-fx::before,
+    .ar-item-tile .ar-glow-fx::before {
         animation: none !important;
+    }
+}
+
+/* Registered so the hold ring and the attention comet can transition and
+   animate a single number / angle. */
+@property --ar-hold-p {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+}
+
+@property --ar-attention-angle {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
+}
+
+@keyframes ar-spin {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes ar-new-pulse {
+    50% { transform: scale(0.8); }
+}
+
+@keyframes ar-attention-spin {
+    to { --ar-attention-angle: 360deg; }
+}
+
+@keyframes ar-enter {
+    from {
+        opacity: 0;
+        transform: translateY(var(--ar-enter-rise, 16px));
+    }
+}
+
+@keyframes ar-fade-in {
+    from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    /* Markers stand still: the dot at full size, the arc and comet parked. */
+    .ar-new::before,
+    .ar-new::after,
+    .ar-attention::after {
+        animation: none !important;
+    }
+
+    .ar-switch-icons > .ar-switch-icon {
+        transition: none;
+    }
+
+    /* Held: the ring advances in four steps; released: it clears at once. */
+    .ar-hold .ar-keycap::after {
+        transition: none;
+    }
+
+    .ar-hold:is(.is-holding, [data-holding="true"]) .ar-keycap::after {
+        transition: --ar-hold-p var(--ar-dur-hold) steps(4, end);
+    }
+
+    .ar-hold:is(.is-done, [data-hold-done="true"]) .ar-keycap::after {
+        transition: none;
     }
 }
 
@@ -640,11 +1448,43 @@
 /* Numbers: counts, weights, timers, shortcuts. Size follows the surrounding level. */
 @utility type-ar-mono { font-family: var(--ar-font-mono); line-height: var(--ar-lh-mono); font-weight: 700; font-variant-numeric: tabular-nums; }
 
+/* Staggered entrance (README 11.1 .ar-enter, DESIGN.md 7.2): fade in while
+   rising var(--ar-enter-rise) (16px), 300ms smoothstep, delayed by the item's
+   index --i × var(--ar-enter-step) (50ms), capped at 5 so the last of six
+   starts by 250ms. Off under reduced motion.
+   <section class="ar-enter" style="--i: 2"> */
+@utility ar-enter {
+    animation: ar-enter var(--ar-dur-standard) var(--ar-ease-standard) both;
+    animation-delay: calc(min(var(--i, 0), 5) * var(--ar-enter-step, 50ms));
+
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;
+    }
+}
+
+/* Plain fade in (tooltips, swapped content): opacity only, 300ms smoothstep. */
+@utility ar-fade-in {
+    animation: ar-fade-in var(--ar-dur-standard) var(--ar-ease-standard) both;
+
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;
+    }
+}
+
 /* Durations as utilities: duration-ar-micro … duration-ar-swap. */
 @utility duration-ar-micro { --tw-duration: var(--ar-dur-micro); transition-duration: var(--ar-dur-micro); }
 @utility duration-ar-fast { --tw-duration: var(--ar-dur-fast); transition-duration: var(--ar-dur-fast); }
 @utility duration-ar-standard { --tw-duration: var(--ar-dur-standard); transition-duration: var(--ar-dur-standard); }
 @utility duration-ar-swap { --tw-duration: var(--ar-dur-swap); transition-duration: var(--ar-dur-swap); }
+
+/* Variants on the html state attributes:
+   sidebar-collapsed: / sidebar-animating:  html[data-sidebar], html[data-sidebar-animating]
+   input-keyboard: / input-pointer: / input-touch:  html[data-input] (lib/inputModality) */
+@custom-variant sidebar-collapsed (&:where(html[data-sidebar="collapsed"] *));
+@custom-variant sidebar-animating (&:where(html[data-sidebar-animating] *));
+@custom-variant input-keyboard (&:where(html[data-input="keyboard"] *));
+@custom-variant input-pointer (&:where(html[data-input="pointer"] *));
+@custom-variant input-touch (&:where(html[data-input="touch"] *));
 
 /* ── Tailwind theme ───────────────────────────────────────────────────── */
 @theme inline {

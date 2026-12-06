@@ -10,7 +10,7 @@
 
 ## 0. 定位与边界
 
-ARCR.cc 是**非官方社区站点**。只借鉴设计语言（色彩关系、形状、字体气质、动效节奏、交互分级），**不带入任何游戏资产**：
+ARCR.cc 是**非官方社区站点**。只借鉴设计语言（色彩关系、形状、字体气质、动效节奏、交互分级），**不带入任何游戏资产**（界面音效是用户确认的唯一例外，见下表）：
 
 | 资料包内容 | 本站处理 |
 |---|---|
@@ -19,7 +19,7 @@ ARCR.cc 是**非官方社区站点**。只借鉴设计语言（色彩关系、�
 | 图标（`icons/`，游戏 UI 贴图） | ❌ 不用。继续使用仓库已有的 Material Symbols Rounded（Apache-2.0），按本规范的尺寸和颜色规则着色 |
 | 物品格底图、九宫格投影、品牌标、纹理（`textures/`） | ❌ 不用。物品格、投影全部用 CSS 重画 |
 | 加载画面、地点插画（`backgrounds/`） | ❌ 不用。首页首屏改用纯 CSS 的几何背景（第 9.2 节） |
-| 界面音效（`audio/`） | ❌ 不用，本站不加音效 |
+| 界面音效（`audio/`） | ⚠️ **唯一例外**：用户于 2026-12-06 明确决定使用资料包里的 `cue-*.mp3`（只复制 `tokens.json` 引用到的文件，放在 `public/audio/ui/`；`raw-*.mp3` 不引入）。默认静音，只有在设置里打开“界面音效”后才加载和播放（第 14.10 节）。音效版权由页脚免责声明涵盖 |
 | 悬停流光的 171 色标渐变（取样自游戏贴图 `T_UI_TrailGradient`） | ❌ 不照搬。本站自绘 6 色标渐变，只保留「外扩 4、2px、滚动彩带」的结构（第 6.4 节） |
 | 品牌四色斜线（PioneerBrand1–4）、游戏 Logo 样式 | ❌ 不用，避免被误认为官方站。站点标识继续用 ARCR 自有字标 |
 
@@ -296,7 +296,7 @@ ARCR.cc 是**非官方社区站点**。只借鉴设计语言（色彩关系、�
 | `--ar-ease-standard` | `cubic-bezier(.333, 0, .667, 1)`（smoothstep） | **唯一缓动** | 全部 `ease-md3-*` |
 | `--ar-ease-emphasis` | `cubic-bezier(.333, 1.1, .667, 1)` | 仅用于 0.8 → 1 的缩放强调 | — |
 
-`lib/motion.ts` 的弹簧预设（`md3Spatial*`、`springSnappy`、`springSheet` …）全部改为补间：`{ duration: 0.3, ease: [0.333, 0, 0.667, 1] }`，导出名保持不变，调用方不改。**底部抽屉的手势甩动（`springMomentum`）保留弹簧**，因为它承接的是手指的速度，不是装饰性回弹。
+`lib/motion.ts` 的弹簧预设（`md3Spatial*`、`springSnappy`、`springSheet` …）全部改为补间：`{ duration: 0.3, ease: [0.333, 0, 0.667, 1] }`，导出名保持不变，调用方不改。底部抽屉拖拽未达到关闭阈值时用补间回位（0.25 s smoothstep，见 14.4 第 9 条），不再保留 `springMomentum` 弹簧。
 
 ### 7.2 规则
 
@@ -374,7 +374,7 @@ ARCR.cc 是**非官方社区站点**。只借鉴设计语言（色彩关系、�
 - **Checkbox**：18 方框、圆角 4、1.5px `c-line`；选中 `c-fg` 底 + `c-bg` 对勾。
 - **Radio**：18 圆、1.5px `c-line`；选中 `c-fg` 外圈 + 8 实心点。
 - **Slider**：4 高轨道 `c-track`、圆角 4；已选段 `c-fg`；手柄 16 圆、`c-fg` 底、聚焦时流光。数值气泡用 Mono。
-- 设置面板里的开关行用「设置行」样式：胶囊行高 44、`c-field` 底 + 1px `c-line`，名称在左、开关在右，行距 8。
+- 设置面板里的开关行用「设置行」样式（`.ar-option`，README 10.8）：胶囊行高 56×scale、`c-field` 底 + 1px `c-line`，名称从行左 45×scale 起笔，开关或 ‹ 值 › 在右、距行右 22×scale，行距 8。交互见 14.8。
 
 ### 8.6 页签与分段 `Tabs` / `SegmentedButton` / `ConnectedButtonGroup` / `ButtonGroup`
 
@@ -403,7 +403,7 @@ ARCR.cc 是**非官方社区站点**。只借鉴设计语言（色彩关系、�
 | `SettingsPanel` | 右侧抽屉，模糊 8；分组标题为「文字 + 横线」（`ar-subheader` + 1px 线，间距 32）；每个设置项是设置行 |
 | `KeyboardShortcutsHelp` | 两段式弹窗；快捷键列表左键帽右说明 |
 | `Snackbar` | 深色条（两种主题都深色）、圆角 8、1px `#606676`；屏幕顶部 10% 水平居中；纯淡入 250ms；标题 `ar-h4` 米白，小标题 `ar-caption` 中灰 |
-| `Tooltip` | 简版：米白小卡、圆角 4、`ar-caption`，4px 暗晕；150ms 淡入 |
+| `Tooltip` | 简版（`.ar-tooltip--simple`，README 10.6）：米白小卡、圆角 8、内边距 12×scale / 6、`ar-caption` 全大写，最大宽 400×scale，浮层投影；150ms 淡入。物品提示框见 14.7 |
 
 键帽（快捷键提示）：高 24、圆角 4、Urbanist 700；页面上浅底深字（暗色）/ 深底浅字（亮色）；卡片和按钮里黑底米白字。
 
@@ -487,6 +487,7 @@ ARCR.cc 是**非官方社区站点**。只借鉴设计语言（色彩关系、�
 - 「主题光标」：光标颜色固定为米白 / 蓝黑（随主题），不再随种子色变化。
 - 「紧凑密度」：切换 `--ar-scale`（5.1）。
 - 「显示未实装内容」：行为不变。
+- 「界面音效」：新增，默认关，存 `arcr-ui-sound`（14.10）。设置面板的交互形态见 14.8。
 - `<meta name="theme-color">` 改为 `#090C19`（暗）/ `#F9EEDF`（亮）。
 
 ---
@@ -522,8 +523,240 @@ ARCR.cc 是**非官方社区站点**。只借鉴设计语言（色彩关系、�
 
 ---
 
+## 14. 交互规范
+
+本章规定交互行为，视觉规则见第 6–8 章。依据是资料包 README 第 10.3/10.4/10.6–10.11、11、12、13、14、15 节和 GUIDELINES 第 8 节；网页上的取舍标【本站】。用户已确认的决定见 14.11，本轮不做的见 14.12。`useOverlay.ts` 和 `lib/searchQuery.ts` 都不在本章改动范围内。
+
+### 14.1 输入方式与按键提示
+
+1. 页面在 `html[data-input]` 上记录最近一次输入方式，取值为 `keyboard`、`pointer` 或 `touch`（由 `lib/inputModality.ts` 维护；首帧前的脚本按 `(pointer: coarse)` 写初值）。在可编辑元素里打字、输入法组字时不会切成 `keyboard`。
+2. 键帽只用 `KeyHint` 或 `Callout`，不再手写 `<kbd>`。键帽一律设 `aria-hidden`，读屏信息由 `aria-label` 和 `?` 帮助面板提供。
+3. 键帽在浅色表面上用浅色版，在卡片、胶囊和按钮里自动换成深色版。键帽到文字间距 16×scale，相邻提示间距 30×scale；深色底上整条提示的不透明度为 0.6（`.ar-callout--dim`）。
+4. 显示时机：只在 `data-input=keyboard` 时显示的有页签两侧的 Q/E、浮层里的 Esc 返回、筛选胶囊上的 F、加载更多的 M、命令面板底栏。
+   - 【本站】顶栏的 ⌘K 是网页上常见的入口提示，在精确指针设备上一直显示，触屏上隐藏。
+   - 【本站】长按按钮（14.3）上的键帽在所有输入方式下都显示，因为长按进度画在它外圈。
+5. 修饰键按平台显示：Mac 显示 ⌘ ⌥ ⇧，其他平台显示 Ctrl Alt Shift。统一用 `formatShortcutComboForDisplay`。
+
+### 14.2 焦点导航
+
+1. **到头停住**：页签、分段按钮、菜单、下拉框、命令面板、j/k 列表、物品网格、侧栏导航、设置选项行里的方向键，走到第一项或最后一项都停住，不循环。Home/End 跳到首项或末项。
+2. **页签 Q/E**：`Tabs` 开启 `hotkeys` 后，Q/E 切到上一个或下一个页签，到两端停住。以下情况不响应：带修饰键、焦点在可编辑元素里、正在输入法组字、有模态层打开（除非页签就在最上层的模态层里）。同一时刻只有一组页签响应 Q/E。锁定的页签（锁图标，可以聚焦但不能选中）会被跳过。
+   - 【本站】Q/E 暂时只在组件库里使用，不用于跨页面跳转。
+3. **分段按钮的激活方式**：默认 `auto`，焦点移到哪项就选中哪项。会触发路由跳转的选择不用自动激活（界面语言已改为下拉框，见 14.8）。
+4. **物品网格**：焦点已经在某个物品格上时，方向键按二维移动（↑↓ 的步长等于实际列数），到边界停住，不会自动加载更多。焦点不在格子上时，方向键用于滚动页面。每个格子仍然可以用 Tab 到达。列表视图里 ↑↓ 等同 j/k。
+5. **悬停与焦点同等对待，只有一个高亮**：菜单项在指针移动时直接获得焦点；键盘模式下网格屏蔽 `:hover` 流光；列表行的悬停和焦点使用同一种底色。
+6. 全局快捷键只看“有没有模态层”，不看视口宽度：有 `[aria-modal=true]` 时，单键快捷键和组合序列（`[`、`g x`）不响应，⌘K 和 `?` 仍可叠加打开。
+
+### 14.3 点按与长按
+
+1. 查看、切页、筛选、外链跳转这类只读或可逆的操作，一律单击。
+2. 会抹掉本地状态的三个操作改用 `HoldButton` 长按确认（D2）：设置“恢复默认设置 / 重置本地状态”、配装“清空全部槽位”、首页自定义弹窗里的“恢复默认布局”。规则如下：
+   - 按住 0.8 s 匀速填满；中途松开、指针移出或按 Esc，进度在 0.1 s 内退回 0；填满后下一帧清零并执行。
+   - 进度画在键帽外的 40×40、r10 圆角方框上，线宽 3.5，从顶边正中顺时针走。
+   - 指针按下后捕获指针；触屏长按时屏蔽系统菜单和文字选择。
+   - 键盘按住 Enter 或空格同样有效（忽略自动重复），松开即取消；原生 click 会被拦截。
+   - 读屏等辅助技术触发的单击（`event.detail===0` 且没有按住过程）改为弹出 `ConfirmDialog`（14.4 第 8 条），确认后执行同一动作。按钮用 `aria-describedby` 说明“按住 0.8 秒以确认”。
+   - 完成后弹一条结果提示条（14.5）：“已恢复默认设置”“已清空 N 个槽位”“已恢复默认布局”。**不提供撤销。**
+   - 执行后焦点留在按钮上；没有可重置的内容时按钮禁用（例如设置全部为默认值、配装没有已装备的槽位）。
+   - 减少动效时，按住的时长不变，进度改为分段跳变，退回为瞬时。
+   - 文案写成“(按住) + 动作”，例如“(按住) 恢复默认设置”；说明文字末尾写“此操作无法撤销。”。
+3. 设置的重置范围：外观与偏好的全部本地键（含 `arcr-ui-sound`）、首页模块布局、筛选面板的会话状态。重置通过 `PREFS_RESET_EVENT` 通知首页和筛选上下文同步，不依赖刷新页面。
+4. 单个槽位的“卸下”属于可以再装回去的低成本操作，保持单击。
+
+### 14.4 浮层与返回
+
+1. **Esc 就是返回**：所有模态浮层（Dialog、Sheet、选择器、图片预览、筛选面板的侧滑和底部两种形态）都走 `useOverlay`，按层逐级关闭，浏览器返回只关最上层。≥1600 的常驻筛选栏不入栈。
+2. 能离开页面的浮层（筛选面板、设置、快捷键帮助、物品详情）同步浏览器历史。浮层里会离开当前页面的链接，先关闭浮层，再用 `replace` 跳转，避免留下重复的历史记录。
+3. 带 `?inspect` 等参数的页面用 `history.replaceState(history.state, …)` 同步 URL，保留浮层写入的历史标记；返回后，如果 URL 和当前状态不一致，再写回一次。
+4. **标题栏**（`TitleBar`，对应 WBP_TopBarTitle）：返回圆钮（tonal 底），间隔 16，1×24 竖线，间隔 16，H5 标题，可选的 16×1 横线加 H6 副标题，最右边放操作区和 Esc 提示。侧滑面板、筛选面板和手机全屏弹窗都用它。筛选面板的副标题显示“已筛选 / 总数”。
+5. **关闭入口**：有按钮条的弹窗不显示右上角 ×，在按钮条最左边放幽灵按钮“返回”，键帽 Esc 只在键盘模式下显示；没有按钮条的弹窗保留 ×。
+6. **初始焦点**：确认类弹窗落在主操作上；破坏性确认落在“取消”上；选择器在精确指针设备上落在搜索框；只读详情保持现状。
+7. 命令面板通过 portal 渲染，和其他浮层按打开顺序叠放，使用 combobox/listbox 语义。
+8. **确认弹窗**（`ConfirmDialog`）：标题写成问句，不用“确认”二字；正文写清动作和后果；不可逆操作在末尾加“此操作无法撤销。”。按钮左边是幽灵按钮“取消”，右边是主操作，两个按钮等宽、间距 24×scale、高度为 l 档；窄屏改为纵向堆叠，主操作在上。使用 `role=alertdialog`。
+9. **底部抽屉拖拽**：下拉超过 min(120, 面板高 × 25%) 或速度大于 500 时关闭；否则以 0.25 s smoothstep 补间回到原位，没有物理回弹。只能从把手或标题处拖动。
+10. 【本站，沿用 6.1】遮罩保留 0.5 压暗。筛选面板的侧滑形态和 SideSheet 一样加模糊 8。
+
+### 14.5 反馈分档
+
+| 档 | 形式 | 用在哪里 |
+|---|---|---|
+| 0 | 只有结果本身变化 | 筛选、排序、切换视图 |
+| 1 | 标记：`Badge` 计数或 `NewMarker` | 筛选胶囊上的“已启用 N 项”；预留模块的标记 |
+| 2 | 提示条：`useSnackbar().show()` | 复制、保存、重置、清空的结果；带物品的提示条左侧放物品格 |
+| 3 | 推送卡片 | 本站不用 |
+| 4 | 模态弹窗 | 需要确认的阻断操作 |
+| 5 | 全屏 | 不用于普通等待 |
+
+1. **提示条**全站只有一个通道（`SnackbarProvider` 挂在 AppShell 上）：
+   - 位置在顶部 10vh，水平居中，多条纵向堆叠，间距 12×scale，最多 3 条；同一个 key 去重并重新计时。
+   - 默认停留 4 s；鼠标悬停或焦点在条内时暂停；带操作按钮的延长到约 8 s。
+   - 提示条不进浮层栈，也不抢焦点。播报统一走 `announce()`，错误用 assertive。
+2. **错误**：需要补救办法的错误用常驻的内联 Banner（`live`），不会 4 s 后自动消失。错误文案写成“事实 + 下一步”。
+3. **读屏播报**：结果计数（去抖 500 ms）、加载更多、模块排序都用 `announce()`。常驻的说明性 Banner 默认不设 live 角色。
+4. **焦点不丢**：按钮在忙碌时不卸载，只设 `aria-busy`。“重置”按钮点击后自己卸载时，焦点移到搜索框或结果计数标题。用键盘触发“加载更多”后，焦点移到第一个新出现的物品上。首页模块上移/下移后，焦点跟着被移动的那一行。
+5. **等待**：一律用 `LoadingIndicator`，约 2.094 s 一圈，延迟 300 ms 才显示。不定态的线性进度条停用。路由的 Suspense 回退显示“外壳 + 内容区转圈”，不再使用全屏 `ArcrLoader`。
+   - 【本站，沿用 7.2(7)】减少动效时，转圈改为透明度呼吸。
+
+### 14.6 动效补充（在第 7 章基础上）
+
+1. **页签与导航的选中框**：按插值速度 24 滑向新位置（每帧 a = clamp(dt×24, 0, 1)，dt 上限 0.1），约 0.15–0.2 s 到位。首次测量、窗口缩放、切换密度、减少动效时直接贴到位。侧栏导航的选中框在点击后立即移动，`aria-current` 仍以真实路由为准。
+2. **页面入场**：路由切换瞬切。目标页的 PageHeader 和首屏区块用 `ar-enter` 错峰入场（`--i` 序号，每档 50 ms，最多 6 档，位移不超过 24 px，沿用 7.2）。筛选、URL 参数变化、加载更多都不重播入场。
+3. **侧栏折叠**：折叠状态由首帧前的脚本写入 `html[data-sidebar]`，所以跨页跳转时没有动画；只有用户主动切换时才播放宽度过渡。
+4. **主题切换**：在 `<html>` 上加 `theme-switching` 300 ms，期间所有颜色属性按 250 ms 线性过渡；首次加载时不触发。
+5. **其他**：开关里的 ✕/✓ 用 0.1 s 线性交叉淡化；菜单和下拉只做 150 ms 淡入，没有位移；切换网格/列表视图时新视图 0.25 s 淡入。
+6. `lib/motion.ts` 删掉未被使用的 `springMomentum` 等弹簧残留，第 7.1 节已同步改为“拖拽未达到阈值时用补间回位”。
+
+### 14.7 提示框与物品格
+
+1. **简单提示框**（`Tooltip`）：通过 portal 定位。悬停约 400 ms 后出现，`:focus-visible` 时立即出现；按 Esc、指针移出或页面滚动时消失；用 `aria-describedby` 关联。层级在 Dialog 之上、Menu 之下，有模态层打开时隐藏。IconButton 不再使用原生 `title`。
+2. **物品格**：流光只亮在 96 的物品格本身，不包括下方文字。当前被查看的物品格显示 2px fg 选中框，并设 `aria-pressed`。空槽显示对应类别的图标（不透明度 0.4），不再显示加号。
+3. **物品提示框**（`ItemTooltipCard`，D3）：
+   - 触发：只在 `(hover: hover) and (pointer: fine)` 上，指针在物品格上停约 300 ms 后出现；键盘聚焦（`:focus-visible` 或 j/k 的 `data-shortcut-focused`）时立即出现。触屏不出提示框。
+   - 用在 /items 的网格与列表、配装槽位，以及配装选择器的候选行。
+   - 外观：380×scale 宽的米白卡（README 10.6 物品变体），左右内边距 24、上 16。
+   - 内容顺序按 README 10.6，只用现有字段，**不改数据结构**；没有对应字段的段（可发现于、可回收为、效果组、说明块）直接省略：
+     1. 类别标签：类别图标 + 类别名 + 稀有度（`category`、`tier`，三段同为稀有度色）
+     2. 名称：`names[locale]`
+     3. 描述：`schemaNotes[locale]`
+     4. 用途/元信息：`tags`
+     5. 属性行：类别、可堆叠数、可制作（`category`、`stackSize`、`craftable`）
+     6. 底部数值条：数量 ×`stackSize` / 重量 `weightKg` / 价值 `salvageValue`
+   - 位置：portal 到物品格右侧，空间不够时翻到左侧或上方，并夹在视口内；`pointer-events: none`；0.3 s 淡入，减少动效时直接出现。
+   - 无障碍：卡片 `role=tooltip`，物品格用 `aria-describedby` 指向它。
+   - 关闭：滚动、指针移出、点击、打开任何模态层时隐藏；按 Esc 只关提示框（阻止冒泡，不清除列表焦点）。不进浮层栈，也不写历史。
+   - 点击物品格仍打开现有的详情弹窗；详情弹窗内部复用同一张卡片，两处信息一致。
+   - 不做宽屏吸顶详情卡（见 14.12）。
+
+### 14.8 设置面板（D4）
+
+1. **选项行**（`OptionRow`）：名称在左，`‹ 值 ›` 在右；整行是一个 Tab 停靠点（`role=group`），内部的 ‹ › 不单独占 Tab 停靠点。
+   - ←/→ 改值，到头停住、不循环，到头那一侧的 ‹ 或 › 变暗；Home/End 跳到首项或末项；输入法组字时不响应。也可以点击 ‹ › 切换。
+   - 值的变化用 polite 播报；‹ › 的 `aria-label` 写成“上一项 / 下一项：{名称}”。
+   - 名称前面始终留出 8 px 的“已改动”圆点位置；值与默认值（`PREFERENCE_DEFAULTS`）不同时显示圆点，读屏读出“已修改”。
+2. **颜色模式**：选项行，值依次为跟随系统 / 亮色 / 暗色，默认暗色。
+3. **开关类**：紧凑密度、显示未实装内容、界面音效都放进选项行外壳，右侧是 `Switch`；← 设为关、→ 设为开，点击开关照常切换。开关的原生 `role=switch` 语义不变。
+4. **界面语言**：改用现有的 `Select` 下拉框。展开列表里移动高亮不切换语言，选定一项才跳转一次路由（`setLocale` / `router.push` 行为不变）。界面语言不加“已改动”圆点。
+5. 分组标题：文字到横线 32，上下 16。
+6. “恢复默认设置”按钮按 14.3 长按确认。
+
+### 14.9 文案（补充资料包 README 第 15 节）
+
+1. 按钮用动词开头并写出后果，不用通用的“确认 / 确定”：例如“完成”“恢复默认设置”“留在 ARCR.cc”“前往外部网站”“前往配装”。
+2. 确认弹窗的标题写成问句；不可逆操作在正文末尾加“此操作无法撤销。”。
+3. 错误写成“事实 + 下一步”，例如“无法连接数据源，请稍后重试。”。
+4. 同名按钮在 `aria-label` 里补上对象，例如“卸下：主武器”。
+5. 长按按钮写成“(按住) + 动作”。
+
+### 14.10 界面音效（D1）
+
+**默认静音。** 设置里的“界面音效”开关打开后才出声；状态存在 localStorage `arcr-ui-sound`（默认关，“重置本地状态”会把它清掉）。
+
+1. **素材**：只用资料包 `audio/` 里被 `tokens.json` 的 `sound` 段引用的 `cue-*.mp3`，复制到 `public/audio/ui/`。`raw-*.mp3` 不引入，不做多段素材轮换。版权说明见第 0 节。
+2. **加载时机**：开关关闭时不创建任何 `Audio` 对象或 AudioContext，也不请求音频文件。只有在开关已打开**并且**发生过用户手势（pointerdown / keydown）之后才加载和播放；打开开关这一下本身算手势。播放失败（自动播放被拒等）静默忽略。
+3. **令牌**：声音标签即 README 14 的标签名（`UI.Sound.*`），倍率、并发、文件都取自 `tokens.json` 的 `sound` 段，不另造数值。没有文件的标签（如 `Button.Small.Click`）不发声。
+4. **音量**：min(1, 倍率 × 2.5)，与 `ar.js` 的 `AR.gain` 一致。因此 Big（0.7）、Negative（1.3）、Message.NonCritical（0.6）都封顶为 1。
+5. **并发**（同 `ar.js` 的 `play()`）：
+   - `set:UI_Buttons_Latest`：所有按钮按下音共用一组，只留最新一个，新的顶掉旧的。
+   - `Max1 StopOldest`（`MaxN StopOldest` 同理）：同一标签超过上限时停掉最早的。
+   - `PreventNew`：同一标签在播时不再触发新的。
+6. **防疲劳**：每次播放把 `playbackRate` 随机设在 0.95–1.05，并设 `preservesPitch = false`，让音高一起变化。
+7. **挂载**：原语按语义默认带声音标签，由全局委托监听播放，不包装调用方的 `onClick`；个别调用点可以覆盖或关闭。键盘用 Enter/空格激活按钮或链接时播放同一个按下音（忽略自动重复）。
+
+| 标签 | 文件 | 倍率 | 本站挂载点 |
+|---|---|---|---|
+| `Button.Highlight` | `cue-hover.mp3` | 0.036 | 精确指针（`(hover: hover) and (pointer: fine)`，`pointerType=mouse`）进入带流光的宿主（`.ar-glow`）时；禁用态、导航页签、列表行没有流光，所以不响；键盘聚焦不出悬停音 |
+| `Button.Small` | `cue-button-small.mp3` | 0.25 | filled（非 primary）和 tonal 按钮、FAB 按下；打开“界面音效”开关时的确认音 |
+| `Button.Small.Dark` | `cue-button-small-dark.mp3` | 0.25 | outlined、text、elevated 按钮和 IconButton 按下 |
+| `Button.Small.DarkDouble` | `cue-submit-double.mp3` | 0.35 | `type=submit` 按钮；【本站】长按填满时（按下的那一刻不出按下音） |
+| `Button.Tab` | `cue-button-tab.mp3` | 0.25 | Tabs、分段按钮、侧栏/抽屉/底栏导航项 |
+| `Button.PageShift` | `cue-pageshift.mp3` | 0.25 | 加载更多（按钮与 M 键） |
+| `Button.BackExit` | `cue-button-backexit.mp3` | 0.3 | 浮层的返回、关闭、取消按钮，点遮罩关闭，Esc 关闭浮层（`lib/uiSound` 在捕获阶段监听：有 `[aria-modal=true]` 时按 Esc 即播放，不改 `useOverlay.ts`；长按进行中的 Esc 被 `HoldButton` 吃掉，不出声）；浏览器后退属于导航，不出声 |
+| `Button.Big` | `cue-button-big.mp3` | 0.7 | filled primary（琥珀主按钮） |
+| `Button.Negative` | `cue-error-negative.mp3` | 1.3 | 只在明确的受阻逻辑点主动播放（例如 ⌘K 回车但没有结果）；禁用按钮不出声 |
+| `ContextualMenu.Open` | `cue-popup-open.mp3` | 0.25 | Menu、Select 展开，⌘K 打开 |
+| `Message.NonCritical` | `cue-notify-noncritical.mp3` | 0.6 | 【本站】提示条出现（README 原为局内次要公告；`PreventNew` 保证连续提示条不叠音） |
+
+8. `Message.Critical`、`Store.*`、`Celebration.*` 的文件随 `tokens.json` 一起复制，本站暂不挂载。
+9. 音效和 `prefers-reduced-motion` 互不影响。没有背景音乐，不做 README 14 第 5 条的压低混音。
+
+### 14.11 已确认的决定（2026-12-06）
+
+1. **D1 界面音效**：使用资料包里的 `cue-*.mp3`（只复制 `tokens.json` 引用到的文件），这是本站唯一引入的游戏衍生素材。默认静音，设置里的“界面音效”开关（`arcr-ui-sound`，默认关，随“重置本地状态”清除）打开后才出声。引擎按 README 14 与 `ar.js` 的 `play()`：标签即令牌、音量 min(1, 倍率 × 2.5)、三种并发规则、±5% 随机 `playbackRate`（`preservesPitch=false`）。开关打开且发生用户手势之前不加载、不创建音频。悬停音只在精确指针设备的流光宿主上播放。详见 14.10。
+2. **D2 长按确认**：设置“恢复默认设置 / 重置本地状态”、配装“清空全部槽位”、首页“恢复默认布局”改为长按 0.8 s 确认（0.1 s 回退、键帽圆角方框进度、Enter/空格按住有效、辅助技术单击改为弹出 ConfirmDialog），完成后弹结果提示条，**不提供撤销**。详见 14.3。
+3. **D3 物品提示框**：精确指针悬停约 300 ms 或键盘聚焦物品格时，在旁边显示 380 宽的米白物品提示框（README 10.6 顺序，只用现有字段，不改数据结构）。点击仍打开现有详情弹窗，触屏不变。不做宽屏吸顶详情卡。详见 14.7。
+4. **D4 设置面板**：颜色模式改为“名称在左、‹ 值 › 在右”的选项行（←/→ 改值、到头停住不循环、带“已改动”圆点）；紧凑密度、显示未实装内容、界面音效三个开关放进选项行外壳；界面语言改为下拉框（现有 `Select`），选定后只跳转一次路由。详见 14.8。
+
+### 14.12 暂缓项
+
+- **Q/E 在真实页面上落地**（TAB-05、NAV-05）：在 /items 加分类页签会成为筛选的第二个入口，与“FilterTabHandle 是唯一入口”的约束冲突；用 Q/E 跨页面跳转容易误触。本轮只给 Tabs 组件加 hotkeys 能力，并在设计系统页演示。
+- **宽屏吸顶详情卡**（DET-1）：会改变“返回键关闭详情”的语义并减少网格列数。D3 只做悬停/聚焦提示框。
+- **右键菜单**（CTX-1）：会拦截浏览器原生右键，触屏长按又和抽屉手势冲突，而且需要新的菜单形态。物品提示框上线后再评估。
+- **同一个键分点按和长按**（HOLD-4），以及 /items 上“按住 E 加入配装”：可发现性差；后者需要跨页的配装状态，接近于修改数据结构。
+- **入场错峰回到规范的 0.1 s 一档、位移 40–100 px**（MOT-2）：7.2 已采用网页化参数（50 ms、≤24 px），本轮沿用，只把参数做成令牌。
+- **面板改为 0.25 s 入场、退场与入场等长**（OVL-13）：属于 7.1/7.2 第 6 条明文规定的站内规则，收益小。
+- **遮罩去掉 0.5 压暗、只做模糊**（DLG-2、OVL-14 方案 A）：6.1 已记录为站内偏离，浅色主题下只靠模糊不够分离。本轮只让 FilterDrawer 的遮罩跟 SideSheet 对齐。
+- **减少动效时加载转圈完全静止**（MOT-9 后半部分）：7.2 第 7 条已规定用透明度呼吸，保留以便用户仍看得出正在加载。
+- **动态“新内容”标记的实际放置**（FB-08，比如版本更新后在设置/关于入口提示一次）：要新增“上次看过的版本”状态，本轮只做 NewMarker 原语、演示和预留标记的统一。
+- **“上下文更多操作”指示条**（FB-14），以及首页模块排序的“已改动”圆点：价值有限。
+- **页头“筛选”按钮的去留**（OVL-17）：本轮只补 `aria-controls` / `aria-expanded`；要不要删掉、只保留右下角胶囊，以后再定。
+- **“数据接口预留中”横幅可关闭并记住**（FB-13 后半部分）：需要新的持久化键，本轮只取消它的 live 播报。
+- **网格改成 roving tabindex、整个网格只占一个 Tab 停靠点**（KB-4 可选项）：会改变 Tab 顺序，本轮只叠加方向键。
+- **界面语言切换改用 `router.replace`**（SEG-01 可选项）：会改变“返回键回到上一种语言”的现有行为，牵涉 locale 路由约束，保持 `push` 不变。
+- **/items 网格/列表视图的记忆**（SEG-02 后半部分）：写进 URL 会牵动参数同步，本轮只补 `aria-label`。
+- **命令面板的历史同步**（OVL-10 的一部分）：输入频繁，用 ⌘K 开关时会和 `back()` 竞争，等设置面板和快捷键帮助开启历史同步后观察一段时间再定。
+- **“装入配装”真正装备物品**（FB-09 方案 B）：要给 /loadout 新增查询参数，并核实 proxy 重定向时是否保留参数。本轮按方案 A 改名为“前往配装”。
+- **禁用按钮可聚焦并播放受阻音**（AUDIO-5 完整方案）：会改变禁用控件的无障碍语义。本轮只在明确的受阻逻辑点播放 `Button.Negative`。
+- **键盘聚焦时播放悬停音**（AUDIO-4 可选项）：会干扰读屏用户，本轮不做。
+
+### 14.13 实现挂钩（基础层）
+
+本节列出基础层提供的属性、类名与模块，供各页面接入时查阅；行为规则以 14.1–14.10 为准。
+
+**`<html>` 上的状态属性**
+
+| 属性 | 取值 | 维护者 | 用途 |
+|---|---|---|---|
+| `data-input` | `keyboard` / `pointer` / `touch` | 首帧脚本写初值（`(pointer: coarse)`），之后由 `lib/inputModality.ts`（AppShell 安装一次）维护 | 键盘专用提示、键盘模式下屏蔽 `:hover` 流光；Tailwind 变体 `input-keyboard:` / `input-pointer:` / `input-touch:`；React 里用 `useInputModality()` |
+| `data-sidebar` | `collapsed` 或不设 | 首帧脚本按 `arcr-sidebar-collapsed` 写入，切换时由 `lib/sidebarState.ts` 的 `writeSidebarCollapsed()` 同步 | `globals.css` 据此推出 `--sidebar-w` 及其派生变量；Tailwind 变体 `sidebar-collapsed:` |
+| `data-sidebar-animating` | 有 / 无 | `writeSidebarCollapsed(…, { animate: true })` 设约 360 ms | 只在此期间给 `[data-sidebar-pane]`（侧栏）和 `[data-sidebar-offset]`（内容列）加宽度 / 左内边距过渡；减少动效时无过渡；变体 `sidebar-animating:` |
+| `class="theme-switching"` | 约 300 ms | `ThemeContext` | 只让颜色类属性（背景、文字、边框、填充、描边、阴影、轮廓色）按 250 ms 线性过渡，其他过渡与动画不受影响 |
+
+**元素上的属性**
+
+- `data-hint="keyboard"`：只在 `html[data-input=keyboard]` 时显示（`KeyHint` / `Callout` 的 `when="keyboard"`）。`data-hint="no-touch"`：触屏时隐藏（顶栏 ⌘K）。
+- `data-ar-sound="UI.Sound.*"`：按下（pointerdown 主键，或 Enter / 空格）时播放该标签；禁用或 `aria-disabled` 的宿主不出声。`data-ar-hover-sound`（空值即 `Button.Highlight`）：鼠标 / 笔从外部进入宿主时播放，只挂在流光宿主上。`Button` / `IconButton` / `Fab` 已按 14.10 默认带上，可用 `sound` / `hoverSound` 覆盖或设 `false` 关闭。
+- `data-shortcut-grid`（网格 `<ul>`）：键盘模式下屏蔽格内的 `:hover` 流光。`data-shortcut-focused="true"`、`data-glow="on"`：强制显示流光。
+
+**CSS 类与工具类**（全部在 `src/styles/arc-tokens.css`）
+
+- 入场：`ar-enter`（透明度 + 上移 `--ar-enter-rise`，默认 16 px；按 `--i` 错峰，每档 `--ar-enter-step` 50 ms，最多 6 档）、`ar-fade-in`（只做透明度 300 ms）。减少动效时都不播放。
+- 键帽提示：`.ar-keycap`（`--dark`）、`.ar-callout`、`.ar-callout--dim`（0.6）、`.ar-callout--dark`（米白卡上）、`.ar-callout-pill`、`.ar-callout-list`（提示间距 30×scale）；`button.ar-callout` 是可点击的提示。
+- 长按：`.ar-hold` 包住 `.ar-keycap`，`.is-holding`（或 `data-holding="true"`）时 0.8 s 填满，松开 0.1 s 退回，`.is-done`（或 `data-hold-done="true"`）无过渡清零；令牌 `--ar-dur-hold`、`--ar-dur-hold-rollback`，JS 侧用 `lib/motion` 的 `HOLD_MS` / `HOLD_ROLLBACK_MS`。
+- 标记：`.ar-new`（16 px 琥珀点，脉动 + 旋转弧，`--ar-new-color` 可改色）、`.ar-attention`（青紫彗星描边，`--ar-attention-radius` 设圆角）。
+- 提示框：`.ar-tooltip`（米白卡，自动套用卡片内的浅色角色）、`.ar-tooltip--simple`、`.ar-tooltip--item`；物品提示框各段：`.ar-tooltip__tags` > `.ar-tt-chip`（`--icon`，配 `.ar-rarity-N`）、`.ar-tooltip__title`、`.ar-tooltip__body`、`.ar-tooltip__meta`、`.ar-tt-stats`（`--effects`）> `.ar-tt-stat`、`.ar-tt-info`、`.ar-tt-section`（`__title`）、`.ar-statbar`。
+- 选项行：`.ar-option`（配 `.ar-glow .ar-glow-pill`）、`.ar-option__dot`（只在已改动时渲染）、`.ar-option__name`、`.ar-option__desc`、`.ar-option__value`、`.ar-option__arrows` > `.ar-option__arrow`、分组标题 `.ar-option-header`。
+- 开关图标：`.ar-switch-icons[data-checked]` > `.ar-switch-icon--off` / `--on`，100 ms 线性交叉淡化（图标上不要再加 Tailwind 过渡类）。
+- 物品格：流光放在格子里（`.ar-item-tile` > `.ar-glow-fx`，格子是按钮的直接子元素），焦点框随之移到格子上；选中框用宿主的 `data-selected="true"` / `aria-pressed` / `aria-current`；空槽 `.ar-item-tile--empty` 内放类别图标（svg）即替换加号。
+
+**模块**
+
+| 模块 | 导出 | 说明 |
+|---|---|---|
+| `lib/inputModality.ts` | `installInputModality`、`getInputModality`、`subscribeInputModality`、`useInputModality` | 见上表 |
+| `lib/uiEvents.ts` | `PREFS_RESET_EVENT`、`FILTERS_OPEN_FOCUS_EVENT`（`{target:'search'\|'filters'}`）、`LIST_RETURN_FOCUS_EVENT`（`{target?:'first'\|'current'}`）、`dispatchUiEvent`、`listenUiEvent`、`hasOpenModal`、`getTopModal` | 页面间解耦的 window 事件 |
+| `lib/announce.ts` | `announce(text, 'polite'\|'assertive', {key, debounceMs})`、`cancelAnnouncements` | 全站唯一的读屏播报区；有模态层时移入最上层模态层 |
+| `lib/interp.ts`、`hooks/useInterpRect.ts` | `createRectInterpolator`、`useInterpRect` | 选中框插值（速度 24，0.5 px 停止；首次与减少动效时直接贴到位） |
+| `lib/uiSound.ts` | `playUiSound`、`useUiSoundEnabled`、`setUiSoundEnabled`、`resetUiSound`、`SOUND_TOKENS`、`installUiSoundDelegation` | 14.10；监听 `PREFS_RESET_EVENT` 自动清掉 `arcr-ui-sound` |
+| `lib/sidebarState.ts` | `SIDEBAR_COLLAPSED_STORAGE_KEY`、`readSidebarCollapsed`、`writeSidebarCollapsed` | 侧栏折叠状态与 `html[data-sidebar]` 同步 |
+| `contexts/SnackbarContext.tsx` | `SnackbarProvider`、`useSnackbar().show({key, label, title, tile, tone, action, duration})` / `dismiss` | 14.5 第 1 条；也从 `@/components/md3` 导出 `useSnackbar` |
+| `components/md3` | `KeyHint`、`Callout`、`HoldButton`、`useHoldToConfirm`、`NewMarker`、`Tooltip`、`useTooltip`、`SnackbarCard` | `IconButton` 的 `tooltip` / `tooltipShortcut` 取代原生 `title` |
+
+---
+
 ## 已确认的决定（2026-12-04）
 
 1. **配色**：改为 ARC 固定配色，删除 12 个 HCT 种子色与设置里的「主题色」；保留暗色（默认）、亮色、跟随系统三种模式。
 2. **字体**：方案 A——Prompt + Urbanist + Barlow + JetBrains Mono，Fontsource 自托管 latin 子集；中日文用系统字体，只用 400 / 700 两档。
 3. **组件命名**：在 `components/md3/` 里就地改造，保留文件名、导出名与 props；目录暂不改名。
+
+交互相关的决定（2026-12-06：音效、长按确认、物品提示框、设置面板）见第 14.11 节。

@@ -104,13 +104,14 @@ export default function Sidebar({ isOpen, onClose, isDesktopCollapsed }: Sidebar
     return (
         <>
             {/* Desktop: docked glass pane under the top bar, edged on the right. */}
+            {/* Width follows html[data-sidebar]; it only animates while a toggle sets html[data-sidebar-animating]. */}
             <aside
                 aria-label="Primary navigation"
+                data-sidebar-pane
                 className={cn(
                     "fixed bottom-0 left-0 top-[var(--app-bar-h)] z-40 hidden flex-col overflow-hidden lg:flex",
                     "w-[var(--sidebar-w)] border-r border-ar-line-faint bg-[var(--md3-glass-tint)]",
                     "[-webkit-backdrop-filter:var(--md3-glass-blur)] [backdrop-filter:var(--md3-glass-blur)]",
-                    "transition-[width] duration-ar-standard ease-ar-standard",
                 )}
             >
                 <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4">

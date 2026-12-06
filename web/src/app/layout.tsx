@@ -35,9 +35,11 @@ export const viewport: Viewport = {
 
 /**
  * Synchronous inline bootstrap script preventing a first-paint flash of the
- * wrong theme or density before React hydration completes.
+ * wrong theme, density or sidebar width before React hydration completes. It
+ * also seeds html[data-input] (pointer | touch) so keyboard-only hints stay
+ * hidden until lib/inputModality takes over.
  */
-const THEME_BOOTSTRAP_SCRIPT = `(function(){try{var d=document.documentElement;var m=localStorage.getItem("arcr-color-scheme");var dark=m==="dark"||(m!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var t=dark?"dark":"light";d.dataset.theme=t;d.style.colorScheme=t;if(localStorage.getItem("arcr-compact-density")==="true"){d.dataset.density="compact";}var c=localStorage.getItem("arcr-theme-cursor");if(c==="false"){d.dataset.themeCursor="off";}}catch(e){}})();`;
+const THEME_BOOTSTRAP_SCRIPT = `(function(){try{var d=document.documentElement;var m=localStorage.getItem("arcr-color-scheme");var dark=m==="dark"||(m!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var t=dark?"dark":"light";d.dataset.theme=t;d.style.colorScheme=t;if(localStorage.getItem("arcr-compact-density")==="true"){d.dataset.density="compact";}var c=localStorage.getItem("arcr-theme-cursor");if(c==="false"){d.dataset.themeCursor="off";}if(localStorage.getItem("arcr-sidebar-collapsed")==="true"){d.dataset.sidebar="collapsed";}}catch(e){}try{document.documentElement.dataset.input=window.matchMedia("(pointer: coarse)").matches?"touch":"pointer";}catch(e){}})();`;
 
 export default async function RootLayout({
     children,

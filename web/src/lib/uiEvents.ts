@@ -1,0 +1,66 @@
+/**
+ * App-wide UI events: names plus typed dispatch / listen helpers, so features
+ * can talk without importing each other (settings reset → filters and home
+ * layout; list shortcuts → filter panel). Events are dispatched on `window`.
+ */
+
+/** Settings "reset local state" finished; listeners clear their own stored state. */
+export const PREFS_RESET_EVENT = "arcr:prefs-reset";
+/** Open the filter panel (whatever its presentation) and focus its search field or first filter. */
+export const FILTERS_OPEN_FOCUS_EVENT = "arcr:filters-open-focus";
+/** Return keyboard focus from the filters to the result list (Esc / ArrowDown in the search field). */
+export const LIST_RETURN_FOCUS_EVENT = "arcr:list-return-focus";
+
+export type FiltersOpenFocusTarget = "search" | "filters";
+
+export interface FiltersOpenFocusDetail {
+    target: FiltersOpenFocusTarget;
+}
+
+export interface ListReturnFocusDetail {
+    /** "first" focuses the first result; "current" restores the last focused one (default). */
+    target?: "first" | "current";
+}
+
+export interface UiEventDetailMap {
+    [PREFS_RESET_EVENT]: undefined;
+    [FILTERS_OPEN_FOCUS_EVENT]: FiltersOpenFocusDetail;
+    [LIST_RETURN_FOCUS_EVENT]: ListReturnFocusDetail;
+}
+
+export type UiEventName = keyof UiEventDetailMap;
+
+type DispatchArgs<K extends UiEventName> = UiEventDetailMap[K] extends undefined ? [] : [detail: UiEventDetailMap[K]];
+
+/** Dispatch a UI event on window. No-op on the server. */
+export function dispatchUiEvent<K extends UiEventName>(name: K, ...args: DispatchArgs<K>): void {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(new CustomEvent(name, { detail: args[0] }));
+}
+
+/** Listen for a UI event on window; returns the unsubscribe function. */
+export function listenUiEvent<K extends UiEventName>(
+    name: K,
+    handler: (detail: UiEventDetailMap[K]) => void,
+): () => void {
+    if (typeof window === "undefined") return () => {};
+    const listener = (event: Event) => handler((event as CustomEvent<UiEventDetailMap[K]>).detail);
+    window.addEventListener(name, listener);
+    return () => window.removeEventListener(name, listener);
+}
+
+/** True while any modal layer (dialog, sheet, drawer, palette) is open. */
+export function hasOpenModal(): boolean {
+    if (typeof document === "undefined") return false;
+    return !!document.querySelector('[aria-modal="true"]');
+}
+
+/**
+ * The top-most open modal: the last [aria-modal="true"] in document order,
+ * since overlays are portalled to the end of <body> in the order they open.
+ */
+export function getTopModal(): HTMLElement | null {
+    if (typeof document === "undefined") return null;
+    const modals = document.querySelectorAll<HTMLElement>('[aria-modal="true"]');
+    return modals.length > 0 ? modals[modals.length - 1] : null;
+}

@@ -8,7 +8,7 @@ import { useI18n } from "@/contexts/I18nContext";
    - LinearProgress:   6 high, 3 corners; track c-track, fill fg. The
                        indeterminate bar is a 30% block sweeping back and forth.
    - CircularProgress: 4 stroke, positive fill on a mid-grey track.
-   - LoadingIndicator: the three-arc spinner, fg at 40%, one turn per 2.1s
+   - LoadingIndicator: the three-arc spinner, fg at 40%, one turn per 2.094s (3 rad/s)
                        (it breathes instead of turning with reduced motion).
    ========================================================================== */
 
@@ -109,7 +109,7 @@ export function CircularProgress({ value, size = 48, strokeWidth = 4, className,
 
 /**
  * Loading indicator: the ARC spinner, a ring of three arcs drawn in CSS
- * (`.md3-loading-shape`) turning once every 2.1s at a steady speed.
+ * (`.md3-loading-shape`) turning once every 2.094s (3 rad/s) at a steady speed.
  */
 export function LoadingIndicator({
     size = 48,
