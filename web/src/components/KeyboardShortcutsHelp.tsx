@@ -7,7 +7,7 @@ import {
     SHORTCUT_CATEGORY_ORDER,
 } from "@/lib/shortcuts";
 import { useI18n } from "@/contexts/I18nContext";
-import { Dialog } from "@/components/md3";
+import { Callout, Dialog } from "@/components/md3";
 
 interface KeyboardShortcutsHelpProps {
     isOpen: boolean;
@@ -17,7 +17,10 @@ interface KeyboardShortcutsHelpProps {
 /* ==========================================================================
    Shortcut list (DESIGN.md 8.8): two-part dialog, keycaps on the left and the
    description on the right. The dialog's upper part is a cream card, where
-   keycaps are black with cream text (.ar-keycap--dark).
+   keycaps are black with cream text (.ar-keycap--dark). It has no button bar,
+   so it keeps the header ×; a dim "Esc Back" line closes the list while the
+   keyboard is in use. Back (and the phone's back gesture) closes it too
+   (syncHistory).
    ========================================================================== */
 
 const KBD_CLASS = "ar-keycap ar-keycap--dark";
@@ -33,7 +36,7 @@ export default function KeyboardShortcutsHelp({ isOpen, onClose }: KeyboardShort
     })).filter((g) => g.shortcuts.length > 0);
 
     return (
-        <Dialog isOpen={isOpen} onClose={onClose} title={t("shortcuts.title")} size="md" syncHistory={false}>
+        <Dialog isOpen={isOpen} onClose={onClose} title={t("shortcuts.title")} size="md" syncHistory escHint={false}>
             <div className="space-y-6">
                 {groups.map((group) => (
                     <section key={group.category}>
@@ -75,9 +78,12 @@ export default function KeyboardShortcutsHelp({ isOpen, onClose }: KeyboardShort
                         </div>
                     </section>
                 ))}
-                <p className="border-t border-ar-line-faint pt-4 type-ar-caption text-ar-fg-muted">
-                    {t("shortcuts.footer")}
-                </p>
+                <div className="space-y-3 border-t border-ar-line-faint pt-4">
+                    <p className="type-ar-caption text-ar-fg-muted">{t("shortcuts.footer")}</p>
+                    <span data-ar-sound="UI.Sound.Button.BackExit" className="contents">
+                        <Callout keys="Esc" label={t("common.action.back")} dim tone="dark" when="keyboard" onActivate={onClose} />
+                    </span>
+                </div>
             </div>
         </Dialog>
     );

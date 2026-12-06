@@ -1,31 +1,49 @@
 "use client";
-import React, { useId } from "react";
+import React, { useEffect, useId } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion, type Transition } from "framer-motion";
 import { useI18n } from "@/contexts/I18nContext";
+import { getInputModality } from "@/lib/inputModality";
 import { arEaseStandard, md3SpatialDefault, reducedMotionFade } from "@/lib/motion";
 import { cn, withOverrides } from "./cn";
 import { Icon } from "./Icon";
-import { IconButton } from "./Button";
+import { Button, IconButton } from "./Button";
+import { Callout, KeyHint } from "./KeyHint";
+import { TitleBar } from "./TitleBar";
 import { mdClose } from "./icons";
 import { OverlayParentContext, useOverlay } from "./useOverlay";
 
 /* ==========================================================================
-   Dialog (ARC two-part dialog, DESIGN.md 8.8)
+   Dialog (ARC two-part dialog, DESIGN.md 8.8; README 10.7)
    - top segment: cream card (data-surface="card") with an ar-h3 title and
      ar-body copy, or a dark panel (`tone="panel"`) for long pick lists
    - bottom segment: the blue-black button bar (data-surface="inverse"),
-     shown when `actions` are given; it stays put while the top scrolls
+     shown when `actions` are given; it stays put while the top scrolls.
+     `equalActions` makes the buttons equal width, 24 apart (the confirm
+     dialog layout), stacked with the primary on top on narrow screens.
+     `backAction` adds a ghost "Back" button at its far left.
+   - closing: with no button bar the header carries a × button; with one the
+     bar is the way out (a Back / Cancel button), so no × by default. While
+     the keyboard is in use an "Esc Back" keycap hint shows next to the way
+     out (README 10.3, 12). Esc and Back always close (useOverlay).
+   - initial focus: `initialFocus` picks the primary action ([data-primary]),
+     the close button or a ref; otherwise the first focusable node.
    - 12px corners, segment corners only (no clipping, so button glows show);
      backdrop: 10px blur + half-strength page-color scrim (DESIGN.md 6.1)
    - widths: sm 480 · md 624 · lg 880 · xl 1200; full screen below 600px
-     when `fullscreenOnMobile` is set
+     when `fullscreenOnMobile` is set, led by the ARC title bar (back button)
    - motion: 300ms smoothstep rise from 24px below, exit mirrors at 2/3;
      reduced motion shows and hides it at once (DESIGN.md 7.2)
    ========================================================================== */
 
 export type DialogSize = "sm" | "md" | "lg" | "xl";
 export type DialogTone = "card" | "panel";
+export type DialogRole = "dialog" | "alertdialog";
+/** "primary": the action marked data-primary; "close": the close / back button; or a ref. */
+export type DialogInitialFocus = "primary" | "close" | React.RefObject<HTMLElement | null>;
+
+/** Back / close / cancel press (README 14). */
+const SOUND_BACK = "UI.Sound.Button.BackExit";
 
 const SIZE: Record<DialogSize, string> = {
     sm: "max-w-[480px]",
@@ -55,7 +73,7 @@ export interface DialogProps {
     icon?: string;
     supportingText?: React.ReactNode;
     children?: React.ReactNode;
-    /** Bottom action row, rendered in the dark button bar. */
+    /** Bottom action row, rendered in the dark button bar. Mark the primary action with data-primary. */
     actions?: React.ReactNode;
     /** Extra header actions next to the close button (non-hero dialogs). */
     headerActions?: React.ReactNode;
@@ -66,11 +84,29 @@ export interface DialogProps {
     fullscreenOnMobile?: boolean;
     /** Show a close icon button in the header. Default true when no actions are given. */
     showClose?: boolean;
+    /** Add a ghost "Back" button (with the Esc keycap while the keyboard is in use) at the far left of the button bar. */
+    backAction?: boolean;
+    /** Equal-width action buttons, 24 apart, stacked (primary on top) on narrow screens (README 10.7). */
+    equalActions?: boolean;
+    /** Show the keyboard-only "Esc Back" hint next to the header ×. Default true. */
+    escHint?: boolean;
+    /** Where focus lands when the dialog opens. Default: the first focusable node. */
+    initialFocus?: DialogInitialFocus;
+    /** "alertdialog" for confirmations that interrupt the user. Default "dialog". */
+    role?: DialogRole;
+    /** Overrides the description id; by default it points at `supportingText`. */
+    "aria-describedby"?: string;
     syncHistory?: boolean;
-    /** Close when the scrim is clicked. Default true. */
+    /** Close on Esc and when the scrim is clicked. Default true. */
     dismissible?: boolean;
     className?: string;
     bodyClassName?: string;
+}
+
+/** The first matching node that is rendered (not display:none, e.g. a header hidden on phones). */
+function firstRendered(root: HTMLElement, selector: string): HTMLElement | null {
+    const nodes = Array.from(root.querySelectorAll<HTMLElement>(selector));
+    return nodes.find((node) => node.getClientRects().length > 0 && !node.matches(":disabled")) ?? null;
 }
 
 export function Dialog({
@@ -86,6 +122,12 @@ export function Dialog({
     tone = "card",
     fullscreenOnMobile,
     showClose,
+    backAction = false,
+    equalActions = false,
+    escHint = true,
+    initialFocus,
+    role = "dialog",
+    "aria-describedby": describedByProp,
     syncHistory = true,
     dismissible = true,
     className,
@@ -93,17 +135,53 @@ export function Dialog({
 }: DialogProps) {
     const { t } = useI18n();
     const titleId = useId();
+    const descriptionId = useId();
     const reduced = useReducedMotion();
     const { mounted, close, overlayRef, overlayContext, onFocusCapture } = useOverlay(isOpen, onClose, { syncHistory, closeOnEscape: dismissible });
+
+    // Initial focus. Runs after useOverlay registered the layer (same component,
+    // earlier effect) and before its next-frame fallback, which leaves focus
+    // alone once it is inside the dialog; the opener is still restored on close.
+    useEffect(() => {
+        if (!isOpen || !mounted || !initialFocus) return;
+        const root = overlayRef.current;
+        if (!root || root.contains(document.activeElement)) return;
+        const target =
+            initialFocus === "primary"
+                ? firstRendered(root, "[data-primary]")
+                : initialFocus === "close"
+                  ? firstRendered(root, "[data-dialog-close],[data-titlebar-back]")
+                  : initialFocus.current;
+        if (!target || !root.contains(target)) return;
+        // No focus ring when the dialog was opened with a pointer (focusVisible is not in TS's DOM types yet).
+        target.focus({ preventScroll: true, ...(getInputModality() === "keyboard" ? {} : { focusVisible: false }) } as FocusOptions);
+    }, [isOpen, mounted, initialFocus, overlayRef]);
+
     if (!mounted) return null;
 
     const withClose = showClose ?? !actions;
     const centered = Boolean(icon);
     const isCard = tone === "card";
+    // Cream card: black keycaps and dark hint text; dark panel: the default hint.
+    const hintTone = isCard ? "dark" : "auto";
+    const describedBy = describedByProp ?? (supportingText ? descriptionId : undefined);
     // Segment corners: the top segment rounds its top (and its bottom when there
     // is no button bar); the bar rounds the bottom. Full-screen phones: square.
     const roundTop = fullscreenOnMobile ? "sm:rounded-t-ar-lg" : "rounded-t-ar-lg";
     const roundBottom = fullscreenOnMobile ? "sm:rounded-b-ar-lg" : "rounded-b-ar-lg";
+
+    const backButton = backAction && (
+        <Button
+            variant="elevated"
+            size="m"
+            sound={SOUND_BACK}
+            onClick={close}
+            className={cn(!equalActions && "mr-auto")}
+        >
+            {dismissible && <KeyHint combo="Esc" when="keyboard" />}
+            {t("common.action.back")}
+        </Button>
+    );
 
     return createPortal(
         <OverlayParentContext.Provider value={overlayContext}>
@@ -121,10 +199,11 @@ export function Dialog({
                     <motion.div
                         ref={overlayRef}
                         onFocusCapture={onFocusCapture}
-                        role="dialog"
+                        role={role}
                         aria-modal="true"
                         tabIndex={-1}
                         aria-labelledby={title ? titleId : undefined}
+                        aria-describedby={describedBy}
                         className={withOverrides(
                             "relative flex w-full min-w-[280px] flex-col text-ar-fg shadow-ar-overlay outline-none",
                             // Light page: the cream card gets its 1px edge (transparent on dark);
@@ -152,16 +231,17 @@ export function Dialog({
                             )}
                         >
                             {fullscreenOnMobile && (
-                                <div className="flex min-h-14 shrink-0 items-center gap-2 px-2 pt-[env(safe-area-inset-top)] sm:hidden">
-                                    {/* a full-screen dialog's top bar leads with its close button */}
-                                    <IconButton icon={mdClose} label={t("common.md3.close")} onClick={close} />
-                                    {title && (
-                                        <h2 id={titleId} className="min-w-0 flex-1 truncate type-ar-h5 text-ar-fg">
-                                            {title}
-                                        </h2>
-                                    )}
-                                    {headerActions}
-                                </div>
+                                // A full-screen dialog on a phone is a screen of its own: the ARC
+                                // title bar, led by the back button.
+                                <TitleBar
+                                    className="pt-[env(safe-area-inset-top)] sm:hidden"
+                                    title={title}
+                                    titleId={titleId}
+                                    onBack={close}
+                                    headerActions={headerActions}
+                                    escHint={dismissible && escHint}
+                                    escHintTone={hintTone}
+                                />
                             )}
                             {(title || icon || withClose || headerActions) && (
                                 <div
@@ -186,7 +266,19 @@ export function Dialog({
                                     {!centered && (headerActions || withClose) && (
                                         <div className="-mr-2 -mt-1 flex shrink-0 items-center gap-1">
                                             {headerActions}
-                                            {withClose && <IconButton icon={mdClose} label={t("common.md3.close")} onClick={close} />}
+                                            {withClose && dismissible && escHint && (
+                                                // Decorative: the × next to it is the control.
+                                                <Callout keys="Esc" label={t("common.action.back")} dim tone={hintTone} when="keyboard" className="mx-2" />
+                                            )}
+                                            {withClose && (
+                                                <IconButton
+                                                    icon={mdClose}
+                                                    label={t("common.md3.close")}
+                                                    sound={SOUND_BACK}
+                                                    data-dialog-close=""
+                                                    onClick={close}
+                                                />
+                                            )}
                                         </div>
                                     )}
                                 </div>
@@ -200,7 +292,11 @@ export function Dialog({
                                     bodyClassName,
                                 )}
                             >
-                                {supportingText && <div className="mb-4 type-ar-body text-ar-fg-subtle">{supportingText}</div>}
+                                {supportingText && (
+                                    <div id={descriptionId} className="mb-4 type-ar-body text-ar-fg-subtle">
+                                        {supportingText}
+                                    </div>
+                                )}
                                 {children}
                             </div>
                         </div>
@@ -209,7 +305,11 @@ export function Dialog({
                             <div
                                 data-surface="inverse"
                                 className={cn(
-                                    "flex shrink-0 flex-wrap items-center justify-end gap-4 bg-ar-bg text-ar-fg",
+                                    "shrink-0 bg-ar-bg text-ar-fg",
+                                    equalActions
+                                        ? // Equal columns 24 apart; phones stack them, the primary (last) on top.
+                                          "flex flex-col-reverse gap-3 sm:grid sm:auto-cols-fr sm:grid-flow-col sm:gap-[calc(24px*var(--ar-scale))] [&>*]:w-full"
+                                        : "flex flex-wrap items-center justify-end gap-4",
                                     BAR_PAD,
                                     fullscreenOnMobile && "pb-[max(1rem,env(safe-area-inset-bottom))]",
                                     // On the cream two-part card the bar meets a dark, blurred backdrop:
@@ -218,6 +318,7 @@ export function Dialog({
                                     roundBottom,
                                 )}
                             >
+                                {backButton}
                                 {actions}
                             </div>
                         )}

@@ -1,18 +1,31 @@
 "use client";
-import React, { createContext, useContext, useState, useCallback, useMemo, useSyncExternalStore } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
 import { useI18n } from "./I18nContext";
 import { useIsXlScreen } from "@/hooks/useMediaQuery";
+import { getInputModality } from "@/lib/inputModality";
+import {
+    FILTERS_OPEN_FOCUS_EVENT,
+    PREFS_RESET_EVENT,
+    listenUiEvent,
+    type FiltersOpenFocusTarget,
+} from "@/lib/uiEvents";
 
 // ============================================================================
 // Storage & Store
 // ============================================================================
 
 /**
- * The user's explicit drawer preference, remembered for the browser session.
+ * The user's explicit DOCKED drawer preference (expanded / collapsed beside the
+ * content at >= 1600px), remembered for the browser session.
  *
  * sessionStorage rather than localStorage, matching `sidebar_open` in
  * MainLayout: a collapsed filter drawer is a transient working posture ("I am
  * scrolling the grid right now"), not a durable setting.
+ *
+ * The MODAL drawer (side sheet / bottom sheet below 1600px) is never stored: it
+ * is a temporary layer the user opens on purpose (README 13, tier 4), so a
+ * reload or another page must not pop it open again (gap OVL-4).
  */
 const FILTER_DRAWER_STORAGE_KEY = "filter_drawer_open";
 const FILTER_DRAWER_EVENT = "arcr_filter_drawer_change";
@@ -74,6 +87,47 @@ function writeSessionPreference(next: boolean) {
     }
 }
 
+/** Forget the docked preference (Settings → reset local state). */
+function clearSessionPreference() {
+    memoryPreference = null;
+    hasInitializedMemory = true;
+    try {
+        sessionStorage.removeItem(FILTER_DRAWER_STORAGE_KEY);
+    } catch {
+        // Storage errors ignored.
+    }
+    if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event(FILTER_DRAWER_EVENT));
+    }
+}
+
+// ============================================================================
+// Keyboard route into the panel (gap OVL-5)
+// ============================================================================
+
+/** The drawer's id (FilterDrawer's FILTER_DRAWER_ID; a literal to avoid an import cycle). */
+const FILTER_DRAWER_SELECTOR = "#filter-drawer";
+/** Frames to wait for the panel to mount / become interactive before giving up. */
+const FOCUS_RETRY_FRAMES = 12;
+
+function isFocusable(node: HTMLElement): boolean {
+    return !node.closest("[inert]") && !node.matches(":disabled") && node.getClientRects().length > 0;
+}
+
+/** The control `target` names inside the drawer, if it is rendered and interactive. */
+function findFilterTarget(target: FiltersOpenFocusTarget): HTMLElement | null {
+    const drawer = document.querySelector<HTMLElement>(FILTER_DRAWER_SELECTOR);
+    if (!drawer) return null;
+    const search = drawer.querySelector<HTMLElement>("[data-shortcut-search]");
+    if (target === "search" && search && isFocusable(search)) return search;
+    const filters = drawer.querySelector<HTMLElement>("[data-shortcut-filters]");
+    if (!filters) return null;
+    const first = Array.from(
+        filters.querySelectorAll<HTMLElement>('a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"])'),
+    ).find(isFocusable);
+    return first ?? null;
+}
+
 // ============================================================================
 // Types
 // ============================================================================
@@ -102,6 +156,26 @@ interface QuickFilterContextValue {
     close: () => void;
     /** Toggle the drawer. */
     toggle: () => void;
+    /**
+     * Keyboard route to the filters (shortcuts s / f): open the modal drawer or
+     * expand the collapsed docked one, then focus its search field ("search")
+     * or its first control ("filters"). Never closes the drawer.
+     */
+    openAndFocus: (target: FiltersOpenFocusTarget) => void;
+    /** Number of active filters on the current page (0 when none or not reported). */
+    activeCount: number;
+    /** Secondary title-bar line for the drawer, e.g. "24 / 120". */
+    filterSubtitle: string | undefined;
+    /** Page-reported filter status (see useQuickFilter's `meta`). */
+    setFilterMeta: (meta: QuickFilterMeta | null) => void;
+}
+
+/** Optional status a page reports with its filters (additive to useQuickFilter). */
+export interface QuickFilterMeta {
+    /** Number of active filters, shown as a badge on the entry points. */
+    activeCount?: number;
+    /** Drawer subtitle, e.g. the shown / total count. */
+    subtitle?: string;
 }
 
 // ============================================================================
@@ -115,7 +189,7 @@ const QuickFilterContext = createContext<QuickFilterContextValue | null>(null);
  * state so opening or collapsing the drawer does not re-render the whole page
  * that registered the filters.
  */
-type QuickFilterRegistry = Pick<QuickFilterContextValue, "registerFilters" | "unregisterFilters">;
+type QuickFilterRegistry = Pick<QuickFilterContextValue, "registerFilters" | "unregisterFilters" | "setFilterMeta">;
 const QuickFilterRegistryContext = createContext<QuickFilterRegistry | null>(null);
 
 // ============================================================================
@@ -127,21 +201,33 @@ export function QuickFilterProvider({ children }: { children: React.ReactNode })
     const defaultFilterTitle = t("common.filter.title");
     const [filterContent, setFilterContent] = useState<React.ReactNode | null>(null);
     const [filterTitle, setFilterTitle] = useState(defaultFilterTitle);
+    const [filterMeta, setFilterMetaState] = useState<QuickFilterMeta | null>(null);
 
     // Docking state from the SSR-safe media query hook.
     const isDocked = useIsXlScreen();
+    const pathname = usePathname();
 
-    // User preference subscribed via useSyncExternalStore (SSR safe, avoids
-    // setState cascades in effects).
+    // Docked expand / collapse preference subscribed via useSyncExternalStore
+    // (SSR safe, avoids setState cascades in effects).
     const userPreference = useSyncExternalStore(
         subscribePreference,
         readSessionPreference,
         () => null
     );
 
-    // When the user has not expressed an explicit preference in this session,
-    // auto-open on wide screens ("isDocked"). Explicit preference always wins.
-    const isOpen = userPreference !== null ? userPreference : isDocked;
+    // Modal open state: in memory only, and closed again whenever the page
+    // changes or the window crosses the docking breakpoint (adjusted during
+    // render, React's pattern for state derived from a changing input).
+    const [modalOpen, setModalOpen] = useState(false);
+    const [modalScope, setModalScope] = useState({ pathname, isDocked });
+    if (modalScope.pathname !== pathname || modalScope.isDocked !== isDocked) {
+        setModalScope({ pathname, isDocked });
+        if (modalOpen) setModalOpen(false);
+    }
+
+    // Docked: an explicit preference wins, otherwise expanded. Modal: only
+    // while the user has it open.
+    const isOpen = isDocked ? (userPreference ?? true) : modalOpen;
 
     const registerFilters = useCallback((title: string, content: React.ReactNode) => {
         setFilterTitle(title);
@@ -153,19 +239,66 @@ export function QuickFilterProvider({ children }: { children: React.ReactNode })
         setFilterTitle(defaultFilterTitle);
     }, [defaultFilterTitle]);
 
-    const open = useCallback(() => {
-        writeSessionPreference(true);
+    const setFilterMeta = useCallback((meta: QuickFilterMeta | null) => {
+        setFilterMetaState((prev) => {
+            if (prev === meta) return prev;
+            if (prev && meta && prev.activeCount === meta.activeCount && prev.subtitle === meta.subtitle) return prev;
+            return meta;
+        });
     }, []);
+
+    const open = useCallback(() => {
+        if (isDocked) writeSessionPreference(true);
+        else setModalOpen(true);
+    }, [isDocked]);
 
     const close = useCallback(() => {
-        writeSessionPreference(false);
-    }, []);
+        if (isDocked) writeSessionPreference(false);
+        else setModalOpen(false);
+    }, [isDocked]);
 
     const toggle = useCallback(() => {
-        writeSessionPreference(!isOpen);
-    }, [isOpen]);
+        if (isDocked) writeSessionPreference(!isOpen);
+        else setModalOpen((prev) => !prev);
+    }, [isDocked, isOpen]);
 
     const hasFilters = filterContent !== null;
+
+    // Settings → "reset local state": forget the docked preference.
+    useEffect(() => listenUiEvent(PREFS_RESET_EVENT, clearSessionPreference), []);
+
+    // Keyboard route into the panel. The panel mounts (modal) or turns
+    // interactive (docked, collapsed → expanded) after this commit, so look for
+    // the target over the next few frames.
+    const focusFrameRef = useRef(0);
+    useEffect(() => () => cancelAnimationFrame(focusFrameRef.current), []);
+    const openAndFocus = useCallback(
+        (target: FiltersOpenFocusTarget) => {
+            if (!hasFilters) return;
+            if (!isOpen) open();
+            cancelAnimationFrame(focusFrameRef.current);
+            let frames = 0;
+            const attempt = () => {
+                const node = findFilterTarget(target);
+                if (node) {
+                    // preventScroll: the modal panel may still be sliding in from off screen.
+                    // A shortcut is keyboard input, but keep the pointer rule just in case.
+                    node.focus({ preventScroll: true, ...(getInputModality() === "keyboard" ? {} : { focusVisible: false }) } as FocusOptions);
+                    if (node instanceof HTMLInputElement) node.select();
+                    return;
+                }
+                if (++frames < FOCUS_RETRY_FRAMES) focusFrameRef.current = requestAnimationFrame(attempt);
+            };
+            focusFrameRef.current = requestAnimationFrame(attempt);
+        },
+        [hasFilters, isOpen, open],
+    );
+
+    // Fallback route used by page list shortcuts whose own root has no filters.
+    useEffect(() => listenUiEvent(FILTERS_OPEN_FOCUS_EVENT, (detail) => openAndFocus(detail?.target ?? "filters")), [openAndFocus]);
+
+    const activeCount = hasFilters ? Math.max(0, filterMeta?.activeCount ?? 0) : 0;
+    const filterSubtitle = hasFilters ? filterMeta?.subtitle : undefined;
 
     const value = useMemo<QuickFilterContextValue>(() => ({
         filterContent,
@@ -178,6 +311,10 @@ export function QuickFilterProvider({ children }: { children: React.ReactNode })
         open,
         close,
         toggle,
+        openAndFocus,
+        activeCount,
+        filterSubtitle,
+        setFilterMeta,
     }), [
         filterContent,
         hasFilters,
@@ -189,11 +326,15 @@ export function QuickFilterProvider({ children }: { children: React.ReactNode })
         open,
         close,
         toggle,
+        openAndFocus,
+        activeCount,
+        filterSubtitle,
+        setFilterMeta,
     ]);
 
     const registry = useMemo<QuickFilterRegistry>(
-        () => ({ registerFilters, unregisterFilters }),
-        [registerFilters, unregisterFilters],
+        () => ({ registerFilters, unregisterFilters, setFilterMeta }),
+        [registerFilters, unregisterFilters, setFilterMeta],
     );
 
     return (
@@ -232,11 +373,26 @@ export function useQuickFilterContext() {
  * @param title  Drawer title
  * @param content  The filter JSX to show inside the filter drawer
  * @param deps  Dependency array — content is re-registered when deps change
+ * @param meta  Optional status: `activeCount` (badge on the FAB and the
+ *              collapsed rail) and `subtitle` (drawer title bar, e.g. "24 / 120")
  */
-export function useQuickFilter(title: string, content: React.ReactNode, deps?: React.DependencyList) {
+export function useQuickFilter(title: string, content: React.ReactNode, deps?: React.DependencyList, meta?: QuickFilterMeta) {
     const registry = useContext(QuickFilterRegistryContext);
     const registerFilters = registry?.registerFilters;
     const unregisterFilters = registry?.unregisterFilters;
+    const setFilterMeta = registry?.setFilterMeta;
+    const activeCount = meta?.activeCount;
+    const subtitle = meta?.subtitle;
+
+    React.useEffect(() => {
+        if (!setFilterMeta) return;
+        setFilterMeta(activeCount === undefined && subtitle === undefined ? null : { activeCount, subtitle });
+    }, [setFilterMeta, activeCount, subtitle]);
+
+    React.useEffect(() => {
+        if (!setFilterMeta) return;
+        return () => setFilterMeta(null);
+    }, [setFilterMeta]);
 
     const effectDeps = deps
         ? [registerFilters, unregisterFilters, title, ...deps]

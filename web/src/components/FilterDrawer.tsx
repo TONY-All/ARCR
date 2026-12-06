@@ -6,11 +6,14 @@ import { stripRouteLocale } from "@/lib/localized-path";
 import { useQuickFilterContext } from "@/contexts/QuickFilterContext";
 import { useI18n } from "@/contexts/I18nContext";
 import { arEaseStandard, md3SpatialDefault, reducedMotionFade } from "@/lib/motion";
+import { getInputModality } from "@/lib/inputModality";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { Icon, IconButton, cn } from "@/components/md3";
-import { mdClose, mdFilterList, mdLeftPanelClose, mdLeftPanelOpen } from "@/components/md3/icons";
+import { useSheetDragDismiss } from "@/hooks/useSheetDragDismiss";
+import { Badge, Icon, cn } from "@/components/md3";
+import { TitleBar } from "@/components/md3/TitleBar";
+import { OverlayParentContext, useOverlay } from "@/components/md3/useOverlay";
+import { mdFilterList, mdLeftPanelClose, mdLeftPanelOpen } from "@/components/md3/icons";
 import { FilterDrawerContext } from "@/components/common/BaseFilters";
-import { isKeyboardEventComposing } from "@/lib/shortcuts";
 
 /**
  * Stable id shared by the trigger's `aria-controls` and the drawer's `id`.
@@ -41,25 +44,51 @@ interface FilterDrawerProps {
  *   navigation drawer and below the top app bar, edged by a faint 1px line on the
  *   left. The content column is pushed over by `--dual-rail-w` (see MainLayout);
  *   no scrim, no focus trap. Collapsing narrows it to `--filter-rail-w` in place.
- * - `640–1599px`: modal side sheet with a scrim, on the right edge beside the FAB
- *   that opens it (FilterTabHandle); the navigation drawer stays where it is.
- * - `< 640px`: modal bottom sheet with a drag handle (swipe down to dismiss).
+ * - `640–1599px`: modal side sheet with a scrim (blur 8, like SideSheet), on the
+ *   right edge beside the FAB that opens it (FilterTabHandle); the navigation
+ *   drawer stays where it is.
+ * - `< 640px`: modal bottom sheet with a drag handle (swipe down to dismiss,
+ *   useSheetDragDismiss). No backdrop blur on phones.
+ *
+ * Both modal presentations are a layer of the shared overlay stack
+ * (useOverlay, gap OVL-1): focus trap, scroll lock, Esc closes layer by layer
+ * (a dialog opened over the panel closes first; a search field with text
+ * clears first), and Back closes only the panel. They lead with the ARC title
+ * bar (back button, title, the page's "shown / total" subtitle, Esc hint).
+ * Docked, the pane is page furniture: it registers nothing, and its title bar
+ * keeps the collapse icon.
  */
 export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
     const { t } = useI18n();
     const pathname = usePathname();
-    const { filterContent, filterTitle, hasFilters, isOpen, isDocked, open, close } = useQuickFilterContext();
+    const { filterContent, filterTitle, filterSubtitle, activeCount, hasFilters, isOpen, isDocked, open, close } = useQuickFilterContext();
     const titleId = useId();
+    const railCountId = useId();
     const reducedMotion = useReducedMotion();
     /** Compact window (< 640px): the modal sheet is a bottom sheet. */
     const isCompact = !useMediaQuery("(min-width: 640px)", true);
+    /** Touch screens: no initial focus, so no on-screen keyboard or viewport jump. */
+    const coarsePointer = useMediaQuery("(pointer: coarse)", false);
 
-    const panelRef = useRef<HTMLDivElement>(null);
     const mountTimeRef = useRef<number>(0);
 
     // Whether the drawer is behaving modally. Docked drawers are ordinary page
     // furniture and must NOT trap focus or eat Escape.
     const isModal = Boolean(isOpen && hasFilters && !isDocked);
+
+    // The modal presentations join the shared overlay stack; docked registers nothing.
+    const {
+        close: closeModal,
+        overlayRef,
+        overlayContext,
+        onFocusCapture,
+    } = useOverlay(isModal, close, { syncHistory: true, autoFocus: !coarsePointer });
+
+    const { dragProps } = useSheetDragDismiss({
+        panelRef: overlayRef,
+        onDismiss: closeModal,
+        disabled: !isCompact || Boolean(reducedMotion),
+    });
     const shouldShow = Boolean(hasFilters && filterContent && isOpen);
     // Docked, the pane stays mounted whether open or collapsed: collapsing narrows it to a
     // rail in place, so the way back in stays beside the content instead of moving to the FAB.
@@ -86,68 +115,28 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
     }, [isModal]);
 
 
-    // Focus management, floating mode only.
+    // Focus fallback. The FAB that opened the panel unmounts while it is open,
+    // so useOverlay has no live opener to restore; the FAB mounts again on close.
+    const modalPathRef = useRef<string | null>(null);
     useEffect(() => {
-        if (!isModal) return;
-
-        // Skip autofocus on touch devices to avoid virtual keyboard / viewport jump.
-        if (typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches) {
+        if (isModal) {
+            modalPathRef.current = pathname;
             return;
         }
-
-        const panel = panelRef.current;
-
-        // One frame late: the panel is mounted by AnimatePresence in the same
-        // commit, and focusing a node mid-enter transition makes some browsers
-        // scroll the (still off-screen) panel into view.
+        const openedOn = modalPathRef.current;
+        modalPathRef.current = null;
+        // Not after a page change: the new page owns focus.
+        if (openedOn === null || openedOn !== pathname) return;
         const raf = requestAnimationFrame(() => {
-            if (!panel) return;
-            if (panel.contains(document.activeElement)) return;
-            panel.focus({ preventScroll: true });
+            const active = document.activeElement;
+            if (active && active !== document.body) return;
+            const trigger =
+                document.querySelector<HTMLElement>("[data-filter-fab]") ??
+                document.querySelector<HTMLElement>(`[aria-controls="${FILTER_DRAWER_ID}"]`);
+            trigger?.focus({ preventScroll: true, ...(getInputModality() === "keyboard" ? {} : { focusVisible: false }) } as FocusOptions);
         });
-
-        return () => {
-            cancelAnimationFrame(raf);
-            // Only reclaim focus if it is still inside the drawer we are closing.
-            const activeInPanel = panel?.contains(document.activeElement) ?? false;
-            if (!activeInPanel) return;
-            const trigger = document.querySelector<HTMLElement>(
-                `[aria-controls="${FILTER_DRAWER_ID}"]`
-            );
-            trigger?.focus({ preventScroll: true });
-        };
-    }, [isModal]);
-
-    // Escape closes, floating mode only. Registered in the capture phase so the
-    // drawer wins over page-level list shortcuts that also listen for Escape.
-    useEffect(() => {
-        if (!isModal) return;
-
-        const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key !== "Escape" || event.defaultPrevented || isKeyboardEventComposing(event)) return;
-            event.preventDefault();
-            event.stopPropagation();
-            close();
-        };
-
-        document.addEventListener("keydown", handleKeyDown, true);
-        return () => document.removeEventListener("keydown", handleKeyDown, true);
-    }, [isModal, close]);
-
-    // Background scroll lock, floating mode only.
-    useEffect(() => {
-        if (!isModal) return;
-        // Skip locking body overflow on touch devices to prevent full-page layout reflow and viewport flicker.
-        // The modal scrim and drawer content with `overscroll-contain` already prevent background scrolling natively.
-        if (typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches) {
-            return;
-        }
-        const previousOverflow = document.body.style.overflow;
-        document.body.style.overflow = "hidden";
-        return () => {
-            document.body.style.overflow = previousOverflow;
-        };
-    }, [isModal]);
+        return () => cancelAnimationFrame(raf);
+    }, [isModal, pathname]);
 
     const scrollRef = useRef<HTMLDivElement>(null);
     const restoredKeyRef = useRef<string | null>(null);
@@ -200,42 +189,49 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
             scrimPointerDownRef.current = false;
             e.preventDefault();
             e.stopPropagation();
-            close();
+            closeModal();
         }
         scrimPointerDownRef.current = false;
-    }, [close]);
+    }, [closeModal]);
 
     const resolvedTitle = filterTitle || t("common.filter.title");
+    const activeCountText = activeCount > 0 ? t("feedback.filtersActive", { count: activeCount }) : null;
 
     // Header and filter body, shared by the floating sheet and the docked pane.
     const sheet = (
-        <div ref={panelRef} tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
-            {/* Drag handle (bottom sheet only) */}
+        <div className="flex min-h-0 flex-1 flex-col">
+            {/* Drag handle (bottom sheet only): a pointer affordance, hidden from assistive tech. */}
             {isModal && (
                 <div className="flex shrink-0 cursor-grab justify-center pb-1 pt-3 active:cursor-grabbing sm:hidden" aria-hidden="true">
                     <span className="h-1 w-8 rounded-full bg-ar-line" />
                 </div>
             )}
 
-            {/* Title bar, side sheet style: close / collapse button, a 1px divider, the
-                title. The 8px inset leaves room for the button's hover glow. */}
-            <div className="flex h-[var(--ar-h-topbar)] shrink-0 items-center gap-3 border-b border-ar-line-faint pl-2 pr-5">
-                <IconButton
-                    ref={collapseRef}
-                    icon={isModal ? mdClose : mdLeftPanelClose}
-                    label={isModal ? t("common.action.close") : t("common.filter.collapse")}
-                    onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        if (isModal) close();
-                        else collapseDocked();
-                    }}
+            {/* ARC title bar. Modal: back button (closes), the "shown / total" subtitle and
+                the keyboard-only Esc hint. Docked: the collapse button in the same place. */}
+            {isModal ? (
+                <TitleBar
+                    className="border-b border-ar-line-faint"
+                    title={resolvedTitle}
+                    titleId={titleId}
+                    subtitle={filterSubtitle}
+                    onBack={closeModal}
+                    escHint
                 />
-                <span aria-hidden="true" className="h-5 w-px shrink-0 bg-ar-line" />
-                <h2 id={titleId} className="min-w-0 flex-1 truncate type-ar-h5 text-ar-fg">
-                    {resolvedTitle}
-                </h2>
-            </div>
+            ) : (
+                <TitleBar
+                    className="border-b border-ar-line-faint"
+                    title={resolvedTitle}
+                    titleId={titleId}
+                    subtitle={filterSubtitle}
+                    onBack={collapseDocked}
+                    backIcon={mdLeftPanelClose}
+                    backLabel={t("common.filter.collapse")}
+                    backVariant="standard"
+                    backSound="UI.Sound.Button.Small.Dark"
+                    backButtonRef={collapseRef}
+                />
+            )}
 
             {/* The one and only mount point for page filters. */}
             <FilterDrawerContext.Provider value={true}>
@@ -259,7 +255,9 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
                 {isModal && (
                     <motion.div
                         key="filter-drawer-scrim"
-                        className="fixed inset-0 z-[115] touch-none bg-ar-backdrop"
+                        // Medium widths: the SideSheet scrim (dim + blur 8). Phones: dim only,
+                        // so the screen keeps a single backdrop-filter layer at most.
+                        className="fixed inset-0 z-[115] touch-none bg-ar-backdrop sm:backdrop-blur-ar-options"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
@@ -277,6 +275,9 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
                 {shouldShow && isModal && (
                     <motion.aside
                         key="filter-drawer-modal"
+                        ref={overlayRef}
+                        onFocusCapture={onFocusCapture}
+                        tabIndex={-1}
                         initial={reducedMotion ? { opacity: 0 } : isCompact ? { y: "100%" } : { x: "100%" }}
                         animate={reducedMotion ? { opacity: 1 } : isCompact ? { y: 0 } : { x: 0 }}
                         exit={
@@ -287,28 +288,24 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
                                   : { x: "100%", transition: SHEET_EXIT }
                         }
                         transition={reducedMotion ? reducedMotionFade : md3SpatialDefault}
-                        drag={isCompact && !reducedMotion ? "y" : false}
-                        dragConstraints={{ top: 0, bottom: 0 }}
-                        dragElastic={{ top: 0, bottom: 0.6 }}
-                        onDragEnd={(_, info) => {
-                            if (info.offset.y > 120 || info.velocity.y > 600) close();
-                        }}
+                        {...dragProps}
                         id={FILTER_DRAWER_ID}
                         role="dialog"
-                        aria-modal={true}
+                        aria-modal="true"
                         aria-labelledby={titleId}
                         className={cn(
                             // Opaque dark panel: no backdrop blur, so the sheet costs no extra
                             // backdrop-filter layer on mobile. No overflow-hidden: the header
                             // button glows past its own box.
-                            "fixed z-[120] flex flex-col bg-ar-layer-1 text-ar-fg",
+                            "fixed z-[120] flex flex-col bg-ar-layer-1 text-ar-fg outline-none",
                             // compact: bottom sheet, top corners rounded 12, faint top edge
-                            "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-ar-lg border-t border-ar-line-faint",
+                            "inset-x-0 bottom-0 max-h-[90dvh] rounded-t-ar-lg border-t border-ar-line-faint",
                             // medium: side sheet on the right edge, 1px line on its left
                             "sm:inset-x-auto sm:bottom-0 sm:right-0 sm:top-0 sm:max-h-none sm:w-[min(var(--filter-drawer-w),calc(100vw-3.5rem))] sm:rounded-none sm:rounded-l-ar-lg sm:border-l sm:border-t-0 sm:border-ar-line",
                         )}
                     >
-                        {sheet}
+                        {/* Overlays opened from inside the panel (menus, dialogs) become its child layers. */}
+                        <OverlayParentContext.Provider value={overlayContext}>{sheet}</OverlayParentContext.Provider>
                     </motion.aside>
                 )}
             </AnimatePresence>
@@ -351,7 +348,9 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
                         aria-controls={FILTER_DRAWER_ID}
                         aria-expanded={false}
                         aria-label={t("common.filter.expand")}
+                        aria-describedby={activeCountText ? railCountId : undefined}
                         title={t("common.filter.expand")}
+                        data-ar-sound="UI.Sound.Button.Small.Dark"
                         className={cn(
                             // A rail reads like a nav item: hover changes the fill and text, no glow.
                             // The focus ring is drawn inside, clear of the pane's clip.
@@ -366,6 +365,15 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
                             <Icon path={mdLeftPanelOpen} size={24} />
                         </span>
                         <Icon path={mdFilterList} size={20} className="mt-3" />
+                        {/* Active-filter count (README 13 tier 1): a marker only, no animation. */}
+                        {activeCountText && (
+                            <>
+                                <span aria-hidden="true" className="mt-2">
+                                    <Badge value={activeCount} max={99} />
+                                </span>
+                                <span id={railCountId} className="sr-only">{activeCountText}</span>
+                            </>
+                        )}
                         <span className="mt-2 max-h-[60%] overflow-hidden type-ar-button [writing-mode:vertical-rl]">{resolvedTitle}</span>
                     </button>
                 </aside>

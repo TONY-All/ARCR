@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "@/components/md3/Dialog";
 import { Button, Chip, EmptyState, Icon, TextField, cn } from "@/components/md3";
 import { mdCheck, mdFilterAltOff, mdSearch } from "@/components/md3/icons";
 import { useI18n } from "@/contexts/I18nContext";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { announce } from "@/lib/announce";
 import { matchesSearchQuery, parseSearchQuery, type SearchFieldConfig } from "@/lib/searchQuery";
 
 export interface SelectorFilterOption {
@@ -21,6 +23,8 @@ export interface SelectorModalProps<T extends { id: number }> {
     selectedId?: number | null;
     onSelect: (item: T) => void;
     onClearSelection?: () => void;
+    /** Label of the clear action, named after its consequence (e.g. "Unequip"). Default common.action.clear. */
+    clearLabel?: string;
     getSearchTexts: (item: T) => (string | undefined | null)[];
     getSearchFields?: (item: T) => Record<string, number | number[] | Date | string | undefined>;
     searchFieldsConfig?: SearchFieldConfig[];
@@ -35,12 +39,19 @@ export interface SelectorModalProps<T extends { id: number }> {
    side padding (Dialog's PAD_X) and pad back in. */
 const STICKY_BLEED = "-mx-5 px-5 sm:-mx-[calc(40px*var(--ar-scale))] sm:px-[calc(40px*var(--ar-scale))]";
 
+/** Debounce channel for the result count, shared by every picker. */
+const RESULTS_ANNOUNCE_KEY = "selector-results";
+
 /**
  * Universal searchable & filterable item picker modal for builders, comparators, and planners.
  * A two-part Dialog with a dark top (DESIGN.md 8.8): pinned search and filters
  * over a scrolling list of rows, and a button bar with the result count and
  * the clear action. Shares the global Dialog / useOverlay stack (Escape, focus
  * trap, and History Back).
+ *
+ * On fine pointers the search field takes focus when the picker opens (on
+ * touch screens it does not, so no keyboard pops up and the view does not
+ * jump). Result-count changes are announced once the typing settles.
  */
 export default function SelectorModal<T extends { id: number }>({
     isOpen,
@@ -51,6 +62,7 @@ export default function SelectorModal<T extends { id: number }>({
     selectedId,
     onSelect,
     onClearSelection,
+    clearLabel,
     getSearchTexts,
     getSearchFields,
     searchFieldsConfig,
@@ -87,6 +99,28 @@ export default function SelectorModal<T extends { id: number }>({
 
     const hasActiveFilters = queryText.trim().length > 0 || activeFilter !== "all";
 
+    const searchRef = useRef<HTMLInputElement>(null);
+    const finePointer = useMediaQuery("(pointer: fine)", false);
+
+    // Announce the count when the filters change it, not when the picker opens.
+    const shownCount = filteredItems.length;
+    const totalCount = items.length;
+    const lastCountRef = useRef<string | null>(null);
+    useEffect(() => {
+        const key = `${shownCount}/${totalCount}`;
+        if (!isOpen) {
+            lastCountRef.current = null;
+            return;
+        }
+        if (lastCountRef.current !== null && lastCountRef.current !== key) {
+            announce(t("feedback.resultsCount", { shown: shownCount, total: totalCount }), "polite", {
+                key: RESULTS_ANNOUNCE_KEY,
+                debounceMs: 500,
+            });
+        }
+        lastCountRef.current = key;
+    }, [isOpen, shownCount, totalCount, t]);
+
     const resetFilters = () => {
         setQueryText("");
         setActiveFilter("all");
@@ -101,7 +135,7 @@ export default function SelectorModal<T extends { id: number }>({
                 onClose();
             }}
         >
-            {t("common.action.clear")}
+            {clearLabel ?? t("common.action.clear")}
         </Button>
     ) : null;
 
@@ -113,12 +147,16 @@ export default function SelectorModal<T extends { id: number }>({
             supportingText={subtitle}
             size={size}
             tone="panel"
+            // A picker's button bar holds the count and the clear action, not a way
+            // out, so it keeps the header × (and its keyboard-only Esc hint).
             showClose
+            initialFocus={finePointer ? searchRef : undefined}
             fullscreenOnMobile={size === "lg" || size === "xl"}
             bodyClassName="pt-0"
             actions={
                 <>
-                    <span className="mr-auto min-w-0 type-ar-caption text-ar-fg-muted tabular-nums" aria-live="polite">
+                    {/* Spoken through announce() (debounced), not a live region of its own. */}
+                    <span className="mr-auto min-w-0 type-ar-caption text-ar-fg-muted tabular-nums">
                         {t("common.filter.showingCount", {
                             filtered: filteredItems.length,
                             total: items.length,
@@ -131,6 +169,7 @@ export default function SelectorModal<T extends { id: number }>({
             {/* Search and filters stay pinned to the top of the scrolling list. */}
             <div className={cn("sticky top-0 z-10 space-y-3 border-b border-ar-line-faint bg-ar-layer-1 pb-4 pt-4", STICKY_BLEED)}>
                 <TextField
+                    ref={searchRef}
                     variant="outlined"
                     type="search"
                     icon={mdSearch}

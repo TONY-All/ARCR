@@ -2,7 +2,10 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { usePathname } from "next/navigation";
 import { useI18n } from "@/contexts/I18nContext";
+import { announce } from "@/lib/announce";
+import { getInputModality } from "@/lib/inputModality";
 import { isKeyboardEventComposing } from "@/lib/shortcuts";
+import { dispatchUiEvent, LIST_RETURN_FOCUS_EVENT } from "@/lib/uiEvents";
 import { Icon } from "@/components/md3/Icon";
 import { cn, withOverrides } from "@/components/md3/cn";
 import { mdFilterList, mdKeyboardArrowDown, mdRestartAlt, mdSearch, mdArrowDownward, mdCheck, mdClose } from "@/components/md3/icons";
@@ -112,13 +115,27 @@ function FilterSearchInput({ value, onChange, placeholder }: FilterSearchInputPr
             e.stopPropagation();
             return;
         }
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        // Inside a modal layer (the floating filter drawer) the list is behind the
+        // scrim: Esc on an empty field keeps bubbling to useOverlay and closes the
+        // layer, and ↓ stays a caret key.
+        const inModal = Boolean(e.currentTarget.closest('[aria-modal="true"]'));
         if (e.key === "Escape") {
             if (localValue) {
+                // First Esc: clear the query.
                 e.preventDefault();
                 e.stopPropagation();
                 setLocalValue("");
                 onChange("");
+            } else if (!inModal) {
+                // Second Esc (docked / inline): back to the result list (README 12).
+                e.preventDefault();
+                e.currentTarget.blur();
+                dispatchUiEvent(LIST_RETURN_FOCUS_EVENT, { target: "current" });
             }
+        } else if (e.key === "ArrowDown" && !inModal) {
+            e.preventDefault();
+            dispatchUiEvent(LIST_RETURN_FOCUS_EVENT, { target: "first" });
         }
     }, [localValue, onChange]);
 
@@ -208,6 +225,13 @@ function FilterGroupLabel({ children, className }: { children: React.ReactNode; 
 
 export const FilterDrawerContext = React.createContext<boolean>(false);
 
+/**
+ * Debounce channel for spoken result counts. Pages that also announce their
+ * count (while the drawer is closed) should use the same key, so one change is
+ * read once.
+ */
+export const RESULTS_ANNOUNCE_KEY = "filter-results";
+
 // ============================================================================
 // Component
 // ============================================================================
@@ -241,6 +265,39 @@ export default function BaseFilters({
     const STORAGE_KEY = `filters_collapsed:${pathname}`;
     const [mobileCollapsed, setMobileCollapsed] = useState(true);
     const [showSearchHelp, setShowSearchHelp] = useState(false);
+    const rootRef = useRef<HTMLDivElement>(null);
+
+    // Result counts are spoken once the filters settle (README 13: filtering is
+    // quiet, so no snackbar), never on mount (e.g. when the drawer opens).
+    const lastCountRef = useRef<string | null>(null);
+    useEffect(() => {
+        const key = `${filteredCount}/${totalCount}`;
+        if (lastCountRef.current !== null && lastCountRef.current !== key && totalCount > 0) {
+            announce(t("feedback.resultsCount", { shown: filteredCount, total: totalCount }), "polite", {
+                key: RESULTS_ANNOUNCE_KEY,
+                debounceMs: 500,
+            });
+        }
+        lastCountRef.current = key;
+    }, [filteredCount, totalCount, t]);
+
+    // The reset buttons only render while filters are active, so pressing one
+    // removes it from under the focus: hand focus to the search field (or the
+    // first control left in this panel) instead of letting it drop to <body>.
+    const handleReset = useCallback(() => {
+        onReset?.();
+        // Not on touch screens: focusing the search field would pop the keyboard up.
+        if (getInputModality() === "touch") return;
+        requestAnimationFrame(() => {
+            const root = rootRef.current;
+            const active = document.activeElement;
+            if (!root || (active && active !== document.body)) return;
+            const target =
+                root.querySelector<HTMLElement>("[data-shortcut-search]") ??
+                root.querySelector<HTMLElement>('button:not(:disabled),input:not(:disabled),select,textarea,a[href],[tabindex]:not([tabindex="-1"])');
+            target?.focus({ preventScroll: true });
+        });
+    }, [onReset]);
 
     useEffect(() => {
         if (resolvedVariant !== "card") return;
@@ -281,7 +338,7 @@ export default function BaseFilters({
                         // Text button (DESIGN.md 8.1): muted, fg on hover, no glow.
                         <button
                             type="button"
-                            onClick={onReset}
+                            onClick={handleReset}
                             className="focus-ring -mr-3 h-[var(--ar-h-compact)] cursor-pointer rounded-ar-pill px-3 type-ar-button text-ar-fg-muted transition-colors duration-ar-micro ease-ar-standard hover:text-ar-fg"
                         >
                             {t("common.filter.reset")}
@@ -378,7 +435,9 @@ export default function BaseFilters({
                 // Outlined button (DESIGN.md 8.1): transparent, 1px line, fg text, glow on hover.
                 <button
                     type="button"
-                    onClick={onReset}
+                    onClick={handleReset}
+                    data-ar-sound="UI.Sound.Button.Small.Dark"
+                    data-ar-hover-sound="UI.Sound.Button.Highlight"
                     className="ar-glow ar-glow-pill focus-ring flex h-[var(--ar-h-button)] w-full cursor-pointer items-center justify-center gap-2 rounded-ar-pill border border-ar-line type-ar-button text-ar-fg transition-[filter] duration-100 ease-ar-standard active:brightness-[0.85]"
                 >
                     <Icon path={mdRestartAlt} size={20} />
@@ -392,7 +451,7 @@ export default function BaseFilters({
     // 1. Plain flat variant (Used seamlessly inside FilterDrawer without nested card container)
     if (resolvedVariant === "plain") {
         return (
-            <div data-shortcut-filters="true" className="w-full">
+            <div ref={rootRef} data-shortcut-filters="true" className="w-full">
                 {filterControls}
             </div>
         );
@@ -402,7 +461,7 @@ export default function BaseFilters({
     // Outlined dark panel (DESIGN.md 8.2): layer-1 fill, 1px line, 12px corners. No
     // overflow-hidden, so the chips inside keep their hover glow.
     return (
-        <div data-shortcut-filters="true" className="rounded-ar-lg border border-ar-line bg-ar-layer-1 text-ar-fg">
+        <div ref={rootRef} data-shortcut-filters="true" className="rounded-ar-lg border border-ar-line bg-ar-layer-1 text-ar-fg">
             {/* Header — clickable on mobile to toggle collapse */}
             <div
                 className="flex cursor-pointer select-none items-center justify-between gap-2 px-5 py-4 lg:cursor-default"

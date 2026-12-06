@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Icon, IconButton, cn } from "@/components/md3";
-import { useOverlay } from "@/components/md3/useOverlay";
+import { Callout, Icon, IconButton, cn } from "@/components/md3";
+import { OverlayParentContext, useOverlay } from "@/components/md3/useOverlay";
 import { mdArrowForward, mdClose, mdHome, mdSearch } from "@/components/md3/icons";
 import { useI18n } from "@/contexts/I18nContext";
 import { useTheme } from "@/contexts/ThemeContext";
@@ -12,7 +13,7 @@ import { localizePath } from "@/lib/localized-path";
 import { arEaseStandard, arTween, reducedMotionFade } from "@/lib/motion";
 import { ALL_NAV_ITEMS, NAV_GROUP_LABEL_KEYS, NAV_ITEM_DESCRIPTION_KEYS, NAV_ITEM_LABEL_KEYS } from "@/lib/navigation";
 import { SAMPLE_CATALOG_ITEMS } from "@/lib/sample-catalog";
-import { formatShortcutComboForDisplay, isKeyboardEventComposing } from "@/lib/shortcuts";
+import { clampIndex, isKeyboardEventComposing } from "@/lib/shortcuts";
 
 interface CommandPaletteProps {
     isOpen: boolean;
@@ -43,12 +44,30 @@ function wildcardToRegex(pattern: string): RegExp | null {
     }
 }
 
+/** Back / close press (README 14). */
+const SOUND_BACK = "UI.Sound.Button.BackExit";
+
+/**
+ * Global command palette (⌘K). Portalled to <body> at the dialog layer
+ * (z-200), so opened over another overlay it stacks above it, in open order,
+ * like every other useOverlay layer (gap OVL-8).
+ *
+ * The search field is an ARIA combobox driving a listbox of options (gap
+ * KB-8): ↑ / ↓ move the active option and stop at the ends (README 12), the
+ * active option is scrolled into view and announced through
+ * aria-activedescendant, Enter opens it. Options are not tab stops; the
+ * pointer only moves the highlight when it actually moves (pointermove), so a
+ * list scrolling under a resting mouse does not steal the keyboard highlight.
+ */
 export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
     const { locale, routeLocale, t } = useI18n();
     const { isShowSpoiler } = useTheme();
     const router = useRouter();
     const reduced = useReducedMotion();
-    const { overlayRef } = useOverlay(isOpen, onClose, { syncHistory: false });
+    const { mounted, overlayRef, overlayContext, onFocusCapture } = useOverlay(isOpen, onClose, { syncHistory: false });
+    const listboxId = useId();
+    const optionIdPrefix = useId();
+    const optionId = (index: number) => `${optionIdPrefix}-option-${index}`;
 
     const inputRef = useRef<HTMLInputElement>(null);
     const isComposingRef = useRef(false);
@@ -120,14 +139,29 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
 
     const safeActiveIndex = filteredResults.length === 0
         ? -1
-        : Math.min(activeIndex, filteredResults.length - 1);
+        : clampIndex(activeIndex, filteredResults.length);
+
+    // Keep the active option visible while the keyboard walks the list.
+    useEffect(() => {
+        if (!isOpen || safeActiveIndex < 0) return;
+        document.getElementById(optionId(safeActiveIndex))?.scrollIntoView({ block: "nearest" });
+        // optionId only depends on a stable useId prefix.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isOpen, safeActiveIndex]);
 
     const openResult = (item: PaletteResult) => {
+        // Close first, then navigate (gap OVL-3). Opened over a history-synced
+        // overlay (e.g. an item detail), the current entry is that overlay's
+        // own: replace it, so Back from the new page returns to the page under
+        // the overlay in one step. Otherwise push as usual.
+        const overOverlayEntry = typeof window !== "undefined" && window.history.state?.modalToken != null;
         onClose();
         const [pathname, searchPart] = item.href.split("?");
         const localized = localizePath(pathname, routeLocale);
         const withSlash = localized === "/" ? "/" : localized.endsWith("/") ? localized : `${localized}/`;
-        router.push(searchPart ? `${withSlash}?${searchPart}` : withSlash);
+        const target = searchPart ? `${withSlash}?${searchPart}` : withSlash;
+        if (overOverlayEntry) router.replace(target);
+        else router.push(target);
     };
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -139,15 +173,16 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
             return;
         }
 
+        // Arrows stop at the first and last option (README 12: no wrapping).
         if (e.key === "ArrowDown") {
             e.preventDefault();
             if (filteredResults.length > 0) {
-                setActiveIndex((prev) => (prev + 1) % filteredResults.length);
+                setActiveIndex(clampIndex(safeActiveIndex + 1, filteredResults.length));
             }
         } else if (e.key === "ArrowUp") {
             e.preventDefault();
             if (filteredResults.length > 0) {
-                setActiveIndex((prev) => (prev - 1 + filteredResults.length) % filteredResults.length);
+                setActiveIndex(clampIndex(safeActiveIndex - 1, filteredResults.length));
             }
         } else if (e.key === "Enter") {
             if (safeActiveIndex >= 0 && filteredResults[safeActiveIndex]) {
@@ -161,21 +196,29 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
     const entryResults = filteredResults.filter((r) => r.section === "entries");
 
     /* One result row: 44 high, glow on hover, the keyboard-highlighted row on
-       layer 4 with an amber bar on its leading edge (DESIGN.md 8.8). */
+       layer 4 with an amber bar on its leading edge (DESIGN.md 8.8). An ARIA
+       option, not a button: focus stays in the search field. */
     const renderResult = (item: PaletteResult) => {
         const idx = filteredResults.indexOf(item);
         const active = idx === safeActiveIndex;
         return (
-            <button
+            <div
                 key={item.id}
-                type="button"
-                onMouseEnter={() => setActiveIndex(idx)}
+                id={optionId(idx)}
+                role="option"
+                aria-selected={active}
+                onPointerMove={() => {
+                    if (idx !== safeActiveIndex) setActiveIndex(idx);
+                }}
+                // Keep focus (and the caret) in the search field.
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => openResult(item)}
                 data-active={active || undefined}
+                data-ar-sound="UI.Sound.Button.Small"
+                data-ar-hover-sound="UI.Sound.Button.Highlight"
                 className={cn(
-                    "ar-glow flex min-h-[var(--ar-h-row)] w-full cursor-pointer items-center justify-between gap-3 rounded-ar-md py-1.5 pl-4 pr-3 text-left",
+                    "ar-glow relative flex min-h-[var(--ar-h-row)] w-full cursor-pointer items-center justify-between gap-3 rounded-ar-md py-1.5 pl-4 pr-3 text-left",
                     "transition-colors duration-ar-micro ease-ar-standard",
-                    "focus-visible:outline-2 focus-visible:outline-ar-fg",
                     "before:pointer-events-none before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-ar-complementary before:opacity-0",
                     active ? "bg-ar-layer-4 text-ar-fg before:opacity-100" : "text-ar-fg",
                 )}
@@ -226,21 +269,28 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
                     )}
                 </div>
                 <span className="ar-glow-fx" aria-hidden="true" />
-            </button>
+            </div>
         );
     };
 
-    const renderSection = (label: string, items: PaletteResult[]) => (
-        <div>
-            <div className="px-4 pb-2 type-ar-h6 text-ar-fg-muted">{label}</div>
-            <div className="space-y-1">{items.map(renderResult)}</div>
-        </div>
-    );
+    const renderSection = (section: PaletteResult["section"], label: string, items: PaletteResult[]) => {
+        const labelId = `${listboxId}-${section}`;
+        return (
+            <div role="group" aria-labelledby={labelId}>
+                <div id={labelId} className="px-4 pb-2 type-ar-h6 text-ar-fg-muted">{label}</div>
+                <div role="presentation" className="space-y-1">{items.map(renderResult)}</div>
+            </div>
+        );
+    };
 
-    return (
+    if (!mounted) return null;
+
+    return createPortal(
+        <OverlayParentContext.Provider value={overlayContext}>
         <AnimatePresence>
             {isOpen && (
-                <div className="fixed inset-0 z-[80] flex items-start justify-center p-3 pt-[10vh] sm:p-6 sm:pt-[15vh]">
+                // The dialog layer (z-200), portalled in open order like Dialog / Sheet.
+                <div className="fixed inset-0 z-[200] isolate flex items-start justify-center p-3 pt-[10vh] sm:p-6 sm:pt-[15vh]">
                     <motion.div
                         aria-hidden="true"
                         initial={{ opacity: 0 }}
@@ -256,6 +306,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
                     />
                     <motion.div
                         ref={overlayRef}
+                        onFocusCapture={onFocusCapture}
                         role="dialog"
                         aria-modal="true"
                         aria-label={t("layout.nav.search")}
@@ -281,6 +332,12 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
                             <input
                                 ref={inputRef}
                                 type="text"
+                                role="combobox"
+                                aria-label={t("layout.nav.search")}
+                                aria-expanded={filteredResults.length > 0}
+                                aria-controls={listboxId}
+                                aria-autocomplete="list"
+                                aria-activedescendant={safeActiveIndex >= 0 ? optionId(safeActiveIndex) : undefined}
                                 value={query}
                                 onCompositionStart={() => {
                                     isComposingRef.current = true;
@@ -319,6 +376,7 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
                             <IconButton
                                 icon={mdClose}
                                 label={t("common.action.close")}
+                                sound={SOUND_BACK}
                                 onClick={onClose}
                             />
                         </div>
@@ -327,45 +385,41 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
                         <div className="flex min-h-0 flex-col rounded-ar-lg border border-ar-line-faint bg-ar-layer-1 shadow-ar-overlay">
                             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
                                 {filteredResults.length === 0 ? (
-                                    <div className="py-12 text-center type-ar-details text-ar-fg-muted">
+                                    <div role="status" className="py-12 text-center type-ar-details text-ar-fg-muted">
                                         {t("commandPalette.empty")}
                                     </div>
-                                ) : (
-                                    <div className="space-y-4 py-2">
-                                        {pageResults.length > 0 && renderSection(t("commandPalette.sections.pages"), pageResults)}
-                                        {entryResults.length > 0 && renderSection(t("commandPalette.sections.entries"), entryResults)}
-                                    </div>
-                                )}
+                                ) : null}
+                                {/* Always mounted, so the combobox's aria-controls has a target. */}
+                                <div
+                                    id={listboxId}
+                                    role="listbox"
+                                    aria-label={t("commandPalette.resultsLabel")}
+                                    className={cn("space-y-4 py-2", filteredResults.length === 0 && "hidden")}
+                                >
+                                    {pageResults.length > 0 && renderSection("pages", t("commandPalette.sections.pages"), pageResults)}
+                                    {entryResults.length > 0 && renderSection("entries", t("commandPalette.sections.entries"), entryResults)}
+                                </div>
                             </div>
 
-                            {/* Footer keycap legend */}
-                            <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-ar-line-faint px-4 py-2.5 type-ar-caption text-ar-fg-muted">
-                                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                                    <span className="inline-flex items-center gap-1.5">
-                                        <kbd className="ar-keycap">↑</kbd>
-                                        <kbd className="ar-keycap">↓</kbd>
-                                        {t("commandPalette.footer.navigate")}
-                                    </span>
-                                    <span className="inline-flex items-center gap-1.5">
-                                        <kbd className="ar-keycap">↵</kbd>
-                                        {t("commandPalette.footer.open")}
-                                    </span>
-                                    <span className="inline-flex items-center gap-1.5">
-                                        {formatShortcutComboForDisplay("mod+q")[0].map((keyLabel) => (
-                                            <kbd key={keyLabel} className="ar-keycap">{keyLabel}</kbd>
-                                        ))}
-                                        {t("commandPalette.footer.wildcard")}
-                                    </span>
+                            {/* Footer key hints (README 10.4 callout list: 30 apart, dimmed), shown only
+                                while the keyboard is in use. Decorative: every action has its own control. */}
+                            <div
+                                data-hint="keyboard"
+                                className="ar-callout-list shrink-0 justify-between border-t border-ar-line-faint px-4 py-2.5"
+                            >
+                                <div className="ar-callout-list">
+                                    <Callout keys={["ArrowUp", "ArrowDown"]} label={t("commandPalette.footer.navigate")} dim />
+                                    <Callout keys="Enter" label={t("commandPalette.footer.open")} dim />
+                                    <Callout keys="Mod+Q" label={t("commandPalette.footer.wildcard")} dim />
                                 </div>
-                                <span className="inline-flex items-center gap-1.5">
-                                    <kbd className="ar-keycap">Esc</kbd>
-                                    {t("commandPalette.footer.close")}
-                                </span>
+                                <Callout keys="Esc" label={t("commandPalette.footer.close")} dim />
                             </div>
                         </div>
                     </motion.div>
                 </div>
             )}
         </AnimatePresence>
+        </OverlayParentContext.Provider>,
+        document.body,
     );
 }
