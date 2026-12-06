@@ -23,6 +23,11 @@ export interface SwitchProps extends Omit<React.InputHTMLAttributes<HTMLInputEle
     description?: React.ReactNode;
     /** Put the switch on the leading edge instead of trailing (default trailing, M3 list style). */
     leading?: boolean;
+    /**
+     * Draw the 2px focus ring around the track (default true). Hosts that ring
+     * the whole row instead (OptionRow) turn it off so focus shows once.
+     */
+    focusRing?: boolean;
 }
 
 /* The game's 52×32 track with a 22 knob 5 from its ends, times the scale
@@ -31,7 +36,7 @@ const SWITCH_TRACK = "h-[calc(32px*var(--ar-scale))] w-[calc(52px*var(--ar-scale
 const SWITCH_KNOB = "left-[calc(5px*var(--ar-scale))] size-[calc(22px*var(--ar-scale))]";
 const SWITCH_KNOB_ON = "translate-x-[calc(20px*var(--ar-scale))]";
 
-export function Switch({ checked, onCheckedChange, icons = true, label, description, leading, className, disabled, id, ...rest }: SwitchProps) {
+export function Switch({ checked, onCheckedChange, icons = true, label, description, leading, focusRing = true, className, disabled, id, ...rest }: SwitchProps) {
     const autoId = useId();
     const inputId = id ?? `sw-${autoId}`;
     const control = (
@@ -53,12 +58,14 @@ export function Switch({ checked, onCheckedChange, icons = true, label, descript
                 className={cn(
                     "absolute inset-0 rounded-ar-pill transition-colors duration-100 ease-linear",
                     checked ? "bg-ar-switch-on" : "bg-ar-control",
-                    "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ar-fg",
+                    focusRing && "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ar-fg",
                     disabled && "opacity-40",
                 )}
             />
             {/* Knob: blue-black on the lit track, cream on the dark one (inverted in light
-                mode); the ✕ / ✓ is cut out of it in the track color. */}
+                mode); the ✕ / ✓ is cut out of it in the track color. Both glyphs are
+                stacked and cross-fade over 0.1s linear (README 10.8, .ar-switch-icons;
+                instant under reduced motion). */}
             <span
                 aria-hidden
                 className={cn(
@@ -69,7 +76,12 @@ export function Switch({ checked, onCheckedChange, icons = true, label, descript
                     disabled && "opacity-40",
                 )}
             >
-                {icons && <Icon path={checked ? mdCheck : mdClose} size={14} className="size-[calc(16px*var(--ar-scale))]" />}
+                {icons && (
+                    <span className="ar-switch-icons" data-checked={checked ? "true" : "false"}>
+                        <Icon path={mdClose} size={14} className="ar-switch-icon ar-switch-icon--off size-[calc(16px*var(--ar-scale))]" />
+                        <Icon path={mdCheck} size={14} className="ar-switch-icon ar-switch-icon--on size-[calc(16px*var(--ar-scale))]" />
+                    </span>
+                )}
             </span>
         </span>
     );

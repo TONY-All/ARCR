@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import BrandLogo from "@/components/common/BrandLogo";
 import MainLayout from "@/components/MainLayout";
 import {
@@ -8,12 +8,16 @@ import {
     Button,
     Card,
     Dialog,
+    HoldButton,
     Icon,
     IconButton,
     PageContainer,
     SectionCard,
     Switch,
+    useSnackbar,
 } from "@/components/md3";
+import { ConfirmDialog } from "@/components/md3/ConfirmDialog";
+import { arEnter } from "@/components/md3/Patterns";
 import {
     mdArrowDownward,
     mdArrowForward,
@@ -23,11 +27,13 @@ import {
     mdInfo,
     mdLayers,
     mdPalette,
-    mdRestartAlt,
     mdTune,
 } from "@/components/md3/icons";
 import { useI18n } from "@/contexts/I18nContext";
+import { HOME_SECTIONS_STORAGE_KEY } from "@/contexts/ThemeContext";
+import { announce } from "@/lib/announce";
 import { ALL_NAV_ITEMS, NAV_GROUP_LABEL_KEYS, NAV_ITEM_DESCRIPTION_KEYS, NAV_ITEM_LABEL_KEYS } from "@/lib/navigation";
+import { PREFS_RESET_EVENT, listenUiEvent } from "@/lib/uiEvents";
 
 type HomeSectionId = "modules" | "architecture" | "status";
 
@@ -36,13 +42,20 @@ interface HomeSectionPref {
     visible: boolean;
 }
 
-const HOME_SECTIONS_STORAGE_KEY = "arcr_home_sections_v1";
-
 const DEFAULT_SECTIONS: HomeSectionPref[] = [
     { id: "modules", visible: true },
     { id: "architecture", visible: true },
     { id: "status", visible: true },
 ];
+
+function isDefaultLayout(sections: HomeSectionPref[]): boolean {
+    return (
+        sections.length === DEFAULT_SECTIONS.length &&
+        sections.every((s, i) => s.id === DEFAULT_SECTIONS[i].id && s.visible === DEFAULT_SECTIONS[i].visible)
+    );
+}
+
+type MoveDirection = "up" | "down";
 
 /* ==========================================================================
    Hero backdrop (DESIGN.md 9.2): pure CSS, no artwork. A faint 32px grid on
@@ -76,22 +89,14 @@ const HERO_BAND_WASH_STYLE: React.CSSProperties = {
     maskImage: "linear-gradient(to bottom, transparent, #000 20%, transparent 85%)",
 };
 
-/** Staggered entrance (DESIGN.md 7.2): 50ms apart, at most six steps. */
-function enter(step: number): { className: string; style: React.CSSProperties } {
-    return {
-        className: "animate-fade-in",
-        style: { animationDelay: `${Math.min(step, 5) * 50}ms`, animationFillMode: "both" },
-    };
-}
-
-/** Static form of the new-content mark: amber dot inside an open arc. */
+/**
+ * Reserved (not yet available) module: the grey hollow ring the sidebar uses
+ * for the same state. Amber dots stay reserved for genuinely new content.
+ */
 function ReservedMark({ label }: { label: string }) {
     return (
         <span className="inline-flex shrink-0 items-center gap-1.5 type-ar-caption uppercase text-ar-fg-muted">
-            <span aria-hidden="true" className="relative inline-flex size-4 items-center justify-center">
-                <span className="size-1.5 rounded-full bg-ar-complementary" />
-                <span className="absolute inset-0.5 rounded-full border-[1.5px] border-ar-complementary border-b-transparent border-l-transparent" />
-            </span>
+            <span aria-hidden="true" className="size-2 rounded-full ring-[1.5px] ring-inset ring-ar-fg-muted" />
             {label}
         </span>
     );
@@ -115,8 +120,16 @@ function SectionHeading({ id, index, title, subtitle }: { id: string; index: num
 
 export default function HomeClient() {
     const { t } = useI18n();
+    const snackbar = useSnackbar();
     const [sections, setSections] = useState<HomeSectionPref[]>(DEFAULT_SECTIONS);
     const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
+    const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
+    /** Keeps "reset layout" enabled right after a reset so focus stays on it; cleared on blur. */
+    const [resetLatched, setResetLatched] = useState(false);
+    /** Move buttons by `${sectionId}:${direction}`, for focus after a reorder. */
+    const moveButtons = useRef(new Map<string, HTMLButtonElement>());
+    /** The row and direction just moved; focus follows it after the commit. */
+    const pendingMoveFocus = useRef<{ id: HomeSectionId; direction: MoveDirection } | null>(null);
 
     useEffect(() => {
         try {
@@ -130,6 +143,21 @@ export default function HomeClient() {
             // ignore
         }
     }, []);
+
+    // Settings "reset local state" already removed the stored layout; follow it here.
+    useEffect(() => listenUiEvent(PREFS_RESET_EVENT, () => setSections(DEFAULT_SECTIONS)), []);
+
+    // After a reorder, keep focus on the moved row: its same-direction button, or
+    // the opposite one once it reached the end (the disabled one cannot hold focus).
+    useEffect(() => {
+        const pending = pendingMoveFocus.current;
+        if (!pending) return;
+        pendingMoveFocus.current = null;
+        const opposite: MoveDirection = pending.direction === "up" ? "down" : "up";
+        const same = moveButtons.current.get(`${pending.id}:${pending.direction}`);
+        const target = same && !same.disabled ? same : moveButtons.current.get(`${pending.id}:${opposite}`);
+        target?.focus({ preventScroll: true });
+    }, [sections]);
 
     const updateSections = (next: HomeSectionPref[]) => {
         setSections(next);
@@ -146,7 +174,30 @@ export default function HomeClient() {
         const copy = [...sections];
         const [item] = copy.splice(index, 1);
         copy.splice(target, 0, item);
+        pendingMoveFocus.current = { id: item.id, direction: delta < 0 ? "up" : "down" };
         updateSections(copy);
+        announce(t("feedback.sectionMoved", { name: t(`home.sections.${item.id}.title`), index: target + 1 }));
+    };
+
+    /** Back to the default layout: drop the stored key (nothing left to reset) and report it. */
+    const resetLayout = () => {
+        setSections(DEFAULT_SECTIONS);
+        try {
+            localStorage.removeItem(HOME_SECTIONS_STORAGE_KEY);
+        } catch {
+            // ignore
+        }
+        setResetLatched(true);
+        snackbar.show({
+            key: "home-layout-reset",
+            label: t("home.customize.title"),
+            title: t("feedback.layoutReset"),
+        });
+    };
+
+    const setMoveButton = (key: string) => (node: HTMLButtonElement | null) => {
+        if (node) moveButtons.current.set(key, node);
+        else moveButtons.current.delete(key);
     };
 
     const toggleSection = (id: HomeSectionId, visible: boolean) => {
@@ -154,7 +205,7 @@ export default function HomeClient() {
     };
 
     const renderSection = (id: HomeSectionId, order: number) => {
-        const motion = enter(order + 3);
+        const motion = arEnter(order + 3);
         switch (id) {
             case "modules":
                 return (
@@ -308,22 +359,22 @@ export default function HomeClient() {
                         </div>
 
                         <div className="max-w-3xl space-y-5">
-                            <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${enter(0).className}`} style={enter(0).style}>
+                            <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 ${arEnter(0).className}`} style={arEnter(0).style}>
                                 <BrandLogo className="h-7 w-auto text-ar-fg sm:h-9" />
                                 <span className="font-mono text-[length:var(--ar-text-caption)] font-bold uppercase text-ar-accent-text">
                                     ARCR.cc · Base v0.1
                                 </span>
                             </div>
 
-                            <h1 id="home-hero-title" className={`type-ar-h1 text-ar-fg ${enter(1).className}`} style={enter(1).style}>
+                            <h1 id="home-hero-title" className={`type-ar-h1 text-ar-fg ${arEnter(1).className}`} style={arEnter(1).style}>
                                 {t("home.hero.subtitle")}
                             </h1>
 
-                            <p className={`max-w-2xl type-ar-body text-ar-fg-subtle ${enter(2).className}`} style={enter(2).style}>
+                            <p className={`max-w-2xl type-ar-body text-ar-fg-subtle ${arEnter(2).className}`} style={arEnter(2).style}>
                                 {t("home.hero.description")}
                             </p>
 
-                            <div className={`flex flex-wrap items-center gap-4 pt-3 ${enter(3).className}`} style={enter(3).style}>
+                            <div className={`flex flex-wrap items-center gap-4 pt-3 ${arEnter(3).className}`} style={arEnter(3).style}>
                                 <Button href="/items" variant="filled" size="xl" icon={mdFilterList}>
                                     {t("home.hero.browseItems")}
                                 </Button>
@@ -355,17 +406,24 @@ export default function HomeClient() {
                 title={t("home.customize.title")}
                 supportingText={t("home.customize.description")}
                 size="md"
+                equalActions
                 actions={
                     <>
-                        <Button
+                        {/* Overwrites the saved layout: hold 0.8s (README 10.3); AT gets a confirm. */}
+                        <HoldButton
                             variant="elevated"
-                            icon={mdRestartAlt}
-                            onClick={() => updateSections(DEFAULT_SECTIONS)}
+                            size="m"
+                            fullWidth
+                            disabled={isDefaultLayout(sections) && !resetLatched}
+                            onHoldComplete={resetLayout}
+                            onFallback={() => setIsResetConfirmOpen(true)}
+                            onBlur={() => setResetLatched(false)}
                         >
-                            {t("home.customize.reset")}
-                        </Button>
-                        <Button variant="filled" onClick={() => setIsCustomizeOpen(false)}>
-                            {t("common.action.confirm")}
+                            {t("common.action.holdPrefix", { action: t("home.customize.reset") })}
+                        </HoldButton>
+                        {/* Changes save as they are made, so this only closes. */}
+                        <Button variant="filled" size="m" fullWidth data-primary="" onClick={() => setIsCustomizeOpen(false)}>
+                            {t("common.action.done")}
                         </Button>
                     </>
                 }
@@ -390,12 +448,14 @@ export default function HomeClient() {
                             </div>
                             <div className="flex shrink-0 items-center gap-1">
                                 <IconButton
+                                    ref={setMoveButton(`${sec.id}:up`)}
                                     icon={mdArrowUpward}
                                     label={t("home.customize.moveUp")}
                                     disabled={idx === 0}
                                     onClick={() => moveSection(idx, -1)}
                                 />
                                 <IconButton
+                                    ref={setMoveButton(`${sec.id}:down`)}
                                     icon={mdArrowDownward}
                                     label={t("home.customize.moveDown")}
                                     disabled={idx === sections.length - 1}
@@ -410,6 +470,18 @@ export default function HomeClient() {
                         </li>
                     ))}
                 </ol>
+
+                {/* Assistive-tech fallback for the hold, nested in the customizer. */}
+                <ConfirmDialog
+                    open={isResetConfirmOpen}
+                    onClose={() => setIsResetConfirmOpen(false)}
+                    title={t("home.customize.resetConfirm.title")}
+                    body={t("home.customize.resetConfirm.body")}
+                    confirmLabel={t("home.customize.resetConfirm.confirm")}
+                    cancelLabel={t("home.customize.resetConfirm.cancel")}
+                    tone="danger"
+                    onConfirm={resetLayout}
+                />
             </Dialog>
         </MainLayout>
     );
