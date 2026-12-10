@@ -1,8 +1,14 @@
 import React from "react";
-import ReservedModuleView from "@/components/ReservedModuleView";
-import { mdAccountTree } from "@/components/md3/icons";
-import { withPageBreadcrumb } from "@/lib/seo-metadata";
+import { getDataVersion } from "@/lib/data/load";
+import { loadSkillPage } from "@/lib/data/quests";
+import { getRequestSeoLocale, withPageBreadcrumb } from "@/lib/seo-metadata";
+import "@/styles/quests.css";
 
-export default withPageBreadcrumb("skills", () => (
-    <ReservedModuleView moduleKey="skills" iconPath={mdAccountTree} />
-));
+import SkillTreeView from "./view";
+
+async function SkillsPage() {
+    const [data, version] = await Promise.all([loadSkillPage(await getRequestSeoLocale()), getDataVersion()]);
+    return <SkillTreeView trees={data.trees} strings={data.strings} dataVersion={version} />;
+}
+
+export default withPageBreadcrumb("skills", () => <SkillsPage />);

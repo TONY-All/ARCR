@@ -1,0 +1,292 @@
+/* Quest and skill-tree screens, after the 0.2.137.147 client widgets (pakls json of the WBPs, see
+   ArcSite/research/site_export/_work/npcui and _work/quest). Sizes are design px × --ar-scale.
+   Colour states: Primary #F9EEDF, Secondary #090C19, Tertiary #2E3241, SecondaryPale #EBDECB,
+   SecondaryLight #CEC1B0, SecondaryMid #A4A5AA, SecondaryDark #606676, Complementary #FFBC13. */
+
+/* ── Quest list ──────────────────────────────────────────────────────────── */
+.ar-quest-rail { display: flex; flex-direction: column; gap: calc(12px * var(--ar-scale)); }
+.ar-quest-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 12px;
+    border-radius: 9999px;
+    background: var(--ar-layer-1, #2E3241);
+    color: var(--ar-fg, #F9EEDF);
+}
+.ar-quest-search > input {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    outline: none;
+    font: inherit;
+}
+.ar-quest-rail-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-width: 180px;
+    height: 44px;
+    padding: 0 10px 0 6px;
+    border-radius: 6px;
+    color: var(--ar-fg-muted, #A4A5AA);
+    transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.ar-quest-rail-btn:hover { background: var(--ar-layer-2, #2E3241); color: var(--ar-fg, #F9EEDF); }
+.ar-quest-rail-btn.is-active { background: #F9EEDF; color: #090C19; }
+.ar-quest-rail-btn:focus-visible { outline: 2px solid #F9EEDF; outline-offset: 2px; }
+
+/* Card: CollapsedImage (856 × 400) on a Primary rounded box, like the quest records entries. */
+.ar-quest-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+    border-radius: calc(8px * var(--ar-scale));
+    background: #F9EEDF;
+    color: #090C19;
+    transition: box-shadow 120ms ease-out;
+}
+.ar-quest-card:is(:hover, :focus-visible) { box-shadow: 0 0 0 2px #F9EEDF, 0 0 24px rgb(249 238 223 / 0.3); outline: none; }
+.ar-quest-card-image {
+    display: block;
+    aspect-ratio: 856 / 400;
+    overflow: hidden;
+    background: #2E3241;
+}
+.ar-quest-card-image > img { width: 100%; height: 100%; object-fit: cover; transition: transform 120ms ease-out; }
+.ar-quest-card:hover .ar-quest-card-image > img { transform: scale(1.03); }
+.ar-quest-card-info { display: block; padding: calc(12px * var(--ar-scale)) calc(16px * var(--ar-scale)) calc(14px * var(--ar-scale)); }
+
+/* ── WBP_EG_QuestDescription_Entrophy ───────────────────────────────────────
+   Left: SizeBox 512, QuestImage RoundedBoxTextured 512 × 258; QuestSource H6, QuestLocation
+   Details (bottom 4), QuestTitle H4 (bottom 16), QuestDescription Body.
+   Right: SizeBox 468, RoundedBox Primary; objectives scroll box padding 16 16 16 24;
+   rewards box RoundedBox SecondaryPale, padding 16/24, "Granted Items" / "Rewards" (Button
+   text, bottom 8), EmbarkTileView entries 96 × 96, spacing 8. */
+.ar-quest-desc { width: 100%; max-width: calc(512px * var(--ar-scale)); }
+.ar-quest-image {
+    aspect-ratio: 512 / 258;
+    overflow: hidden;
+    border-radius: calc(8px * var(--ar-scale));
+    background: #2E3241;
+}
+.ar-quest-image > img { width: 100%; height: 100%; object-fit: cover; }
+.ar-quest-panel {
+    width: 100%;
+    flex: none;
+    overflow: hidden;
+    border-radius: calc(8px * var(--ar-scale));
+    background: #F9EEDF;
+    color: #090C19;
+}
+@media (min-width: 1024px) { .ar-quest-panel { width: calc(468px * var(--ar-scale)); } }
+.ar-quest-rewards {
+    position: relative;
+    padding: calc(24px * var(--ar-scale)) calc(16px * var(--ar-scale));
+    background: #EBDECB;
+}
+.ar-quest-rewards::before {          /* EmbarkImageWidget 32 × 1, Tertiary, transparent opacity state */
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: rgb(46 50 65 / 0.15);
+}
+.ar-quest-reward-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, calc(96px * var(--ar-scale)));
+    gap: calc(8px * var(--ar-scale));
+}
+.ar-quest-reward { width: calc(96px * var(--ar-scale)); height: calc(96px * var(--ar-scale)); }
+.ar-quest-reward--text {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 6px 20px;
+    border-radius: calc(8px * var(--ar-scale));
+    background: #090C19;
+    color: #CEC1B0;
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.2;
+}
+.ar-quest-reward-qty {
+    position: absolute;
+    right: 6px;
+    bottom: 4px;
+    color: #F9EEDF;
+    font: 500 14px/1 "Barlow", var(--ar-font-body);
+    font-variant-numeric: tabular-nums;
+}
+
+/* WBP_QuestObjectives: "In One Round" header — 18 × 18 Secondary box rotated 45°, Details text left 20. */
+.ar-quest-oneround {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 8px 7px 16px 15px;
+}
+.ar-quest-oneround-diamond {
+    width: 13px;
+    height: 13px;
+    border-radius: 2px;
+    background: #090C19;
+    transform: rotate(45deg);
+}
+/* WBP_QuestObjectiveEntry: QuestStateBox (right 16) = chain line · checkbox 16 · chain line;
+   content padding top 4, bottom 16. Checkbox "Available": dot + 45° diamond, Tertiary border. */
+.ar-quest-objective { display: flex; gap: 16px; }
+.ar-quest-objective-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 16px;
+    flex: none;
+}
+.ar-quest-objective-line { width: 1px; height: 9px; background: #090C19; }
+.ar-quest-objective-line--fill { flex: 1; height: auto; }
+.ar-quest-checkbox {
+    width: 12px;
+    height: 12px;
+    margin: 2px;
+    border: 1.5px solid #2E3241;
+    border-radius: 2px;
+    transform: rotate(45deg);
+}
+
+/* ── Skill tree: WBP_EG_SkillTreeMapScreen / WBP_SkillTreeMap ───────────────
+   Node sizes from UCircularSkillNodeWidget::SetLargeRadius: large Ø90 (icon 64), small Ø56
+   (icon 32), BorderWidth 3. They are expressed against the 1660-unit map width (cqw). */
+.ar-skill-cat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 16px;
+    border-left: 3px solid var(--ar-skill-color);
+    border-radius: 4px;
+    background: var(--ar-layer-1, #2E3241);
+    color: var(--ar-fg, #F9EEDF);
+}
+.ar-skill-map-scroll {
+    overflow-x: auto;
+    border-radius: calc(8px * var(--ar-scale));
+    background: radial-gradient(ellipse at 50% 85%, #1a1f33 0%, #090C19 70%);
+}
+.ar-skill-map {
+    position: relative;
+    min-width: 960px;
+    container-type: inline-size;
+    overflow: hidden;
+}
+.ar-skill-node {
+    --d: calc(56 / 1660 * 100cqw);
+    --icon: calc(32 / 1660 * 100cqw);
+    position: absolute;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: var(--d);
+    height: var(--d);
+    border: calc(3 / 1660 * 100cqw) solid var(--ar-skill-color);
+    border-radius: 9999px;
+    background: #090C19;
+    color: var(--ar-skill-color);
+    transform: translate(-50%, -50%);
+    cursor: pointer;
+    transition: box-shadow 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
+}
+.ar-skill-node.is-big { --d: calc(90 / 1660 * 100cqw); --icon: calc(64 / 1660 * 100cqw); }
+/* Selected: SelectionColor = Neutral (white) icon and ring. */
+.ar-skill-node.is-active,
+.ar-skill-node:focus-visible { border-color: #FFFFFF; color: #FFFFFF; box-shadow: 0 0 0 calc(4 / 1660 * 100cqw) rgb(255 255 255 / 0.15), 0 0 18px var(--ar-skill-color); outline: none; }
+.ar-skill-node-icon {
+    width: var(--icon);
+    height: var(--icon);
+    background-color: currentColor;
+    -webkit-mask: var(--ar-mask) center / contain no-repeat;
+    mask: var(--ar-mask) center / contain no-repeat;
+}
+/* WBP_CircularSkillTreeNodeLevel: 40 × 24, Secondary inside a 1 px border, Details text; bottom −8. */
+.ar-skill-node-level {
+    position: absolute;
+    bottom: calc(-8 / 1660 * 100cqw - 12 / 1660 * 100cqw);
+    left: 50%;
+    display: grid;
+    place-items: center;
+    width: calc(40 / 1660 * 100cqw);
+    height: calc(24 / 1660 * 100cqw);
+    border: 1px solid var(--ar-skill-color);
+    border-radius: 9999px;
+    background: #090C19;
+    color: #F9EEDF;
+    font: 500 calc(15 / 1660 * 100cqw) / 1 "Barlow", var(--ar-font-body);
+    font-variant-numeric: tabular-nums;
+    transform: translateX(-50%);
+}
+/* LockWidget (WBP_CircularBackplateWithIcon, bottom-aligned): Secondary disc with the lock glyph. */
+.ar-skill-node-lock {
+    position: absolute;
+    bottom: calc(-10 / 1660 * 100cqw);
+    left: 50%;
+    display: grid;
+    place-items: center;
+    width: calc(30 / 1660 * 100cqw);
+    height: calc(30 / 1660 * 100cqw);
+    border: 1px solid #090C19;
+    border-radius: 9999px;
+    background: #606676;   /* SetBackplateColor(SecondaryDark) when not selected */
+    color: #F9EEDF;
+    transform: translateX(-50%);
+}
+.ar-skill-node-lock > .ar-mask-icon { width: 72% !important; height: 72% !important; }
+.ar-skill-node.is-active .ar-skill-node-lock { background: #FFFFFF; color: #090C19; }
+.ar-skill-tooltip-dock {   /* WBP_SkillTreeTooltip SizeBox 440 */
+    position: absolute;
+    z-index: 2;
+    width: min(440px, 30cqw);
+    pointer-events: none;
+    transition: left 120ms ease-out, top 120ms ease-out;
+}
+.ar-skill-tooltip {
+    padding: 16px 20px;
+    border-radius: calc(8px * var(--ar-scale));
+    background: #F9EEDF;
+    color: #090C19;
+    box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+}
+.ar-skill-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 8px 12px 8px 8px;
+    border-radius: 6px;
+    background: var(--ar-layer-1, #2E3241);
+    color: var(--ar-fg, #F9EEDF);
+    transition: background-color 120ms ease-out;
+}
+.ar-skill-row:hover { background: var(--ar-layer-2, #3a3f51); }
+.ar-skill-row.is-active { box-shadow: inset 3px 0 0 var(--ar-skill-color); }
+.ar-skill-row-icon {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border: 2px solid var(--ar-skill-color);
+    border-radius: 9999px;
+    background: #090C19;
+    position: relative;
+}
+.ar-skill-row-icon::after {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    background-color: var(--ar-skill-color);
+    -webkit-mask: var(--ar-mask) center / contain no-repeat;
+    mask: var(--ar-mask) center / contain no-repeat;
+}

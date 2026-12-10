@@ -161,7 +161,7 @@ const jaJP = {
             },
             skills: {
                 label: "スキルツリー",
-                description: "3 系統のスキルツリー、51 ノード、レベルごとの効果",
+                description: "3 系統のスキルツリー、51 ノードの配置・レベル上限・必要ポイント",
             },
             progression: {
                 label: "成長と報酬",
@@ -861,6 +861,39 @@ const jaJP = {
             questAfter: "前提 {count} 件",
             sources: "名前と紹介：クライアント {version} · 品揃えと依頼：サーバースナップショット {date}",
         },
+    },
+    quests: {
+        groups: {
+            narrative: "その他のストーリー任務",
+            project: "プロジェクト任務",
+            milestone: "マイルストーン任務",
+            mastery: "マスタリー任務",
+            bpSeason: "パス · シーズン",
+            bpWeekly: "パス · ウィークリー",
+            bpDaily: "パス · デイリー",
+            other: "その他の任務",
+        },
+        list: {
+            subtitle: "{count} 件の任務：トレーダー任務はチェーン順、ほかにプロジェクト・マイルストーン・マスタリー・パス任務。タイトル・目標・報酬はサーバーデータ、画像と地名はクライアントから。",
+            sections: "任務の分類",
+            search: "任務・マップ・IDを検索",
+            results: "{count} 件の任務",
+            empty: "該当する任務はありません",
+        },
+        page: {
+            back: "任務一覧へ戻る",
+            prev: "前の任務",
+            next: "次の任務",
+            after: "前提任務",
+            hiddenObjective: "隠し目標",
+            window: "開放期間：{start} – {end}",
+            sources: "画像と地名：クライアント {version} · タイトル・目標・報酬・前提：サーバースナップショット。日本語訳のない文は英語または中国語で表示します。目標の進捗は初期状態です。",
+        },
+    },
+    skills: {
+        subtitle: "3 つのスキルツリー、51 ノード。配置はゲームのレイアウトテンプレートどおり。名前・説明・アイコンはクライアント、レベル上限と必要ポイントはサーバーデータから。各レベルの効果値はクライアントになく、ゲーム内での収集が必要です。",
+        cat: "{nodes} スキル · 合計 {points} レベル",
+        sources: "配置：クライアント {version} の WBP_EG_SkillTreeMapScreen テンプレート · ツリー構造：サーバースナップショット",
     },
     leave: {
         title: "ARCR.cc を離れますか？",

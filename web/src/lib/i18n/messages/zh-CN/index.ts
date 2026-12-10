@@ -161,7 +161,7 @@ const zhCN = {
             },
             skills: {
                 label: "技能树",
-                description: "3 棵技能树、51 个节点与逐级效果",
+                description: "3 棵技能树、51 个节点的布局、等级上限与解锁点数",
             },
             progression: {
                 label: "成长与奖励",
@@ -861,6 +861,39 @@ const zhCN = {
             questAfter: "前置 {count}",
             sources: "名称与简介：客户端 {version} · 货架与任务：服务端快照 {date}",
         },
+    },
+    quests: {
+        groups: {
+            narrative: "其他剧情任务",
+            project: "项目任务",
+            milestone: "里程碑任务",
+            mastery: "精通任务",
+            bpSeason: "通行证 · 赛季任务",
+            bpWeekly: "通行证 · 每周任务",
+            bpDaily: "通行证 · 每日任务",
+            other: "其他任务",
+        },
+        list: {
+            subtitle: "{count} 个任务：商人任务按任务链排列，另有项目、里程碑、精通与通行证任务。标题、目标与奖励取自服务端下发数据，配图和地点名取自客户端。",
+            sections: "任务分类",
+            search: "搜索任务、地图或编号",
+            results: "找到 {count} 个任务",
+            empty: "没有匹配的任务",
+        },
+        page: {
+            back: "返回任务列表",
+            prev: "上一个任务",
+            next: "下一个任务",
+            after: "前置任务",
+            hiddenObjective: "隐藏目标",
+            window: "开放时间：{start} – {end}",
+            sources: "配图与地点：客户端 {version} · 标题、目标、奖励与前置关系：服务端快照。服务端没给英文/日文的文字以中文显示。目标进度显示为初始状态。",
+        },
+    },
+    skills: {
+        subtitle: "3 棵技能树、51 个节点，节点位置与连线照搬游戏的布局模板。名称、说明与图标取自客户端，等级上限与解锁点数取自服务端下发数据；各级具体加成数值不在客户端里，需游戏内采集。",
+        cat: "{nodes} 个技能 · 共 {points} 级",
+        sources: "布局：客户端 {version} 的 WBP_EG_SkillTreeMapScreen 模板 · 树结构：服务端快照",
     },
     leave: {
         title: "离开 ARCR.cc？",

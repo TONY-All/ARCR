@@ -161,7 +161,7 @@ const enUS = {
             },
             skills: {
                 label: "Skill Tree",
-                description: "3 skill trees, 51 nodes, and per-level effects",
+                description: "3 skill trees, 51 nodes: layout, level caps and point requirements",
             },
             progression: {
                 label: "Progression",
@@ -861,6 +861,39 @@ const enUS = {
             questAfter: "{count} prerequisite(s)",
             sources: "Names and bios: client {version} · Shelves and quests: server snapshot {date}",
         },
+    },
+    quests: {
+        groups: {
+            narrative: "Other story quests",
+            project: "Project quests",
+            milestone: "Milestone quests",
+            mastery: "Mastery quests",
+            bpSeason: "Pass · Season",
+            bpWeekly: "Pass · Weekly",
+            bpDaily: "Pass · Daily",
+            other: "Other quests",
+        },
+        list: {
+            subtitle: "{count} quests: trader quests in chain order, plus project, milestone, mastery and pass quests. Titles, objectives and rewards come from the server data; images and location names from the client.",
+            sections: "Quest sections",
+            search: "Search quests, maps or ids",
+            results: "{count} quests found",
+            empty: "No matching quests",
+        },
+        page: {
+            back: "Back to quests",
+            prev: "Previous quest",
+            next: "Next quest",
+            after: "Requires",
+            hiddenObjective: "Hidden",
+            window: "Open: {start} – {end}",
+            sources: "Images and locations: client {version} · Titles, objectives, rewards and prerequisites: server snapshot. Text the server has only in Chinese is shown in Chinese. Objective progress shows the starting state.",
+        },
+    },
+    skills: {
+        subtitle: "3 skill trees, 51 nodes, laid out with the game's own layout template. Names, descriptions and icons come from the client, level caps and point requirements from the server data; the per-level effect values are not in the client and need in-game collection.",
+        cat: "{nodes} skills · {points} levels in total",
+        sources: "Layout: WBP_EG_SkillTreeMapScreen template, client {version} · Tree structure: server snapshot",
     },
     leave: {
         title: "Leave ARCR.cc?",
