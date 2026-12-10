@@ -18,6 +18,7 @@
     "@fontsource/urbanist": "^5.3.0",
     "@swc/helpers": "^0.5.15",
     "framer-motion": "^12.34.0",
+    "leaflet": "^1.9.4",
     "next": "16.3.4",
     "react": "19.2.4",
     "react-dom": "19.2.4"
@@ -25,6 +26,7 @@
   "devDependencies": {
     "@material-symbols/svg-400": "^0.47.6",
     "@tailwindcss/postcss": "^4",
+    "@types/leaflet": "^1.9.23",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

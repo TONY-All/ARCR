@@ -1,8 +1,12 @@
 import React from "react";
-import ReservedModuleView from "@/components/ReservedModuleView";
-import { mdPrecisionManufacturing } from "@/components/md3/icons";
-import { withPageBreadcrumb } from "@/lib/seo-metadata";
+import { loadArcs } from "@/lib/data/arcs-maps";
+import { getRequestSeoLocale, withPageBreadcrumb } from "@/lib/seo-metadata";
 
-export default withPageBreadcrumb("arcs", () => (
-    <ReservedModuleView moduleKey="arcs" iconPath={mdPrecisionManufacturing} />
-));
+import ArcsListView from "./view";
+
+async function ArcsPage() {
+    const data = await loadArcs(await getRequestSeoLocale());
+    return <ArcsListView data={data} />;
+}
+
+export default withPageBreadcrumb("arcs", () => <ArcsPage />);

@@ -1,8 +1,12 @@
 import React from "react";
-import ReservedModuleView from "@/components/ReservedModuleView";
-import { mdMap } from "@/components/md3/icons";
-import { withPageBreadcrumb } from "@/lib/seo-metadata";
+import { loadMaps } from "@/lib/data/arcs-maps";
+import { getRequestSeoLocale, withPageBreadcrumb } from "@/lib/seo-metadata";
 
-export default withPageBreadcrumb("maps", () => (
-    <ReservedModuleView moduleKey="maps" iconPath={mdMap} />
-));
+import MapsListView from "./view";
+
+async function MapsPage() {
+    const data = await loadMaps(await getRequestSeoLocale());
+    return <MapsListView maps={data.maps} />;
+}
+
+export default withPageBreadcrumb("maps", () => <MapsPage />);

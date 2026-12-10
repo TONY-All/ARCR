@@ -98,7 +98,7 @@ export const NAV_GROUPS: NavGroupData[] = [
         items: [
             { href: "/items", iconPath: mdBackpack },
             { href: "/weapons", iconPath: mdSwords, reserved: true },
-            { href: "/arcs", iconPath: mdPrecisionManufacturing, reserved: true },
+            { href: "/arcs", iconPath: mdPrecisionManufacturing },
             {
                 href: "/quests",
                 iconPath: mdAssignment,
@@ -118,7 +118,7 @@ export const NAV_GROUPS: NavGroupData[] = [
         href: "/breadcrumb-maps",
         iconPath: mdMap,
         items: [
-            { href: "/maps", iconPath: mdMap, reserved: true },
+            { href: "/maps", iconPath: mdMap },
             { href: "/conditions", iconPath: mdThunderstorm, reserved: true },
             { href: "/calendar", iconPath: mdCalendarMonth, reserved: true },
         ],
