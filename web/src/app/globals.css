@@ -1,17 +1,43 @@
 @import "tailwindcss";
+@import "../styles/arc-tokens.css";
 @import "../styles/md3-schemes.css";
 @import "../styles/md3-tokens.css";
-@import "../styles/md3-loading.css";
 
-/* Layout rails shared by MainLayout / Sidebar / FilterDrawer (MD3 docked panes). */
+/* Layout rails shared by MainLayout / Sidebar / FilterDrawer (docked panes). */
 :root {
-  --app-bar-h: 4rem;
+  /* Top bar follows the scale (DESIGN.md 5.3). */
+  --app-bar-h: var(--ar-h-topbar);
   --sidebar-w: 17.25rem;
   --filter-drawer-w: 20rem;
   --sidebar-edge: var(--sidebar-w);
   --beside-sidebar: var(--sidebar-w);
   --dual-rail-w: calc(var(--sidebar-w) + var(--filter-drawer-w));
   --filter-rail-w: 5rem;
+}
+
+/* Collapsed desktop sidebar. html[data-sidebar] is written before first paint
+   by the bootstrap in app/layout.tsx and kept in sync by lib/sidebarState, so
+   every page renders at the right width from its first frame. */
+html[data-sidebar="collapsed"] {
+  --sidebar-w: 5.25rem;
+}
+
+/* The width / offset only animate while html[data-sidebar-animating] is set
+   (an explicit toggle), never on navigation or first paint. Mark the pane with
+   data-sidebar-pane and the content column with data-sidebar-offset, or use
+   the sidebar-animating: variant. */
+html[data-sidebar-animating] [data-sidebar-pane] {
+  transition: width var(--ar-dur-standard) var(--ar-ease-standard);
+}
+
+html[data-sidebar-animating] [data-sidebar-offset] {
+  transition: padding-left var(--ar-dur-standard) var(--ar-ease-standard);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-sidebar-animating] :is([data-sidebar-pane], [data-sidebar-offset]) {
+    transition: none;
+  }
 }
 
 @theme {
@@ -25,13 +51,14 @@ html {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Body copy: Barlow 500 with the CJK stack (DESIGN.md 3.1). */
 body {
   overflow-x: hidden;
-  color: var(--md-sys-color-on-surface);
-  font-family: var(--md-ref-typeface-plain);
-  background-color: var(--md-sys-color-surface);
+  color: var(--ar-c-fg);
+  font-family: var(--ar-font-body);
+  background-color: var(--ar-c-bg);
   min-height: 100vh;
-  font-weight: 400;
+  font-weight: 500;
   font-synthesis-weight: none;
   font-synthesis-style: none;
   text-rendering: optimizeLegibility;
@@ -45,7 +72,7 @@ body {
   }
 }
 
-/* Brand mark: theme-color highlighter stroke under heading text. */
+/* Brand mark: amber highlighter stroke under heading text. */
 .brand-mark {
   padding-inline: 0.125em;
   background-image: linear-gradient(transparent 50%, var(--md-ext-brand-mark) 50%, var(--md-ext-brand-mark) 88%, transparent 88%);
@@ -53,21 +80,40 @@ body {
   box-decoration-break: clone;
 }
 
-/* Outlined text field labels mask the outline with the nearest container's fill. */
-.bg-surface { --md3-tf-label-bg: var(--md-sys-color-surface); }
-.bg-surface-card { --md3-tf-label-bg: var(--md-sys-color-surface-card); }
-.bg-surface-container-lowest { --md3-tf-label-bg: var(--md-sys-color-surface-container-lowest); }
-.bg-surface-container-low { --md3-tf-label-bg: var(--md-sys-color-surface-container-low); }
-.bg-surface-container { --md3-tf-label-bg: var(--md-sys-color-surface-container); }
-.bg-surface-container-high { --md3-tf-label-bg: var(--md-sys-color-surface-container-high); }
-.bg-surface-container-highest { --md3-tf-label-bg: var(--md-sys-color-surface-container-highest); }
+/* Single-line truncation (`truncate`) clips at the padding box. Labels set in
+   a line-height of 1 (buttons, segments, type-ar-button) have a line box
+   shorter than the CJK / fallback fonts' ascent + descent, so the clip cut
+   2px off the glyphs. The padding gives the clip room above and below and the
+   equal negative margin takes it back, so nothing moves. In base so a margin
+   or padding utility on the element still wins; set --ar-truncate-room: 0px
+   to opt out where the element's own vertical margin must stay exact. */
+@layer base {
+  .truncate {
+    padding-block: var(--ar-truncate-room, 0.2em);
+    margin-block: calc(-1 * var(--ar-truncate-room, 0.2em));
+  }
+}
 
+/* Theme switch (GUIDELINES 8): only colors move, 250ms linear, while
+   ThemeContext holds :root.theme-switching (about 300ms). Every other
+   transition is suspended for that moment. */
 :root.theme-switching,
 :root.theme-switching *,
 :root.theme-switching *::before,
 :root.theme-switching *::after {
-  transition: none !important;
-  animation-play-state: paused !important;
+  transition-property: background-color, color, border-color, fill, stroke, box-shadow, outline-color !important;
+  transition-duration: 250ms !important;
+  transition-timing-function: linear !important;
+  transition-delay: 0s !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root.theme-switching,
+  :root.theme-switching *,
+  :root.theme-switching *::before,
+  :root.theme-switching *::after {
+    transition: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -100,7 +146,7 @@ body {
 @keyframes fade-in {
   from {
     opacity: 0;
-    transform: translateY(-5px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -109,16 +155,25 @@ body {
 }
 
 .animate-fade-in {
-  animation: fade-in 0.5s ease-out forwards;
+  animation: fade-in var(--ar-dur-standard) var(--ar-ease-standard) forwards;
 }
 
-[data-shortcut-focused="true"] {
-  outline: 3px solid var(--md-sys-color-secondary);
-  outline-offset: 2px;
+/* Keyboard list navigation highlight: the same ring as focus (DESIGN.md 6.5).
+   Layered so a utility (e.g. an inset ring inside a scroll pane) can override it. */
+@layer components {
+  [data-shortcut-focused="true"] {
+    outline: 2px solid var(--ar-c-fg);
+    outline-offset: 2px;
+  }
 }
 
-button[data-shortcut-load-more="true"]::after {
+/* The load-more button's "M" key hint: keyboard input only (README 12).
+   Decorative like every keycap: the empty alternative text keeps "M" out of
+   the button's accessible name (the plain value is the fallback for browsers
+   without alt text on generated content). */
+html[data-input="keyboard"] button[data-shortcut-load-more="true"]::after {
   content: "M";
+  content: "M" / "";
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -126,13 +181,15 @@ button[data-shortcut-load-more="true"]::after {
   height: 1.25rem;
   margin-left: 0.5rem;
   padding: 0 0.35rem;
-  border-radius: 0.375rem;
-  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
-  background: color-mix(in srgb, currentColor 16%, transparent);
-  color: inherit;
-  font-size: 0.625rem;
+  border-radius: var(--ar-radius-sm);
+  /* Keycap inside a button: black with cream text. */
+  background: #000000;
+  color: var(--ar-primary);
+  font-family: var(--ar-font-ui);
+  font-size: 0.6875rem;
   font-weight: 700;
   line-height: 1;
+  text-transform: uppercase;
   vertical-align: middle;
 }
 
@@ -158,7 +215,7 @@ button[data-shortcut-load-more="true"]::after {
   display: none;
 }
 
-/* MD3 scrollbars */
+/* Scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

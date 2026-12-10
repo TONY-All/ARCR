@@ -7,8 +7,9 @@ import { Icon } from "./Icon";
 import { mdCancel, mdErrorFill } from "./icons";
 
 /* ==========================================================================
-   M3 Text field: filled | outlined, with floating label, leading/trailing
-   icons, prefix/suffix, supporting text, error state and character count.
+   Text field (DESIGN.md 8.4): a 44px pill with the label above it, leading /
+   trailing icons, prefix/suffix, supporting text, error state and character
+   count. The MD3 `filled` and `outlined` variants look the same.
 
    IME-safe: while an input method is composing (Chinese/Japanese/Korean),
    `onValueChange` is deferred until composition ends, and Escape/Enter are
@@ -43,7 +44,8 @@ export interface TextFieldProps extends Omit<React.InputHTMLAttributes<HTMLInput
 
 export const TextField = React.forwardRef<HTMLInputElement, TextFieldProps>(function TextField(
     {
-        variant = "outlined",
+        // Both variants render the same ARC pill; kept for API compatibility.
+        variant: _variant = "outlined",
         label,
         icon,
         trailingIcon,
@@ -100,7 +102,6 @@ export const TextField = React.forwardRef<HTMLInputElement, TextFieldProps>(func
     const current = isControlled ? localValue : undefined;
     const [uncontrolledHasValue, setUncontrolledHasValue] = useState(Boolean(defaultValue));
     const populated = isControlled ? localValue.length > 0 : uncontrolledHasValue;
-    const floated = focused || populated || Boolean(placeholder) || Boolean(prefixText);
     const isError = Boolean(error || errorText);
     const shouldClearOnEscape = !disabled && !readOnly && (clearOnEscape ?? Boolean(clearable));
 
@@ -154,50 +155,41 @@ export const TextField = React.forwardRef<HTMLInputElement, TextFieldProps>(func
 
     const showClear = clearable && populated && !disabled && !readOnly;
     const accessibleClearLabel = clearLabel ?? t("common.md3.clear");
-    // 40px like Select and the segmented buttons; a filled field's inner label needs 48px.
-    const height = variant === "filled" && label ? "h-12" : "h-10";
-    const filled = variant === "filled";
 
+    // One pill for both variants (DESIGN.md 8.4): the field fill edged by an
+    // inset 1px line, 2px fg while focused, 2px negative on error. Drawn with
+    // an inset shadow so the width change never shifts the content.
     const container = withOverrides(
-        "group/tf relative flex w-full items-center gap-0 transition-colors duration-150 ease-md3-standard",
-        height,
-        filled
-            ? cn(
-                  "rounded-md3-md bg-surface-container-high",
-                  isError
-                      ? "ring-2 ring-inset ring-error"
-                      : focused
-                        ? "ring-2 ring-inset ring-primary"
-                        : "hover:bg-surface-container-highest",
-              )
-            : cn(
-                  "rounded-md3-md border",
-                  isError
-                      ? cn("border-error", focused && "border-2")
-                      : focused
-                        ? "border-2 border-primary"
-                        : "border-outline hover:border-on-surface",
-              ),
-        disabled && "pointer-events-none opacity-38",
+        "group/tf relative flex h-[var(--ar-h-button)] w-full items-center gap-0 rounded-ar-pill bg-ar-field",
+        "transition-shadow duration-ar-micro ease-ar-standard",
+        isError
+            ? "shadow-[inset_0_0_0_2px_var(--ar-negative)]"
+            : focused
+              ? "shadow-[inset_0_0_0_2px_var(--ar-c-fg)]"
+              : "shadow-[inset_0_0_0_1px_var(--ar-c-line)] hover:shadow-[inset_0_0_0_1px_var(--ar-c-fg-muted)]",
+        disabled && "pointer-events-none opacity-40",
         containerClassName,
     );
 
-    const labelColor = isError ? "text-error" : focused ? "text-primary" : "text-on-surface-variant";
-
     return (
         <div className={withOverrides("w-full", className)}>
+            {/* The label sits above the pill instead of floating inside it. */}
+            {label && (
+                <label htmlFor={inputId} className={cn("mb-1.5 block truncate px-1 type-ar-h6 [--ar-truncate-room:0px]", isError ? "text-ar-negative-text" : "text-ar-fg-muted")}>
+                    {label}
+                    {required && " *"}
+                </label>
+            )}
             <div className={container}>
-                {icon && <Icon path={icon} size={20} className="ml-3 text-on-surface-variant" />}
-                <div className={cn("relative flex h-full min-w-0 flex-1 items-center px-3", icon && "pl-2")}>
-                    {prefixText && (
-                        <span className={cn("type-body-m text-on-surface-variant", filled && label && "pt-4")}>{prefixText}</span>
-                    )}
+                {icon && <Icon path={icon} size={20} className="ml-4 text-ar-fg-muted" />}
+                <div className={cn("relative flex h-full min-w-0 flex-1 items-center gap-1 px-4", icon && "pl-2")}>
+                    {prefixText && <span className="type-ar-body text-ar-fg-muted">{prefixText}</span>}
                     <input
                         ref={inputRef}
                         id={inputId}
                         value={current}
                         defaultValue={isControlled ? undefined : defaultValue}
-                        placeholder={floated ? placeholder : undefined}
+                        placeholder={placeholder}
                         disabled={disabled}
                         readOnly={readOnly}
                         required={required}
@@ -229,59 +221,35 @@ export const TextField = React.forwardRef<HTMLInputElement, TextFieldProps>(func
                             onBlur?.(e);
                         }}
                         className={cn(
-                            "h-full w-full min-w-0 bg-transparent text-on-surface caret-primary outline-none",
-                            "type-body-m",
-                            "placeholder:text-on-surface-variant",
-                            filled && label && "pt-4",
-                            !filled && "py-0",
+                            "h-full w-full min-w-0 bg-transparent py-0 text-ar-fg caret-ar-fg outline-none",
+                            "type-ar-body",
+                            "placeholder:text-ar-fg-muted",
                         )}
                         {...rest}
                     />
-                    {suffixText && (
-                        <span className={cn("type-body-m text-on-surface-variant", filled && label && "pt-4")}>{suffixText}</span>
-                    )}
-                    {label && (
-                        <label
-                            htmlFor={inputId}
-                            className={cn(
-                                "pointer-events-none absolute origin-left truncate transition-all duration-150 ease-md3-standard",
-                                "max-w-[calc(100%-2rem)]",
-                                filled
-                                    ? floated
-                                        ? "left-3 top-1.5 type-body-s"
-                                        : "left-3 top-1/2 -translate-y-1/2 type-body-m"
-                                    : floated
-                                      ? cn("-top-2 left-2 bg-[var(--md3-tf-label-bg,var(--md-sys-color-surface))] px-1 type-body-s")
-                                      : "left-3 top-1/2 -translate-y-1/2 type-body-m",
-                                labelColor,
-                            )}
-                        >
-                            {label}
-                            {required && " *"}
-                        </label>
-                    )}
+                    {suffixText && <span className="type-ar-body text-ar-fg-muted">{suffixText}</span>}
                 </div>
-                {isError && !showClear && <Icon path={mdErrorFill} size={20} className="mr-3 text-error" />}
+                {isError && !showClear && <Icon path={mdErrorFill} size={20} className="mr-4 text-ar-negative-text" />}
                 {showClear ? (
                     <button
                         type="button"
                         onClick={handleClear}
                         aria-label={accessibleClearLabel}
                         title={accessibleClearLabel}
-                        className="state-layer focus-ring mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-on-surface-variant"
+                        className="focus-ring mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-full text-ar-fg-muted transition-colors duration-ar-micro ease-ar-standard hover:text-ar-fg"
                     >
                         <Icon path={mdCancel} size={20} />
                     </button>
                 ) : (
-                    trailingIcon && !isError && <Icon path={trailingIcon} size={20} className="mr-3 text-on-surface-variant" />
+                    trailingIcon && !isError && <Icon path={trailingIcon} size={20} className="mr-4 text-ar-fg-muted" />
                 )}
                 {trailing}
             </div>
             {(supportingText || errorText || maxLength) && (
-                <div id={supportId} className={cn("flex gap-4 px-3 pt-1 type-body-s", isError ? "text-error" : "text-on-surface-variant")}>
+                <div id={supportId} className={cn("flex gap-4 px-4 pt-1.5 type-ar-caption", isError ? "text-ar-negative-text" : "text-ar-fg-muted")}>
                     <span className="flex-1">{errorText || supportingText}</span>
                     {maxLength && isControlled && (
-                        <span>
+                        <span className="type-ar-mono">
                             {localValue.length}/{maxLength}
                         </span>
                     )}

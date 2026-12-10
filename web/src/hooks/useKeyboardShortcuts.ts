@@ -8,6 +8,7 @@ import {
     parseShortcutCombo,
     parseShortcutCombos,
 } from "@/lib/shortcuts";
+import { hasOpenModal } from "@/lib/uiEvents";
 
 export interface KeyboardShortcutHandlers {
     onToggleSidebar: () => void;
@@ -65,6 +66,15 @@ interface PendingSequence {
     expiresAt: number;
 }
 
+/**
+ * App-wide shortcuts (lib/shortcuts.ts). Gated on what the user is doing, not
+ * on the viewport width: a keydown means a keyboard is attached, at any size.
+ * - Never inside text fields or during IME composition.
+ * - While a modal layer is open (item detail, filter sheet, palette…) only the
+ *   overlay toggles run (⌘K, ?, ⌘,): they open on top of it as nested layers.
+ *   Single keys, "g x" sequences and Alt+←/→ would change the page behind it.
+ * - `disabled` turns everything off (the shell's own overlays).
+ */
 export function useKeyboardShortcuts(
     handlers: KeyboardShortcutHandlers,
     options: KeyboardShortcutsOptions = {}
@@ -85,11 +95,6 @@ export function useKeyboardShortcuts(
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (window.innerWidth < 768) {
-                clearPendingSequence();
-                return;
-            }
-
             if (disabled) {
                 clearPendingSequence();
                 return;
@@ -122,6 +127,20 @@ export function useKeyboardShortcuts(
                 return;
             }
 
+            const isHelpShortcut = COMBO_HELP.some((combo) => matchesShortcutCombo(e, combo));
+            if (isHelpShortcut) {
+                e.preventDefault();
+                clearPendingSequence();
+                handlers.onToggleShortcutsHelp();
+                return;
+            }
+
+            // Everything below acts on the page itself: not behind a modal.
+            if (hasOpenModal()) {
+                clearPendingSequence();
+                return;
+            }
+
             if (matchesShortcutCombo(e, COMBO_NAVIGATE_BACK)) {
                 e.preventDefault();
                 clearPendingSequence();
@@ -133,14 +152,6 @@ export function useKeyboardShortcuts(
                 e.preventDefault();
                 clearPendingSequence();
                 handlers.onNavigateForward();
-                return;
-            }
-
-            const isHelpShortcut = COMBO_HELP.some((combo) => matchesShortcutCombo(e, combo));
-            if (isHelpShortcut) {
-                e.preventDefault();
-                clearPendingSequence();
-                handlers.onToggleShortcutsHelp();
                 return;
             }
 

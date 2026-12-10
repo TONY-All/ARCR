@@ -44,12 +44,20 @@ export interface SelectProps<T extends string | number> {
     id?: string;
     supportingText?: React.ReactNode;
     errorText?: string;
+    /**
+     * "field" (default): the text-field pill. "inline": a bare value + chevron
+     * for the right end of an option row (md3/OptionRow variant "control"),
+     * styled like the row's cycled value; the row draws the hover glow and
+     * the focus ring, and the menu opens aligned to its right edge. Ignored
+     * when searchable.
+     */
+    appearance?: "field" | "inline";
 }
 
 interface MenuPosition { left: number; top: number; width: number; maxHeight: number; opensUpward: boolean }
 
 /** visualViewport-aware positioning also handles the on-screen keyboard. */
-export function calculateSelectPosition(rect: DOMRect, count: number): MenuPosition {
+export function calculateSelectPosition(rect: DOMRect, count: number, alignEnd = false): MenuPosition {
     const viewport = window.visualViewport;
     const leftEdge = (viewport?.offsetLeft ?? 0) + 8;
     const topEdge = (viewport?.offsetTop ?? 0) + 8;
@@ -62,9 +70,10 @@ export function calculateSelectPosition(rect: DOMRect, count: number): MenuPosit
     const opensUpward = below < desiredHeight && above > below;
     const room = opensUpward ? above : below;
     const maxHeight = Math.min(desiredHeight, room < 48 ? height : room);
-    const menuWidth = Math.min(Math.max(rect.width, 160), width);
+    const menuWidth = Math.min(Math.max(rect.width, alignEnd ? 200 : 160), width);
+    const start = alignEnd ? rect.right - menuWidth : rect.left;
     return {
-        left: Math.max(leftEdge, Math.min(rect.left, leftEdge + width - menuWidth)),
+        left: Math.max(leftEdge, Math.min(start, leftEdge + width - menuWidth)),
         top: Math.max(topEdge, Math.min(opensUpward ? rect.top - 4 - maxHeight : rect.bottom + 4, bottomEdge - maxHeight)),
         width: menuWidth,
         maxHeight,
@@ -79,7 +88,7 @@ export function Select<T extends string | number>({
     value, onValueChange, options, label, "aria-label": ariaLabel, "aria-describedby": describedBy,
     listLabel, placeholder, selectedLabel, disabled = false, searchable = false,
     searchPlaceholder, noOptionsLabel, searchValue, onSearchChange, filterOptions = true,
-    name, required, className, id, supportingText, errorText,
+    name, required, className, id, supportingText, errorText, appearance = "field",
 }: SelectProps<T>) {
     const { t } = useI18n();
     const generatedId = useId();
@@ -97,6 +106,7 @@ export function Select<T extends string | number>({
     const [position, setPosition] = useState<MenuPosition | null>(null);
     const [invalid, setInvalid] = useState(false);
     const isOpen = open && !disabled;
+    const inline = appearance === "inline" && !searchable;
     const query = searchValue ?? localSearch;
     const selected = options.find((option) => Object.is(option.value, value));
     const selectedText = selected ? optionText(selected)
@@ -126,8 +136,8 @@ export function Select<T extends string | number>({
         onSearchChange?.(next);
     };
     const place = useCallback(() => {
-        if (fieldRef.current) setPosition(calculateSelectPosition(fieldRef.current.getBoundingClientRect(), visible.length));
-    }, [visible.length]);
+        if (fieldRef.current) setPosition(calculateSelectPosition(fieldRef.current.getBoundingClientRect(), visible.length, inline));
+    }, [visible.length, inline]);
     const openMenu = (edge?: "first" | "last") => {
         if (disabled) return;
         const initial = edge === "first" ? options.find((option) => !option.disabled)
@@ -251,11 +261,28 @@ export function Select<T extends string | number>({
         onCompositionStart: () => { composing.current = true; },
         onCompositionEnd: () => { composing.current = false; },
     };
-    const fieldClass = cn("relative flex w-full min-w-0 items-center gap-2 rounded-md3-md border bg-surface-container-low px-3 text-on-surface transition-colors duration-150 ease-md3-standard", "h-10 type-body-m", error ? "border-error" : isOpen ? "border-primary" : "border-outline hover:border-on-surface", disabled && "opacity-38");
+    // The trigger is the text field pill (DESIGN.md 8.4): an inset 1px line, 2px fg
+    // while open or focused (its focus indicator), 2px negative on error.
+    const fieldClass = cn(
+        "relative flex h-[var(--ar-h-button)] w-full min-w-0 items-center gap-2 rounded-ar-pill bg-ar-field pl-4 pr-3 text-ar-fg type-ar-body",
+        "transition-shadow duration-ar-micro ease-ar-standard",
+        // On error the ring stays red; focus then adds the 2px fg outline (DESIGN.md 6.5).
+        error ? "shadow-[inset_0_0_0_2px_var(--ar-negative)] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ar-fg"
+            : isOpen ? "shadow-[inset_0_0_0_2px_var(--ar-c-fg)]"
+            : "shadow-[inset_0_0_0_1px_var(--ar-c-line)] hover:not-focus-within:shadow-[inset_0_0_0_1px_var(--ar-c-fg-muted)] focus-within:shadow-[inset_0_0_0_2px_var(--ar-c-fg)]",
+        disabled && "opacity-40",
+    );
+
+    // Inline trigger: the option row's value type (.ar-option__value) and a
+    // chevron in the arrow colour; muted at rest, fg on hover or while open.
+    const inlineClass = cn(
+        "group/sel relative flex h-[calc(32px*var(--ar-scale))] min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-ar-pill pl-2 text-left outline-none",
+        disabled && "opacity-40",
+    );
 
     return (
-        <div className={withOverrides("min-w-0 w-full", className)}>
-            {label && <label htmlFor={controlId} className="mb-1 block type-label-m text-on-surface-variant">{label}</label>}
+        <div className={withOverrides(inline ? "min-w-0" : "min-w-0 w-full", className)}>
+            {label && <label htmlFor={controlId} className="mb-1.5 block truncate px-1 type-ar-h6 text-ar-fg-muted [--ar-truncate-room:0px]">{label}</label>}
             <div ref={fieldRef} className={searchable ? fieldClass : undefined}>
                 {searchable ? (
                     <>
@@ -266,18 +293,28 @@ export function Select<T extends string | number>({
                             onFocus={() => { if (!isOpen) openMenu(); }}
                             onClick={() => { if (!isOpen) openMenu(); }}
                             onChange={(event) => { setQuery(event.target.value); setOpen(true); setActiveValue(null); }}
-                            className="focus-ring h-full w-full min-w-0 bg-transparent text-inherit outline-none placeholder:text-on-surface-variant" />
-                        <Icon path={mdKeyboardArrowDown} size={20} className={cn("shrink-0 text-on-surface-variant transition-transform", isOpen && "rotate-180")} />
+                            className="h-full w-full min-w-0 bg-transparent text-inherit outline-none placeholder:text-ar-fg-muted" />
+                        <Icon path={mdKeyboardArrowDown} size={20} className={cn("shrink-0 text-ar-fg-muted transition-transform duration-ar-micro ease-ar-standard", isOpen && "rotate-180")} />
                     </>
                 ) : (
-                    <button {...shared} ref={buttonRef} type="button" onClick={() => isOpen ? close() : openMenu()} className={cn("state-layer focus-ring cursor-pointer text-left", fieldClass)}>
+                    inline ? (
+                    <button {...shared} ref={buttonRef} type="button" onClick={() => isOpen ? close() : openMenu()} className={inlineClass}>
+                        {selected?.leading && <span className="shrink-0">{selected.leading}</span>}
+                        <span className={cn("ar-option__value min-w-0 truncate transition-colors duration-ar-micro ease-ar-standard group-hover/sel:text-ar-fg", isOpen && "text-ar-fg")}>{selected?.label ?? selectedLabel ?? (value !== null ? String(value) : placeholder ?? t("common.md3.selectPlaceholder"))}</span>
+                        <span className="ar-option__arrow pointer-events-none" aria-hidden="true">
+                            <Icon path={mdKeyboardArrowDown} size={32} className={cn("transition-transform duration-ar-micro ease-ar-standard", isOpen && "rotate-180")} />
+                        </span>
+                    </button>
+                    ) : (
+                    <button {...shared} ref={buttonRef} type="button" onClick={() => isOpen ? close() : openMenu()} className={cn("cursor-pointer text-left outline-none", fieldClass)}>
                         {selected?.leading && <span className="shrink-0">{selected.leading}</span>}
                         <span className="min-w-0 flex-1 truncate">{selected?.label ?? selectedLabel ?? (value !== null ? String(value) : placeholder ?? t("common.md3.selectPlaceholder"))}</span>
-                        <Icon path={mdKeyboardArrowDown} size={20} className={cn("shrink-0 text-on-surface-variant transition-transform", isOpen && "rotate-180")} />
+                        <Icon path={mdKeyboardArrowDown} size={20} className={cn("shrink-0 text-ar-fg-muted transition-transform duration-ar-micro ease-ar-standard", isOpen && "rotate-180")} />
                     </button>
+                    )
                 )}
             </div>
-            {description && <div id={`${controlId}-support`} className={cn("mt-1 type-body-s", error ? "text-error" : "text-on-surface-variant")}>{description}</div>}
+            {description && <div id={`${controlId}-support`} className={cn("mt-1.5 px-4 type-ar-caption", error ? "text-ar-negative-text" : "text-ar-fg-muted")}>{description}</div>}
             {(name || required) && (
                 <select aria-hidden="true" tabIndex={-1} className="sr-only pointer-events-none" name={name} disabled={disabled} required={required} value={value === null ? "" : String(value)}
                     onInvalid={(event) => { event.preventDefault(); setInvalid(true); focusTrigger(); }}
@@ -291,21 +328,25 @@ export function Select<T extends string | number>({
                 <OverlayParentContext.Provider value={overlayContext}>
                     <div ref={overlayRef} onFocusCapture={onFocusCapture} style={{ left: position.left, top: position.top, width: position.width, maxHeight: position.maxHeight }}
                         role="listbox" id={listId} aria-label={listLabel ?? label ?? ariaLabel} tabIndex={-1} data-placement={position.opensUpward ? "top" : "bottom"}
-                        onKeyDown={handleKeyDown} className="md3-menu-enter fixed z-[300] overflow-y-auto overscroll-contain rounded-md3-lg bg-surface-container-low p-1 text-on-surface shadow-elev-2 outline-none">
-                        {visible.length === 0 && <div className="px-4 py-3 type-body-m text-on-surface-variant" role="presentation">{noOptionsLabel ?? t("common.md3.selectNoOptions")}</div>}
+                        onKeyDown={handleKeyDown} className="md3-menu-enter fixed z-[300] overflow-y-auto overscroll-contain rounded-ar-md border border-ar-line-faint bg-ar-layer-3 p-1 text-ar-fg shadow-ar-overlay outline-none">
+                        {visible.length === 0 && <div className="px-3 py-2.5 type-ar-details text-ar-fg-muted" role="presentation">{noOptionsLabel ?? t("common.md3.selectNoOptions")}</div>}
                         {visible.map((option, index) => (
                             <React.Fragment key={`${typeof option.value}:${option.value}`}>
-                                {option.group && option.group !== visible[index - 1]?.group && <div className="px-4 pb-1 pt-3 type-label-m text-on-surface-variant" role="presentation">{option.group}</div>}
+                                {option.group && option.group !== visible[index - 1]?.group && <div className="px-3 pb-1 pt-2.5 type-ar-h6 text-ar-fg-muted" role="presentation">{option.group}</div>}
                                 <div role="option" id={`${listId}-${index}`} aria-selected={Object.is(option.value, value)} aria-disabled={option.disabled || undefined}
                                     onMouseDown={(event) => event.preventDefault()} onClick={() => choose(option)}
                                     onPointerMove={() => { if (!option.disabled) setActiveValue(option.value); }}
-                                    className={cn("state-layer flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 type-label-l", option.disabled && "cursor-not-allowed opacity-38",
-                                        // an item's corners are 4; the selected one's, and the list's first and last towards the container, are 12
-                                        Object.is(option.value, value) ? "rounded-md3-md" : cn("rounded-md3-xs", index === 0 && "rounded-t-md3-md", index === visible.length - 1 && "rounded-b-md3-md"),
-                                        Object.is(option.value, value) ? "bg-tertiary-container text-on-tertiary-container" : index === activeIndex ? "bg-on-surface/8 text-on-surface" : "text-on-surface")}>
+                                    // Menu item look (DESIGN.md 8.7): 36 high, 4 corners; the active one on
+                                    // layer 4, the selected one marked by a 2px amber bar on its leading edge.
+                                    className={cn("relative flex min-h-9 cursor-pointer items-center gap-3 rounded-ar-sm px-3 py-1.5 type-ar-details transition-colors duration-ar-micro ease-ar-standard",
+                                        option.disabled && "cursor-not-allowed opacity-40",
+                                        index === activeIndex && !option.disabled ? "bg-ar-layer-4" : undefined,
+                                        Object.is(option.value, value)
+                                            ? "text-ar-fg before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-ar-complementary"
+                                            : "text-ar-fg-subtle")}>
                                     {option.leading && <span className="shrink-0">{option.leading}</span>}
                                     <span className="min-w-0 flex-1">{option.label}</span>
-                                    {option.trailing && <span className="shrink-0 type-label-s">{option.trailing}</span>}
+                                    {option.trailing && <span className="shrink-0 type-ar-caption text-ar-fg-muted">{option.trailing}</span>}
                                     <Icon path={mdCheck} size={20} className={cn("shrink-0", !Object.is(option.value, value) && "invisible")} />
                                 </div>
                             </React.Fragment>

@@ -26,7 +26,8 @@ import { buildLocalizedPathname } from "@/lib/localized-path";
 interface I18nContextValue {
     locale: UiLocale;
     routeLocale: RouteLocale;
-    setLocale: (locale: UiLocale) => void;
+    /** Switch the UI language and navigate to the same page under the new route locale; `replace` swaps the current history entry. */
+    setLocale: (locale: UiLocale, options?: { replace?: boolean }) => void;
     t: (key: string, values?: MessageInterpolationValues) => string;
 }
 
@@ -74,7 +75,7 @@ export function I18nProvider({
         persistLocalePreference(synced);
     }, [activeRouteLocale]);
 
-    const setLocale = useCallback((nextRaw: UiLocale) => {
+    const setLocale = useCallback((nextRaw: UiLocale, options?: { replace?: boolean }) => {
         const nextLocale = normalizeUiLocale(nextRaw);
         const nextRouteLocale = uiLocaleToRouteLocale(nextLocale);
 
@@ -88,7 +89,9 @@ export function I18nProvider({
         const internal = parsedPath.internalPath || "/";
         const nextPath = buildLocalizedPathname(internal, nextRouteLocale);
         const withSlash = nextPath === "/" ? "/" : nextPath.endsWith("/") ? nextPath : `${nextPath}/`;
-        router.push(`${withSlash}${search}${hash}`);
+        const target = `${withSlash}${search}${hash}`;
+        if (options?.replace) router.replace(target);
+        else router.push(target);
     }, [parsedPath.internalPath, router]);
 
     const t = useCallback(

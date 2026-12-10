@@ -4,15 +4,17 @@ import { withOverrides } from "./cn";
 export interface IconProps extends Omit<React.SVGProps<SVGSVGElement>, "children"> {
     /** Path data from `@/components/md3/icons` (Material Symbols Rounded). */
     path: string;
-    /** Size in px (MD3 default 24). */
+    /** Size in px (default 24). ARC uses 16 / 20 / 24 / 28 / 32 only (DESIGN.md 10). */
     size?: number;
     /** Accessible label. When omitted the icon is decorative (aria-hidden). */
     label?: string;
 }
 
 /**
- * Material Symbols icon rendered as inline SVG (SSR-safe, no icon font).
- * Color follows `currentColor`.
+ * Material Symbols Rounded icon rendered as inline SVG (SSR-safe, no icon font).
+ * Single color: it follows `currentColor`, so set the color on the icon or its
+ * host with an ARC role (text-ar-fg, text-ar-control-fg …). Selected states do
+ * not swap in a filled glyph; they show through the frame and text color.
  */
 export function Icon({ path, size = 24, label, className, ...rest }: IconProps) {
     return (

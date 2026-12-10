@@ -291,10 +291,11 @@ export const SAMPLE_CATALOG_ITEMS: readonly SampleCatalogEntry[] = [
     },
 ];
 
+/** Rarity block classes (DESIGN.md 2.2); always pair with a tier name or number. */
 export const TIER_BADGE_CLASSES: Record<RarityTier, string> = {
-    1: "bg-surface-container-highest text-on-surface-variant",
-    2: "bg-success-container text-on-success-container",
-    3: "bg-secondary-container text-on-secondary-container",
-    4: "bg-tertiary-container text-on-tertiary-container",
-    5: "bg-warning-container text-on-warning-container",
+    1: "ar-rarity-1",
+    2: "ar-rarity-2",
+    3: "ar-rarity-3",
+    4: "ar-rarity-4",
+    5: "ar-rarity-5",
 };

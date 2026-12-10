@@ -92,6 +92,18 @@ export const SHORTCUT_DEFINITIONS: ShortcutDefinition[] = [
         descriptionKey: "shortcuts.items.navigateLoadout",
     },
     {
+        id: "tab-prev",
+        category: "page",
+        combos: ["Q"],
+        descriptionKey: "shortcuts.items.tabPrev",
+    },
+    {
+        id: "tab-next",
+        category: "page",
+        combos: ["E"],
+        descriptionKey: "shortcuts.items.tabNext",
+    },
+    {
         id: "list-focus-next",
         category: "page",
         combos: ["j"],
@@ -102,6 +114,12 @@ export const SHORTCUT_DEFINITIONS: ShortcutDefinition[] = [
         category: "page",
         combos: ["k"],
         descriptionKey: "shortcuts.items.listFocusPrev",
+    },
+    {
+        id: "list-arrows",
+        category: "page",
+        combos: ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"],
+        descriptionKey: "shortcuts.items.listArrows",
     },
     {
         id: "list-open-focused",
@@ -134,6 +152,16 @@ export const SHORTCUT_DEFINITIONS: ShortcutDefinition[] = [
         descriptionKey: "shortcuts.items.listLoadMore",
     },
 ];
+
+/**
+ * Clamp a list index to [0, length - 1]: keyboard navigation stops at the ends
+ * instead of wrapping (README 12). Returns -1 for an empty list.
+ */
+export function clampIndex(index: number, length: number): number {
+    if (length <= 0) return -1;
+    if (!Number.isFinite(index)) return index > 0 ? length - 1 : 0;
+    return Math.min(Math.max(Math.trunc(index), 0), length - 1);
+}
 
 const SHORTCUT_DEFINITION_MAP = new Map(
     SHORTCUT_DEFINITIONS.map((shortcut) => [shortcut.id, shortcut] as const)
