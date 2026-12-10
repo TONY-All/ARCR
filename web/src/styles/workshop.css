@@ -1,0 +1,378 @@
+/* Workshop tools (/crafting, /recycle), after the 0.2.137.147 client widgets:
+   WBP_GeneratorScreenCraftTab (left column 512: H3 header + WBP_OfferGridWidget),
+   WBP_OfferTile 152 × 96, WBP_ItemPurchasePreview 468 (RoundedBox Primary) + WBP_PurchaseBase,
+   WBP_CostItems rows, WBP_QuickCraftModal (Source 256 / Input 322 / Resource Acquired 320).
+   The offer tile and purchase panel rules mirror the trader screens (same widgets), under
+   their own ar-ws-* names so both can ship side by side.
+   Colour states: Primary #F9EEDF, Secondary #090C19, SecondaryPale #EBDECB, SecondaryLight #CEC1B0,
+   SecondaryDark #606676, Complementary #FFBC13. Sizes are design px × --ar-scale. */
+
+/* ── WBP_OfferTile: WBP_InventoryTileAndBorderWidget at the offer grid's entry size 152 × 96 ──
+   The square tile is one baked image per quality (arc-tokens.css .ar-item-tile). A 152-wide tile
+   is the same material on a wider quad, so the image is 9-sliced: the left 72 design px (well
+   light and the quality badge) and the right 9.6 px (outline) stay as they are, the strip in
+   between stretches. The tile CSS is written in container units of a 96-wide square; a 96-high
+   offer tile re-expresses them in cqh. */
+.ar-item-tile.ar-ws-offer-tile {
+    width: calc(152px * var(--ar-scale));
+    height: calc(96px * var(--ar-scale));
+    border-radius: calc(8px * var(--ar-scale));
+    background: none;
+    border-style: solid;
+    border-width: 0;
+    border-image-source: var(--ar-tile-img, url("/assets/ui/tiles/q0.png"));
+    border-image-slice: 0 10% 0 75% fill;
+    border-image-width: 0 calc(9.6px * var(--ar-scale)) 0 calc(72px * var(--ar-scale));
+    border-image-repeat: stretch;
+}
+.ar-item-tile.ar-ws-offer-tile:not(.ar-item-tile--empty) > img,
+.ar-item-tile.ar-ws-offer-tile:not(.ar-item-tile--empty) > svg:first-child {
+    width: auto;
+    height: 75%;
+    aspect-ratio: 1;
+}
+.ar-ws-offer-tile > .ar-item-tile-edge { padding: max(1px, 1.0417cqh); }
+:is([data-selected="true"], [aria-pressed="true"]) > .ar-item-tile.ar-ws-offer-tile { border-image: none; background: var(--ar-tile-fg); }
+:is([data-selected="true"], [aria-pressed="true"]) > .ar-ws-offer-tile > .ar-item-tile-edge { background: #76787F; }
+/* Bottom bar: TypeIcon 20 · AmountTextBlock (Details) · fill · CostSection (CurrencyIcon 16 + right 2, CostTextBlock Details). */
+.ar-ws-offer-tile > .ar-item-tile-bar {
+    gap: 0;
+    padding: 0 3.125cqh 3.125cqh;
+    border-radius: 0 0 calc(8px * var(--ar-scale)) calc(8px * var(--ar-scale));
+}
+.ar-ws-offer-tile .ar-item-tile-type { width: 20.833cqh; height: 20.833cqh; }
+.ar-ws-offer-tile .ar-ws-offer-text {
+    font-family: "Barlow", var(--ar-font-body);
+    font-size: 17.1cqh;
+    font-weight: 500;
+    line-height: 1;
+    font-variant-numeric: lining-nums tabular-nums;
+    text-shadow: 0 0 1px rgb(23 22 27 / 0.6), 0 0 1px rgb(23 22 27 / 0.6);
+    white-space: nowrap;
+}
+.ar-ws-offer-cost {
+    display: inline-flex;
+    align-items: center;
+    margin-left: auto;
+    padding-right: 2.083cqh;
+}
+.ar-ws-offer-cost-icon {
+    flex: none;
+    width: 16.667cqh;
+    height: 16.667cqh;
+    margin-right: 2.083cqh;
+}
+.ar-ws-offer-cost-icon--img { object-fit: contain; }
+.ar-ws-offer-cost-icon--mask,
+.ar-ws-offer-status > span {
+    background-color: currentColor;
+    -webkit-mask: var(--ar-mask) center / contain no-repeat;
+    mask: var(--ar-mask) center / contain no-repeat;
+}
+/* Status icons top-right (HorizontalBox padding top 4 right 4; each 20 × 20, Primary). */
+.ar-ws-offer-status {
+    position: absolute;
+    top: 4.1667cqh;
+    right: 4.1667cqh;
+    z-index: 2;
+    display: flex;
+    color: #F9EEDF;
+}
+.ar-ws-offer-status > span { width: 20.833cqh; height: 20.833cqh; }
+.ar-ws-offer-more {
+    position: absolute;
+    top: 4.1667cqh;
+    left: 6.25cqh;
+    z-index: 2;
+    color: #F9EEDF;
+}
+
+/* ── WBP_ItemPurchasePreview (468 wide, min 756 high, RoundedBox Primary) + WBP_PurchaseBase ── */
+.ar-ws-purchase {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: calc(8px * var(--ar-scale));
+    background: #F9EEDF;
+    color: #090C19;
+}
+.ar-ws-purchase-stock {        /* LimitedStockOverlay: RoundedBox Complementary, padding 24/16 */
+    display: flex;
+    align-items: center;
+    gap: calc(8px * var(--ar-scale));
+    padding: calc(16px * var(--ar-scale)) calc(24px * var(--ar-scale));
+    background: #FFBC13;
+}
+.ar-ws-purchase-body { padding: calc(24px * var(--ar-scale)); }
+.ar-ws-purchase-section {      /* PurchaseBase sections: RoundedBox SecondaryPale, padding 24 */
+    padding: calc(12px * var(--ar-scale)) calc(24px * var(--ar-scale)) calc(16px * var(--ar-scale));
+    background: #EBDECB;
+}
+.ar-ws-purchase-section + .ar-ws-purchase-section { border-top: 1px solid #CEC1B0; }
+.ar-ws-purchase-divider {      /* Divider: SecondaryLight 32 × 1, bottom 8 */
+    width: calc(32px * var(--ar-scale));
+    height: 1px;
+    margin: calc(8px * var(--ar-scale)) 0;
+    background: #CEC1B0;
+}
+.ar-ws-mask {
+    display: inline-block;
+    flex: none;
+    background-color: currentColor;
+    -webkit-mask: var(--ar-mask) center / contain no-repeat;
+    mask: var(--ar-mask) center / contain no-repeat;
+}
+
+/* ── WBP_NPCTradeScreen: right column SizeBox 510 (padding 48 top/right/bottom) ── */
+.ar-ws-trade-section-head {    /* ServicesLabel / WeeklyTimerSection: padding 4 4 12; label Body, divider SecondaryMid 32 × 1 */
+    padding: 0 calc(4px * var(--ar-scale)) calc(12px * var(--ar-scale));
+}
+.ar-ws-trade-section-head::after {
+    content: "";
+    display: block;
+    width: calc(32px * var(--ar-scale));
+    height: 1px;
+    margin-top: calc(8px * var(--ar-scale));
+    background: #A4A5AA;
+}
+.ar-ws-offer-grid {            /* EmbarkTileView: entries 152 × 96, spacing 8 */
+    display: grid;
+    grid-template-columns: repeat(auto-fill, calc(152px * var(--ar-scale)));
+    gap: calc(8px * var(--ar-scale));
+}
+.ar-ws-offer-btn {
+    display: block;
+    border-radius: calc(8px * var(--ar-scale));
+    cursor: pointer;
+}
+.ar-ws-offer-btn:focus-visible { outline: 2px solid #F9EEDF; outline-offset: 2px; }
+.ar-ws-trade-backdrop {        /* WBP_EG_NPC_BackgroundWidget: Secondary at BackplateEmphasis, blur */
+    background: rgb(9 12 25 / 0.8);
+    backdrop-filter: blur(2px);
+}
+:is([data-selected="true"], [aria-pressed="true"]) > .ar-ws-offer-tile > .ar-ws-offer-status,
+:is([data-selected="true"], [aria-pressed="true"]) > .ar-ws-offer-tile > .ar-ws-offer-more { color: #090C19; }
+
+/* ── Site pieces of the workshop tools ─────────────────────────────────────── */
+.ar-ws-mask {
+    background-color: currentColor;
+    -webkit-mask: var(--ar-mask) center / contain no-repeat;
+    mask: var(--ar-mask) center / contain no-repeat;
+}
+.ar-ws-tile48 { --ar-size-tile: 48px; display: inline-flex; flex: none; }
+.ar-ws-tile40 { --ar-size-tile: 40px; display: inline-flex; flex: none; }
+.ar-ws-tile32 { --ar-size-tile: 32px; display: inline-flex; flex: none; }
+
+.ar-ws-purchase--empty {
+    align-items: center;
+    justify-content: center;
+    min-height: calc(320px * var(--ar-scale));
+    padding: calc(24px * var(--ar-scale));
+    text-align: center;
+}
+.ar-ws-purchase-action { padding-top: calc(16px * var(--ar-scale)); padding-bottom: calc(24px * var(--ar-scale)); }
+
+/* WBP_PurchaseBase amount row: − and + are round 48 buttons (Secondary on Primary;
+   − dimmed when at the minimum), the amount field a SecondaryLight box. */
+.ar-ws-stepper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(24px * var(--ar-scale));
+    color: #090C19;
+}
+.ar-ws-step {
+    display: grid;
+    place-items: center;
+    width: calc(48px * var(--ar-scale));
+    height: calc(48px * var(--ar-scale));
+    border-radius: 9999px;
+    background: #090C19;
+    color: #F9EEDF;
+    transition: background-color 120ms ease-out, opacity 120ms ease-out;
+}
+.ar-ws-step:hover:not(:disabled) { background: #2E3241; }
+.ar-ws-step:disabled { background: #606676; opacity: 0.6; cursor: default; }
+.ar-ws-step:focus-visible { outline: 2px solid #090C19; outline-offset: 2px; }
+.ar-ws-step-field {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: calc(172px * var(--ar-scale));
+    height: calc(72px * var(--ar-scale));
+    border-radius: calc(4px * var(--ar-scale));
+    background: #CEC1B0;
+    font-family: "Barlow", var(--ar-font-body);
+    font-weight: 700;
+    font-size: calc(26px * var(--ar-scale));
+}
+.ar-ws-step-field:focus-within { outline: 2px solid #090C19; outline-offset: 2px; }
+.ar-ws-step-field input {
+    width: 4ch;
+    border: 0;
+    background: none;
+    font: inherit;
+    text-align: left;
+    color: inherit;
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+.ar-ws-step-field input:focus { outline: none; }
+.ar-ws-step-field input::-webkit-inner-spin-button,
+.ar-ws-step-field input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.ar-ws-stepper--small { gap: 6px; }
+.ar-ws-stepper--small .ar-ws-step { width: 24px; height: 24px; }
+.ar-ws-stepper--small .ar-ws-step-field { width: 64px; height: 28px; font-size: 15px; }
+
+.ar-ws-search {
+    width: 100%;
+    height: calc(48px * var(--ar-scale));
+    padding: 0 calc(16px * var(--ar-scale));
+    border: 1px solid var(--ar-line-faint, #2E3241);
+    border-radius: calc(4px * var(--ar-scale));
+    background: var(--ar-layer-1, #121522);
+    color: var(--ar-fg, #F9EEDF);
+}
+.ar-ws-search:focus-visible { outline: 2px solid var(--ar-fg, #F9EEDF); outline-offset: 1px; }
+
+/* Result panels (WBP_QuickCraftModal: SecondaryPale header strip, Primary body in game;
+   on the dark site the panel takes the page layer and the strip the Secondary tone). */
+.ar-ws-panel {
+    overflow: hidden;
+    border: 1px solid var(--ar-line-faint, #2E3241);
+    border-radius: calc(8px * var(--ar-scale));
+    background: var(--ar-layer-1, #121522);
+    color: var(--ar-fg, #F9EEDF);
+}
+.ar-ws-panel-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: calc(56px * var(--ar-scale));
+    padding: calc(12px * var(--ar-scale)) calc(24px * var(--ar-scale));
+    background: #090C19;
+    color: #F9EEDF;
+}
+.ar-ws-panel-head > :last-child:not(:first-child) { margin-left: auto; }
+.ar-ws-panel-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 12px calc(24px * var(--ar-scale)) 16px;
+    border-top: 1px solid var(--ar-line-faint, #2E3241);
+}
+.ar-ws-chip-btn {
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 9999px;
+    background: #F9EEDF;
+    color: #090C19;
+    font-weight: 700;
+    font-size: 14px;
+}
+.ar-ws-chip-btn:hover { background: #FFBC13; }
+.ar-ws-chip-btn:focus-visible { outline: 2px solid #F9EEDF; outline-offset: 2px; }
+
+.ar-ws-tree-cols {
+    display: flex;
+    gap: 8px;
+    padding: 10px calc(24px * var(--ar-scale)) 6px calc(24px * var(--ar-scale) + 28px);
+    color: var(--ar-fg-muted, #A4A5AA);
+}
+.ar-ws-tree { padding: 0 calc(16px * var(--ar-scale)) 8px; }
+.ar-ws-tree-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 4px 8px;
+    border-radius: 6px;
+}
+.ar-ws-tree-row:nth-child(odd) { background: rgb(255 255 255 / 0.025); }
+.ar-ws-tree-indent {
+    flex: none;
+    width: calc(var(--ar-depth) * 20px);
+    align-self: stretch;
+    background: repeating-linear-gradient(90deg, transparent 0 9px, var(--ar-line-faint, #2E3241) 9px 10px, transparent 10px 20px);
+}
+.ar-ws-tree-toggle {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 9999px;
+    background: #F9EEDF;
+    color: #090C19;
+}
+.ar-ws-tree-toggle[aria-expanded="true"] { background: #FFBC13; }
+.ar-ws-tree-toggle:focus-visible { outline: 2px solid #F9EEDF; outline-offset: 2px; }
+.ar-ws-tree-toggle--none { background: none; }
+
+.ar-ws-result-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(calc(96px * var(--ar-scale) + 8px), 1fr));
+    gap: 12px 8px;
+    padding: 16px calc(24px * var(--ar-scale));
+}
+.ar-ws-result {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    border-radius: 8px;
+}
+.ar-ws-result:focus-visible { outline: 2px solid var(--ar-fg, #F9EEDF); outline-offset: 2px; }
+
+/* /recycle comparison table */
+.ar-ws-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.ar-ws-table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 10px 8px;
+    background: #090C19;
+    color: #F9EEDF;
+    text-align: left;
+    white-space: nowrap;
+}
+.ar-ws-table th[aria-sort] button { display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
+.ar-ws-table td { padding: 6px 8px; border-top: 1px solid var(--ar-line-faint, #2E3241); vertical-align: middle; }
+.ar-ws-table tbody tr:hover td { background: var(--ar-layer-2, #1A1E2D); }
+.ar-ws-num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ar-ws-out { display: flex; flex-wrap: wrap; gap: 4px; }
+.ar-ws-out-item { position: relative; display: inline-flex; }
+.ar-ws-out-item > b {
+    position: absolute;
+    right: 1px;
+    bottom: 0;
+    font: 600 11px/1 "Barlow", var(--ar-font-body);
+    color: #F9EEDF;
+    text-shadow: 0 0 2px #090C19, 0 0 2px #090C19;
+}
+.ar-ws-verdict {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border-radius: 2px;
+    font-weight: 700;
+    font-size: 13px;
+    white-space: nowrap;
+}
+.ar-ws-verdict--sell { background: #FFBC13; color: #090C19; }
+.ar-ws-verdict--recycle { background: #F9EEDF; color: #090C19; }
+.ar-ws-verdict--even { background: #606676; color: #F9EEDF; }
+.ar-ws-add {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 9999px;
+    background: #F9EEDF;
+    color: #090C19;
+}
+.ar-ws-add:hover { background: #FFBC13; }
+.ar-ws-add:focus-visible { outline: 2px solid #F9EEDF; outline-offset: 2px; }
+.ar-ws-tile64 { --ar-size-tile: 64px; }
+.ar-ws-purchase .ar-ws-verdict--recycle { background: #090C19; color: #F9EEDF; }

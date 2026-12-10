@@ -1,8 +1,14 @@
 import React from "react";
-import ReservedModuleView from "@/components/ReservedModuleView";
-import { mdCalculate } from "@/components/md3/icons";
+import "@/styles/workshop.css";
+import { loadCatalog } from "@/lib/data/catalog";
+import { loadWorkshopData } from "@/lib/data/workshop";
 import { withPageBreadcrumb } from "@/lib/seo-metadata";
 
-export default withPageBreadcrumb("crafting", () => (
-    <ReservedModuleView moduleKey="crafting" iconPath={mdCalculate} />
-));
+import CraftingClient from "./client";
+
+async function CraftingPage() {
+    const [data, catalog] = await Promise.all([loadWorkshopData(), loadCatalog()]);
+    return <CraftingClient data={data} catalog={catalog} />;
+}
+
+export default withPageBreadcrumb("crafting", () => <CraftingPage />);
