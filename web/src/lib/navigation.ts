@@ -93,7 +93,7 @@ export const NAV_GROUPS: NavGroupData[] = [
             { href: "/weapons", iconPath: mdSwords, reserved: true },
             { href: "/arcs", iconPath: mdPrecisionManufacturing, reserved: true },
             { href: "/quests", iconPath: mdAssignment, reserved: true },
-            { href: "/traders", iconPath: mdStorefront, reserved: true },
+            { href: "/traders", iconPath: mdStorefront },
             { href: "/skills", iconPath: mdAccountTree, reserved: true },
             { href: "/progression", iconPath: mdMilitaryTech, reserved: true },
             { href: "/ranked", iconPath: mdLeaderboard, reserved: true },

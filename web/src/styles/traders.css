@@ -1,0 +1,226 @@
+/* Trader screens, after the 0.2.137.147 client widgets (pakls json of the WBPs, see
+   ArcSite/research/site_export/_work/npcui). Sizes are design px × --ar-scale.
+   Colour states: Primary #F9EEDF, Secondary #090C19, SecondaryPale #EBDECB, SecondaryLight #CEC1B0,
+   SecondaryDark #606676, Complementary #FFBC13. */
+
+/* ── WBP_NPCTooltip: the card shown on the trader selection map ───────────────
+   SizeBox 360 wide; RoundedBox Primary under everything from top 20; LocationImage
+   (RoundedBoxTextured) 360 high; CurvedMask Primary 24 high on its bottom edge;
+   DestinationInfoBox padding 24/16: SubHeader (Details, centred), Header (H4, centred,
+   location icon 8 to its left); LocationDescription (Body, wrap 312, padding 24 0 24 24). */
+.ar-npc-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: min(100%, calc(360px * var(--ar-scale)));
+    color: #090C19;
+    text-decoration: none;
+    isolation: isolate;
+}
+.ar-npc-card::before {
+    content: "";
+    position: absolute;
+    inset: calc(20px * var(--ar-scale)) 0 0;
+    z-index: -1;
+    border-radius: calc(8px * var(--ar-scale));
+    background: #F9EEDF;
+    transition: box-shadow var(--ar-motion-fast, 120ms) ease-out;
+}
+.ar-npc-card:is(:hover, :focus-visible)::before {
+    box-shadow: 0 0 0 2px #F9EEDF, 0 0 24px rgb(249 238 223 / 0.35);
+}
+.ar-npc-card:focus-visible { outline: none; }
+.ar-npc-card-image {
+    position: relative;
+    height: calc(360px * var(--ar-scale));
+    overflow: hidden;
+    border-radius: calc(8px * var(--ar-scale));
+    background: #2E3241;
+}
+.ar-npc-card-image > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 0;
+    transition: transform var(--ar-motion-fast, 120ms) ease-out;
+}
+.ar-npc-card:hover .ar-npc-card-image > img { transform: scale(1.03); }
+/* WBP_CurvedMask (material only, shape approximated): a shallow Primary arc rising into the image. */
+.ar-npc-card-image::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: -1px;
+    left: 0;
+    height: calc(24px * var(--ar-scale));
+    background: radial-gradient(ellipse 75% 100% at 50% 100%, #F9EEDF calc(100% - 1px), transparent 100%);
+}
+.ar-npc-card-info {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: calc(16px * var(--ar-scale)) calc(24px * var(--ar-scale));
+    text-align: center;
+}
+.ar-npc-card-desc {
+    padding: 0 calc(24px * var(--ar-scale)) calc(24px * var(--ar-scale));
+    opacity: 0.85;
+}
+.ar-npc-portrait {
+    flex: none;
+    overflow: hidden;
+    border-radius: 9999px;
+    background: #2E3241;
+}
+.ar-npc-portrait > img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ── WBP_OfferTile: WBP_InventoryTileAndBorderWidget at the trade grid's entry size 152 × 96 ──
+   The inventory tile CSS is written in container units of a 96-wide square (1 design px =
+   1.0417cqw). An offer tile is 96 high, so the same values are re-expressed in cqh. */
+.ar-item-tile.ar-offer-tile {
+    width: calc(152px * var(--ar-scale));
+    height: calc(96px * var(--ar-scale));
+    border-radius: calc(8px * var(--ar-scale));
+}
+.ar-item-tile.ar-offer-tile::before {
+    width: calc(var(--ar-sw-x) * 96 / 152);
+    border-bottom-left-radius: 8.3333cqh;
+    background: radial-gradient(circle calc(var(--ar-sw-r) * 1cqh) at 100% 0%,
+        transparent calc(var(--ar-sw-r) * 1cqh - 0.6px), var(--ar-tile-q) calc(var(--ar-sw-r) * 1cqh));
+}
+.ar-item-tile.ar-offer-tile:not(.ar-item-tile--empty) > img,
+.ar-item-tile.ar-offer-tile:not(.ar-item-tile--empty) > svg:first-child {
+    width: auto;
+    height: 75%;
+    aspect-ratio: 1;
+}
+.ar-offer-tile > .ar-item-tile-edge {
+    padding: max(1px, 1.0417cqh);
+    background: radial-gradient(circle at 0% 100%,
+        color-mix(in srgb, var(--ar-tile-q) 85%, var(--ar-tile-sd)) 0,
+        color-mix(in srgb, var(--ar-tile-q) 57%, var(--ar-tile-sd)) 83.33cqh,
+        color-mix(in srgb, var(--ar-tile-q) 47%, var(--ar-tile-sd)) 100cqh,
+        color-mix(in srgb, var(--ar-tile-q) 22%, var(--ar-tile-sd)) 108.33cqh,
+        color-mix(in srgb, var(--ar-tile-q) 12%, var(--ar-tile-sd)) 116.67cqh,
+        color-mix(in srgb, var(--ar-tile-q) 3%, var(--ar-tile-sd)) 127.08cqh,
+        var(--ar-tile-sd) 135.42cqh);
+}
+:is([data-selected="true"], [aria-pressed="true"]) > .ar-offer-tile > .ar-item-tile-edge { background: #76787F; }
+/* Bottom bar: TypeIcon 20 · AmountTextBlock (Details) · fill · CostSection (CurrencyIcon 16 + right 2, CostTextBlock Details). */
+.ar-offer-tile > .ar-item-tile-bar {
+    gap: 0;
+    padding: 0 3.125cqh 3.125cqh;
+    border-radius: 0 0 calc(8px * var(--ar-scale)) calc(8px * var(--ar-scale));
+}
+.ar-offer-tile .ar-item-tile-type { width: 20.833cqh; height: 20.833cqh; }
+.ar-offer-tile .ar-offer-text {
+    font-family: "Barlow", var(--ar-font-body);
+    font-size: 17.1cqh;
+    font-weight: 500;
+    line-height: 1;
+    font-variant-numeric: lining-nums tabular-nums;
+    text-shadow: 0 0 1px rgb(23 22 27 / 0.6), 0 0 1px rgb(23 22 27 / 0.6);
+    white-space: nowrap;
+}
+.ar-offer-cost {
+    display: inline-flex;
+    align-items: center;
+    margin-left: auto;
+    padding-right: 2.083cqh;
+}
+.ar-offer-cost-icon {
+    flex: none;
+    width: 16.667cqh;
+    height: 16.667cqh;
+    margin-right: 2.083cqh;
+}
+.ar-offer-cost-icon--img { object-fit: contain; }
+.ar-offer-cost-icon--mask,
+.ar-offer-status > span {
+    background-color: currentColor;
+    -webkit-mask: var(--ar-mask) center / contain no-repeat;
+    mask: var(--ar-mask) center / contain no-repeat;
+}
+/* Status icons top-right (HorizontalBox padding top 4 right 4; each 20 × 20, Primary). */
+.ar-offer-status {
+    position: absolute;
+    top: 4.1667cqh;
+    right: 4.1667cqh;
+    z-index: 2;
+    display: flex;
+    color: #F9EEDF;
+}
+.ar-offer-status > span { width: 20.833cqh; height: 20.833cqh; }
+.ar-offer-more {
+    position: absolute;
+    top: 4.1667cqh;
+    left: 6.25cqh;
+    z-index: 2;
+    color: #F9EEDF;
+}
+
+/* ── WBP_ItemPurchasePreview (468 wide, min 756 high, RoundedBox Primary) + WBP_PurchaseBase ── */
+.ar-purchase {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: calc(8px * var(--ar-scale));
+    background: #F9EEDF;
+    color: #090C19;
+}
+.ar-purchase-stock {        /* LimitedStockOverlay: RoundedBox Complementary, padding 24/16 */
+    display: flex;
+    align-items: center;
+    gap: calc(8px * var(--ar-scale));
+    padding: calc(16px * var(--ar-scale)) calc(24px * var(--ar-scale));
+    background: #FFBC13;
+}
+.ar-purchase-body { padding: calc(24px * var(--ar-scale)); }
+.ar-purchase-section {      /* PurchaseBase sections: RoundedBox SecondaryPale, padding 24 */
+    padding: calc(12px * var(--ar-scale)) calc(24px * var(--ar-scale)) calc(16px * var(--ar-scale));
+    background: #EBDECB;
+}
+.ar-purchase-section + .ar-purchase-section { border-top: 1px solid #CEC1B0; }
+.ar-purchase-divider {      /* Divider: SecondaryLight 32 × 1, bottom 8 */
+    width: calc(32px * var(--ar-scale));
+    height: 1px;
+    margin: calc(8px * var(--ar-scale)) 0;
+    background: #CEC1B0;
+}
+.ar-mask-icon {
+    display: inline-block;
+    flex: none;
+    background-color: currentColor;
+    -webkit-mask: var(--ar-mask) center / contain no-repeat;
+    mask: var(--ar-mask) center / contain no-repeat;
+}
+
+/* ── WBP_NPCTradeScreen: right column SizeBox 510 (padding 48 top/right/bottom) ── */
+.ar-trade-section-head {    /* ServicesLabel / WeeklyTimerSection: padding 4 4 12; label Body, divider SecondaryMid 32 × 1 */
+    padding: 0 calc(4px * var(--ar-scale)) calc(12px * var(--ar-scale));
+}
+.ar-trade-section-head::after {
+    content: "";
+    display: block;
+    width: calc(32px * var(--ar-scale));
+    height: 1px;
+    margin-top: calc(8px * var(--ar-scale));
+    background: #A4A5AA;
+}
+.ar-offer-grid {            /* EmbarkTileView: entries 152 × 96, spacing 8 */
+    display: grid;
+    grid-template-columns: repeat(auto-fill, calc(152px * var(--ar-scale)));
+    gap: calc(8px * var(--ar-scale));
+}
+.ar-offer-btn {
+    display: block;
+    border-radius: calc(8px * var(--ar-scale));
+    cursor: pointer;
+}
+.ar-offer-btn:focus-visible { outline: 2px solid #F9EEDF; outline-offset: 2px; }
+.ar-trade-backdrop {        /* WBP_EG_NPC_BackgroundWidget: Secondary at BackplateEmphasis, blur */
+    background: rgb(9 12 25 / 0.8);
+    backdrop-filter: blur(2px);
+}
+:is([data-selected="true"], [aria-pressed="true"]) > .ar-offer-tile > .ar-offer-status,
+:is([data-selected="true"], [aria-pressed="true"]) > .ar-offer-tile > .ar-offer-more { color: #090C19; }
