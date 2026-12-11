@@ -3,8 +3,7 @@
 import React, { useEffect, useState } from "react";
 import LocalizedLink from "@/components/LocalizedLink";
 import MainLayout from "@/components/MainLayout";
-import { Button, Chip, LinearProgress, List, ListItem, PageContainer, SegmentedButton } from "@/components/md3";
-import { mdArrowBack, mdMap } from "@/components/md3/icons";
+import { Chip, PageContainer, Tabs } from "@/components/md3";
 import { useBreadcrumb } from "@/contexts/BreadcrumbContext";
 import { useI18n } from "@/contexts/I18nContext";
 import type { Arc } from "@/lib/data/arcs-maps";
@@ -17,8 +16,11 @@ interface ListEntry { slug: string; name: LocalizedText | null; key: string; ico
 
 /**
  * 图鉴条目页 = WBP_WorldBookEntryScreenWidget：
- * 左 256 条目列表（WBP_WorldBookListEntryWidget，Button 字，选中整块 Primary）→ 80 →
- * 680 正文列（上下 40；分类 H5、标题 H3，左 32 右 56）；右侧 768 宽全高配图（MediaCarousel）。
+ * 左 256 条目列表（WBP_WorldBookListEntryWidget，Button 字，选中整块 Primary）→
+ * 正文列最宽 680（上下 40；分类 H5、标题 H3，左 32 右 56；正文 Body）→ 右侧配图 768:1080（MediaCarousel）。
+ * 游戏里配图是全屏背景、正文列右缘离配图 88；网页宽度不够放 256 + 680 + 768，配图改成独立一列，不压正文。
+ * 数据行沿用游戏物品提示框的 WBP_InventoryTooltipStat（Details，左名右值，底部 1px 线），
+ * 血量条沿用 WBP_RoundedProgressBar（高 8、r4）。
  */
 export default function ArcDetailView({ arc, list, mapNames }: { arc: Arc; list: ListEntry[]; mapNames: Record<string, LocalizedText | null> }) {
     const { t } = useI18n();
@@ -52,107 +54,91 @@ export default function ArcDetailView({ arc, list, mapNames }: { arc: Arc; list:
                         </ul>
                     </nav>
 
-                    <div className="ar-wb-body">
-                        {hero && (
-                            <div className="ar-wb-media" aria-hidden="true">
-                                <img src={hero.url} alt="" />
-                            </div>
-                        )}
-                        <article className="ar-wb-entry">
-                            <div className="ar-wb-entry__back">
-                                <Button href="/arcs" variant="text" size="xs" icon={mdArrowBack}>{t("arcsPage.back")}</Button>
-                            </div>
-                            <p className="ar-wb-entry__cat type-ar-h5">ARC</p>
-                            <h1 className="ar-wb-entry__title type-ar-h3">
-                                <MaskIcon url={arc.icon?.url} size={32} />
-                                <LocalizedName value={arc.name} fallback={arc.key} />
-                            </h1>
+                    <article className="ar-wb-entry">
+                        <p className="ar-wb-entry__cat type-ar-h5">ARC</p>
+                        <h1 className="ar-wb-entry__title type-ar-h3">
+                            <MaskIcon url={arc.icon?.url} size={32} />
+                            <LocalizedName value={arc.name} fallback={arc.key} />
+                        </h1>
 
-                            <div className="ar-wb-entry__text">
-                                {arc.cnOnly && <div><Chip>{t("arcsPage.cnOnly")}</Chip></div>}
+                        <div className="ar-wb-entry__text">
+                            {arc.cnOnly && <div><Chip>{t("arcsPage.cnOnly")}</Chip></div>}
+                            <p className="ar-wb-entry__prose">{t("arcsPage.entryServer")}</p>
 
-                                <dl className="ar-stat-rows">
-                                    <div>
-                                        <dt>{t("arcsPage.movement")}</dt>
-                                        <dd>{arc.fly ? t("arcsPage.flying") : t("arcsPage.ground")}</dd>
+                            <dl className="ar-wb-stats">
+                                <div className="ar-wb-stat">
+                                    <dt>{t("arcsPage.movement")}</dt>
+                                    <dd>{arc.fly ? t("arcsPage.flying") : t("arcsPage.ground")}</dd>
+                                </div>
+                                <div className="ar-wb-stat">
+                                    <dt>{t("arcsPage.meleeVulnerable")}</dt>
+                                    <dd>{arc.melee ? t("arcsPage.yes") : t("arcsPage.no")}</dd>
+                                </div>
+                                {arc.radiusM !== null && arc.heightM !== null && (
+                                    <div className="ar-wb-stat">
+                                        <dt>{t("arcsPage.size")}</dt>
+                                        <dd>{t("arcsPage.sizeValue", { r: arc.radiusM, h: arc.heightM })}</dd>
                                     </div>
-                                    <div>
-                                        <dt>{t("arcsPage.meleeVulnerable")}</dt>
-                                        <dd>{arc.melee ? t("arcsPage.yes") : t("arcsPage.no")}</dd>
-                                    </div>
-                                    {arc.radiusM !== null && arc.heightM !== null && (
-                                        <div>
-                                            <dt>{t("arcsPage.size")}</dt>
-                                            <dd className="type-ar-mono">{t("arcsPage.sizeValue", { r: arc.radiusM, h: arc.heightM })}</dd>
-                                        </div>
-                                    )}
-                                </dl>
-                                <p className="type-ar-details text-ar-fg-muted">{t("arcsPage.entryServer")}</p>
+                                )}
+                            </dl>
 
-                                <section className="ar-wb-section">
-                                    <div className="flex flex-wrap items-center justify-between gap-3">
-                                        <h2 className="type-ar-h5">{t("arcsPage.parts")}</h2>
-                                        {arc.variants.length > 1 && (
-                                            <SegmentedButton
-                                                aria-label={t("arcsPage.variants")}
-                                                value={vi}
-                                                onValueChange={setVi}
-                                                density={-1}
-                                                options={arc.variants.map((v, i) => ({
-                                                    value: String(i),
-                                                    label: v.label ?? v.name?.text ?? v.asset,
-                                                }))}
-                                            />
-                                        )}
-                                    </div>
-                                    {variant.parts.length === 0 ? (
-                                        <p className="type-ar-body text-ar-fg-subtle">{t("arcsPage.noParts")}</p>
-                                    ) : (
-                                        <table className="ar-hp-table">
-                                            <thead>
-                                                <tr>
-                                                    <th scope="col">{t("arcsPage.part")}</th>
-                                                    <th scope="col" className="w-2/5"><span className="sr-only">{t("arcsPage.hp")}</span></th>
-                                                    <th scope="col" className="text-right">{t("arcsPage.hp")}</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {variant.parts.map((p, i) => (
-                                                    <tr key={i}>
-                                                        <td title={p.tags.join("\n")}>{p.label}</td>
-                                                        <td>{!p.indestructible && <LinearProgress value={p.hp / maxHp} aria-label={`${p.label} ${fmtInt(p.hp)}`} />}</td>
-                                                        <td className="text-right type-ar-mono">{p.indestructible ? <span className="type-ar-details text-ar-fg-muted">{t("arcsPage.indestructible")}</span> : fmtInt(p.hp)}</td>
-                                                    </tr>
-                                                ))}
-                                            </tbody>
-                                        </table>
-                                    )}
-                                    <p className="type-ar-details text-ar-fg-muted">
-                                        {t("arcsPage.siteLabels")} <span className="type-ar-mono">{variant.balancing ?? variant.asset}</span>
-                                    </p>
-                                </section>
+                            <section className="ar-wb-section" aria-labelledby="arc-parts">
+                                <h2 id="arc-parts" className="ar-wb-section__title">{t("arcsPage.parts")}</h2>
+                                {arc.variants.length > 1 && (
+                                    <Tabs
+                                        scrollable
+                                        aria-label={t("arcsPage.variants")}
+                                        value={vi}
+                                        onValueChange={setVi}
+                                        items={arc.variants.map((v, i) => ({ value: String(i), label: v.label ?? v.name?.text ?? v.asset }))}
+                                    />
+                                )}
+                                {variant.parts.length === 0 ? (
+                                    <p className="ar-wb-entry__prose">{t("arcsPage.noParts")}</p>
+                                ) : (
+                                    <dl className="ar-wb-stats">
+                                        {variant.parts.map((p, i) => (
+                                            <div key={i} className="ar-wb-stat ar-wb-stat--bar">
+                                                <dt>{p.label}</dt>
+                                                {p.indestructible ? (
+                                                    <dd className="ar-wb-stat__muted">{t("arcsPage.indestructible")}</dd>
+                                                ) : (
+                                                    <>
+                                                        <dd className="ar-wb-bar" aria-hidden="true"><i style={{ width: `${(p.hp / maxHp) * 100}%` }} /></dd>
+                                                        <dd>{fmtInt(p.hp)}</dd>
+                                                    </>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </dl>
+                                )}
+                            </section>
 
-                                <section className="ar-wb-section">
-                                    <h2 className="type-ar-h5">{t("arcsPage.maps")}</h2>
-                                    {mapEntries.length === 0 ? (
-                                        <p className="type-ar-body text-ar-fg-subtle">{t("arcsPage.mapsNone")}</p>
-                                    ) : (
-                                        <List className="rounded-ar-lg bg-ar-layer-1 py-0">
-                                            {mapEntries.map(([slug, n]) => (
-                                                <ListItem
-                                                    key={slug}
-                                                    href={`/maps/${slug}?arc=${arc.slug}`}
-                                                    icon={mdMap}
-                                                    headline={<LocalizedName value={mapNames[slug]} fallback={slug} />}
-                                                    trailingText={<span className="type-ar-mono">{t("arcsPage.mapsCount", { count: fmtInt(n) })}</span>}
-                                                />
-                                            ))}
-                                        </List>
-                                    )}
-                                </section>
-                            </div>
-                        </article>
-                    </div>
+                            <section className="ar-wb-section" aria-labelledby="arc-maps">
+                                <h2 id="arc-maps" className="ar-wb-section__title">{t("arcsPage.maps")}</h2>
+                                {mapEntries.length === 0 ? (
+                                    <p className="ar-wb-entry__prose">{t("arcsPage.mapsNone")}</p>
+                                ) : (
+                                    <ul className="ar-wb-stats">
+                                        {mapEntries.map(([slug, n]) => (
+                                            <li key={slug}>
+                                                <LocalizedLink href={`/maps/${slug}?arc=${arc.slug}`} className="ar-wb-stat ar-wb-stat--link">
+                                                    <span><LocalizedName value={mapNames[slug]} fallback={slug} /></span>
+                                                    <span>{t("arcsPage.mapsCount", { count: fmtInt(n) })}</span>
+                                                </LocalizedLink>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </section>
+                        </div>
+                    </article>
+
+                    {hero && (
+                        <div className="ar-wb-media" aria-hidden="true">
+                            <img src={hero.url} alt="" />
+                        </div>
+                    )}
                 </div>
             </PageContainer>
         </MainLayout>
