@@ -3,62 +3,51 @@
    Colour states: Primary #F9EEDF, Secondary #090C19, Tertiary #2E3241, SecondaryPale #EBDECB,
    SecondaryLight #CEC1B0, SecondaryMid #A4A5AA, SecondaryDark #606676, Complementary #FFBC13. */
 
-/* ── Quest list ──────────────────────────────────────────────────────────── */
-.ar-quest-rail { display: flex; flex-direction: column; gap: calc(12px * var(--ar-scale)); }
-.ar-quest-search {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 40px;
-    padding: 0 12px;
-    border-radius: 9999px;
-    background: var(--ar-layer-1, #2E3241);
-    color: var(--ar-fg, #F9EEDF);
+/* ── Quest list: database template; entries after WBP_EG_Quest_RecordsEntryPreviewWidget ──
+   SizeBox 288 × 288; HoverBorder (padding 12); image RoundedBoxTextured filling a 16-padded
+   overlay; Title H6 bottom-aligned, padding 20 / 10. */
+.ar-quest-tab { display: inline-flex; align-items: center; gap: 8px; }
+.ar-quest-records {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(calc(256px * var(--ar-scale)), 1fr));
+    gap: calc(8px * var(--ar-scale));
 }
-.ar-quest-search > input {
-    flex: 1;
-    min-width: 0;
-    background: transparent;
-    outline: none;
-    font: inherit;
-}
-.ar-quest-rail-btn {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    min-width: 180px;
-    height: 44px;
-    padding: 0 10px 0 6px;
-    border-radius: 6px;
-    color: var(--ar-fg-muted, #A4A5AA);
-    transition: background-color 120ms ease-out, color 120ms ease-out;
-}
-.ar-quest-rail-btn:hover { background: var(--ar-layer-2, #2E3241); color: var(--ar-fg, #F9EEDF); }
-.ar-quest-rail-btn.is-active { background: #F9EEDF; color: #090C19; }
-.ar-quest-rail-btn:focus-visible { outline: 2px solid #F9EEDF; outline-offset: 2px; }
-
-/* Card: CollapsedImage (856 × 400) on a Primary rounded box, like the quest records entries. */
-.ar-quest-card {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
+.ar-quest-record {
+    position: relative;
+    display: block;
+    aspect-ratio: 1;
     overflow: hidden;
     border-radius: calc(8px * var(--ar-scale));
-    background: #F9EEDF;
-    color: #090C19;
-    transition: box-shadow 120ms ease-out;
-}
-.ar-quest-card:is(:hover, :focus-visible) { box-shadow: 0 0 0 2px #F9EEDF, 0 0 24px rgb(249 238 223 / 0.3); outline: none; }
-.ar-quest-card-image {
-    display: block;
-    aspect-ratio: 856 / 400;
-    overflow: hidden;
     background: #2E3241;
+    color: #F9EEDF;
 }
-.ar-quest-card-image > img { width: 100%; height: 100%; object-fit: cover; transition: transform 120ms ease-out; }
-.ar-quest-card:hover .ar-quest-card-image > img { transform: scale(1.03); }
-.ar-quest-card-info { display: block; padding: calc(12px * var(--ar-scale)) calc(16px * var(--ar-scale)) calc(14px * var(--ar-scale)); }
+.ar-quest-record > img { width: 100%; height: 100%; object-fit: cover; }
+.ar-quest-record::after {           /* legibility under the bottom-aligned title */
+    content: "";
+    position: absolute;
+    inset: 45% 0 0;
+    background: linear-gradient(to bottom, rgb(9 12 25 / 0), rgb(9 12 25 / 0.85));
+    pointer-events: none;
+}
+.ar-quest-record-text {
+    position: absolute;
+    z-index: 1;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 0 calc(20px * var(--ar-scale)) calc(10px * var(--ar-scale));
+}
+/* WBP_HoverBorder: Primary 2 px frame on hover / focus */
+.ar-quest-record:is(:hover, :focus-visible) { outline: none; box-shadow: inset 0 0 0 2px #F9EEDF; }
+.ar-quest-record:is(:hover, :focus-visible)::before {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 2px #F9EEDF;
+    pointer-events: none;
+}
 
 /* ── WBP_EG_QuestDescription_Entrophy ───────────────────────────────────────
    Left: SizeBox 512, QuestImage RoundedBoxTextured 512 × 258; QuestSource H6, QuestLocation
@@ -66,7 +55,12 @@
    Right: SizeBox 468, RoundedBox Primary; objectives scroll box padding 16 16 16 24;
    rewards box RoundedBox SecondaryPale, padding 16/24, "Granted Items" / "Rewards" (Button
    text, bottom 8), EmbarkTileView entries 96 × 96, spacing 8. */
-.ar-quest-desc { width: 100%; max-width: calc(512px * var(--ar-scale)); }
+.ar-quest-layout { display: flex; flex-direction: column; gap: calc(32px * var(--ar-scale)); }
+@media (min-width: 1024px) {
+    .ar-quest-layout { flex-direction: row; align-items: flex-start; justify-content: space-between; }
+    .ar-quest-desc { padding-right: calc(50px * var(--ar-scale)); }
+}
+.ar-quest-desc { width: 100%; max-width: calc(562px * var(--ar-scale)); }
 .ar-quest-image {
     aspect-ratio: 512 / 258;
     overflow: hidden;
@@ -74,6 +68,26 @@
     background: #2E3241;
 }
 .ar-quest-image > img { width: 100%; height: 100%; object-fit: cover; }
+.ar-quest-text { padding-top: calc(24px * var(--ar-scale)); }
+.ar-quest-chain {
+    display: flex;
+    flex-direction: column;
+    gap: calc(16px * var(--ar-scale));
+    margin-top: calc(24px * var(--ar-scale));
+    padding-top: calc(24px * var(--ar-scale));
+    border-top: 1px solid rgb(164 165 170 / 0.25);
+}
+.ar-quest-step {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 9999px;
+    color: var(--ar-c-fg-muted, #A4A5AA);
+}
+.ar-quest-step:not(.is-disabled):hover { color: var(--ar-c-fg, #F9EEDF); background: rgb(249 238 223 / 0.08); }
+.ar-quest-step:focus-visible { outline: 2px solid #F9EEDF; outline-offset: 2px; }
+.ar-quest-step.is-disabled { opacity: 0.3; }
 .ar-quest-panel {
     width: 100%;
     flex: none;
@@ -83,12 +97,14 @@
     color: #090C19;
 }
 @media (min-width: 1024px) { .ar-quest-panel { width: calc(468px * var(--ar-scale)); } }
+.ar-quest-objectives { padding: calc(16px * var(--ar-scale)) calc(16px * var(--ar-scale)) calc(24px * var(--ar-scale)); }
 .ar-quest-rewards {
     position: relative;
+    margin-top: calc(16px * var(--ar-scale));
     padding: calc(24px * var(--ar-scale)) calc(16px * var(--ar-scale));
     background: #EBDECB;
 }
-.ar-quest-rewards::before {          /* EmbarkImageWidget 32 × 1, Tertiary, transparent opacity state */
+.ar-quest-rewards::before {          /* EmbarkImageWidget 32 × 1, Tertiary, Transparent opacity state */
     content: "";
     position: absolute;
     top: 0;
@@ -125,7 +141,8 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* WBP_QuestObjectives: "In One Round" header — 18 × 18 Secondary box rotated 45°, Details text left 20. */
+/* WBP_QuestObjectives "In One Round" header (InOneMissionHeaderInProgress): padding 7 8 7 16;
+   18 × 18 Secondary box rotated 45° (left 8), Details text left 20. */
 .ar-quest-oneround {
     display: flex;
     align-items: center;
@@ -139,9 +156,11 @@
     background: #090C19;
     transform: rotate(45deg);
 }
-/* WBP_QuestObjectiveEntry: QuestStateBox (right 16) = chain line · checkbox 16 · chain line;
-   content padding top 4, bottom 16. Checkbox "Available": dot + 45° diamond, Tertiary border. */
-.ar-quest-objective { display: flex; gap: 16px; }
+/* WBP_QuestObjectiveEntry (DynamicEntryBox padding 0 16): QuestStateBox right 16 = ChainedLineTop
+   (SizeBox 9, 1 px Secondary) · checkbox 16 · ChainedLineBot (fill). */
+.ar-quest-objectives ul { padding: 0 16px; }
+.ar-quest-objective { display: flex; gap: 16px; border-radius: 4px; }
+.ar-quest-objective[data-item-tooltip]:hover .ar-quest-objective-content { box-shadow: inset 0 0 0 1px #A4A5AA; } /* WBP_HoverBorder */
 .ar-quest-objective-state {
     display: flex;
     flex-direction: column;
@@ -151,12 +170,28 @@
 }
 .ar-quest-objective-line { width: 1px; height: 9px; background: #090C19; }
 .ar-quest-objective-line--fill { flex: 1; height: auto; }
+.ar-quest-objective-content {
+    flex: 1;
+    min-width: 0;
+    max-width: 330px;
+    margin: 4px 0 16px;
+    padding: 1px 5px 5px;   /* padding 5, Description top −4 */
+    border-radius: 4px;
+}
+/* WBP_QuestObjectiveCheckbox, Available state (UQuestObjectiveCheckbox::UpdateAvailableVisibility):
+   size AvailableSize 12; mandatory → AvailableDiamond (padding 1, 45°), MandatoryPrimaryColor
+   Secondary at InactiveOpacityState Opacity3 (0.4). */
 .ar-quest-checkbox {
-    width: 12px;
-    height: 12px;
-    margin: 2px;
-    border: 1.5px solid #2E3241;
-    border-radius: 2px;
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    flex: none;
+}
+.ar-quest-checkbox > span {
+    width: 10px;
+    height: 10px;
+    background: rgb(9 12 25 / 0.4);
     transform: rotate(45deg);
 }
 
