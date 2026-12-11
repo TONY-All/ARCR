@@ -407,7 +407,7 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
                                     {evCodes.length > 0 && (
                                         <div className="ar-map-cond">
                                             <button type="button" className="ar-map-cond__current" aria-expanded={evOpen} aria-label={`${t("mapsPage.event")}：${evName(event)}`} onClick={() => setEvOpen((o) => !o)}>
-                                                {data.eventIcon ? <MaskIcon url={data.eventIcon} size={24} /> : null}
+                                                {data.events?.[event]?.icon ? <MaskIcon url={data.events[event].icon} size={24} /> : <span className="inline-block size-6" />}
                                                 <span className="min-w-0 flex-1 truncate text-left">{evName(event)}</span>
                                                 <Icon path={mdKeyboardArrowDown} size={20} className={evOpen ? "rotate-180" : undefined} />
                                             </button>
@@ -417,10 +417,10 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
                                                         <div key={k} role="group" aria-label={title}>
                                                             {k === "coded" && <p className="ar-map-cond__group type-ar-caption text-ar-fg-muted">{title}</p>}
                                                             {evOptions[k].map((c) => {
-                                                                const img = data.events?.[c]?.image;
+                                                                const ic = data.events?.[c]?.icon;
                                                                 return (
                                                                     <button key={c} type="button" role="option" aria-selected={c === event} className="ar-map-cond__opt" onClick={() => pickEvent(c)}>
-                                                                        <span className="ar-map-cond__thumb">{img && <img src={img.url} alt="" loading="lazy" />}</span>
+                                                                        {ic ? <MaskIcon url={ic} size={24} /> : <span className="inline-block size-6" />}
                                                                         <span className="min-w-0 flex-1 truncate text-left">{evName(c)}</span>
                                                                         {c === event && <Icon path={mdCheck} size={18} />}
                                                                     </button>
