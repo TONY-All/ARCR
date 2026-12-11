@@ -15,7 +15,15 @@ import type * as Leaflet from "leaflet";
  *   （采集里流内最大间隔 90 ms），新的一串才按第一条判定；触控板滑动的第一条都是 |deltaY| 很小的非 120 倍数。
  *
  * 规则：捏合 → 跟手连续缩放；鼠标滚轮 → 按格缩放；触控板滑动 → 平移。
+ *
+ * 鼠标平滑照游戏 UMapWidget（AngelScript Pioneer.UI.Ingame.Map.MapWidget，0.2.137.147 字节码）：
+ * 输入只改 TargetMapScale / TargetPanPosition，Tick 里
+ *   CurrentMapScale = Lerp(CurrentMapScale, TargetMapScale, DeltaTime × PanAndZoomBlendSpeed)
+ *   CurrentPanPosition = Lerp(CurrentPanPosition, TargetPanPosition, DeltaTime × PanAndZoomBlendSpeed)
+ * PanAndZoomBlendSpeed = 8（MapWidgetConstants）。这里鼠标滚轮缩放和鼠标拖动都按同样的方式追目标；
+ * 触控板的滑动 / 捏合本身由系统做了平滑，仍然跟手直接生效。
  */
+const BLEND_SPEED = 8;
 export function installWheelInput(m: Leaflet.Map, L: typeof Leaflet): () => void {
     const el = m.getContainer();
     let pendZoom = 0;
@@ -50,6 +58,75 @@ export function installWheelInput(m: Leaflet.Map, L: typeof Leaflet): () => void
         zoomChanged = true;
         window.clearTimeout(endTimer);
         endTimer = window.setTimeout(() => { im._moveEnd(zoomChanged); zoomChanged = false; }, 150);
+    };
+
+    // ---- 鼠标平滑：目标缩放 / 剩余平移量，每帧按 dt × 8 逼近 ----
+    let tz: number | null = null;          // 鼠标滚轮的目标缩放级
+    let zAnchor: Leaflet.Point | null = null;
+    let rem: [number, number] = [0, 0];    // 鼠标拖动尚未走完的平移（像素）
+    let smoothRaf = 0;
+    let lastFrame = 0;
+    const clampInside = () => {
+        const mb = m.options.maxBounds;
+        if (!mb) return false;
+        const before = m.getCenter();
+        m.panInsideBounds(mb, { animate: false });
+        return !m.getCenter().equals(before);
+    };
+    const smoothStep = (now: number) => {
+        const dt = lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 1 / 60;
+        lastFrame = now;
+        const a = Math.min(1, dt * BLEND_SPEED);
+        let busy = false;
+        if (tz !== null) {
+            const z = m.getZoom();
+            const next = Math.abs(tz - z) < 0.002 ? tz : z + (tz - z) * a;
+            zoomAround(next, zAnchor);
+            if (next === tz || m.getZoom() !== next) tz = null; // 到达或被上下限挡住
+            else busy = true;
+        }
+        if (rem[0] || rem[1]) {
+            const step: [number, number] = Math.hypot(rem[0], rem[1]) < 0.5 ? rem : [rem[0] * a, rem[1] * a];
+            m.panBy(L.point(step[0], step[1]), { animate: false });
+            rem = [rem[0] - step[0], rem[1] - step[1]];
+            if (clampInside()) rem = [0, 0];
+            if (rem[0] || rem[1]) busy = true;
+        }
+        smoothRaf = busy ? requestAnimationFrame(smoothStep) : 0;
+        if (!busy) lastFrame = 0;
+    };
+    const kick = () => { if (!smoothRaf) smoothRaf = requestAnimationFrame(smoothStep); };
+
+    // 鼠标拖动：拦下 Leaflet 自带拖拽（只拦鼠标，触摸仍走 Leaflet），按目标平滑
+    let drag: { x: number; y: number; moved: boolean } | null = null;
+    const onMouseDown = (e: MouseEvent) => {
+        if (e.button !== 0) return;
+        const t = e.target as HTMLElement;
+        if (t.closest(".leaflet-control")) return;
+        e.stopPropagation();
+        drag = { x: e.clientX, y: e.clientY, moved: false };
+        el.classList.add("is-dragging");
+    };
+    const onMouseMove = (e: MouseEvent) => {
+        if (!drag) return;
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (!drag.moved && Math.hypot(dx, dy) < 3) return;
+        drag.moved = true;
+        rem = [rem[0] - dx, rem[1] - dy];
+        drag.x = e.clientX; drag.y = e.clientY;
+        kick();
+    };
+    const onMouseUp = () => {
+        if (!drag) return;
+        const moved = drag.moved;
+        drag = null;
+        el.classList.remove("is-dragging");
+        if (moved) {
+            // 拖动松手后吞掉这次 click，免得点中标记或关掉详情
+            const swallow = (ev: MouseEvent) => { ev.stopPropagation(); ev.preventDefault(); };
+            el.addEventListener("click", swallow, { capture: true, once: true });
+            window.setTimeout(() => el.removeEventListener("click", swallow, { capture: true }), 0);
+        }
     };
 
     const flush = () => {
@@ -95,8 +172,12 @@ export function installWheelInput(m: Leaflet.Map, L: typeof Leaflet): () => void
             // 捏合：deltaY 每 100 缩放 1 级（Chrome 捏合单条 |deltaY| 约 1–10）
             pendZoom += (-e.deltaY * px) / 100;
         } else if (classify(e)) {
-            // 鼠标滚轮：每格（120）半级
-            pendZoom += Math.max(-1, Math.min(1, (-e.deltaY * px) / 200));
+            // 鼠标滚轮：每格（120）半级，平滑追目标
+            const step = Math.max(-1, Math.min(1, (-e.deltaY * px) / 200));
+            tz = Math.max(m.getMinZoom(), Math.min(m.getMaxZoom(), (tz ?? m.getZoom()) + step));
+            zAnchor = anchor;
+            kick();
+            return;
         } else {
             pendPan[0] += e.deltaX * px;
             pendPan[1] += e.deltaY * px;
@@ -124,12 +205,19 @@ export function installWheelInput(m: Leaflet.Map, L: typeof Leaflet): () => void
 
     m.scrollWheelZoom.disable();
     el.addEventListener("wheel", onWheel, { passive: false });
+    el.addEventListener("mousedown", onMouseDown, { capture: true });
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
     el.addEventListener("gesturestart", onGestureStart);
     el.addEventListener("gesturechange", onGestureChange);
     el.addEventListener("gestureend", onGestureEnd);
     return () => {
         if (raf) cancelAnimationFrame(raf);
+        if (smoothRaf) cancelAnimationFrame(smoothRaf);
         window.clearTimeout(endTimer);
+        el.removeEventListener("mousedown", onMouseDown, { capture: true });
+        window.removeEventListener("mousemove", onMouseMove);
+        window.removeEventListener("mouseup", onMouseUp);
         el.removeEventListener("wheel", onWheel);
         el.removeEventListener("gesturestart", onGestureStart);
         el.removeEventListener("gesturechange", onGestureChange);

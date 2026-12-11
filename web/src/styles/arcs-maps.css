@@ -487,3 +487,5 @@
 .ar-map-debug input { padding: 4px 8px; border-radius: 6px; background: rgb(249 238 223 / .12); color: inherit; }
 .ar-map-debug pre { margin: 0; max-height: 120px; overflow: auto; white-space: pre-wrap; word-break: break-all; opacity: .85; }
 .ar-map-debug p { margin: 0; }
+/* 鼠标拖动由 wheelInput 接管（平滑），拖动中的光标 */
+.leaflet-container.is-dragging { cursor: grabbing; }
