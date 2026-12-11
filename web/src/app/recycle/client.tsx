@@ -1,17 +1,31 @@
 "use client";
 
+/* /recycle — sell or recycle, after the 0.2.137.147 client.
+   Block by block:
+   - search / filters ........ md3 TextField, md3 Checkbox (18 box, 4 corners)
+   - comparison list ......... list rows in a md3 Card filled (row height 56 × scale, faint
+                               separators, H6 column heads); "可回收为" = WBP_InventoryTooltipRecycleTile
+                               (40 tile on a SecondaryLight backplate, amount under it)
+   - recycle list (right) .... WBP_ScrapNotificationWidget / WBP_SellNotificationWidget inside
+                               WBP_NotificationTemplate: cream top (RoundedBox Primary, padding 40;
+                               Title H3 bottom 16, Body bottom 16, SecondaryLight backplates
+                               padding 16, TotalValueBox top 16) and the Secondary button bar
+                               (padding 40). Titles and body text are the game's own strings
+                               (ST_Inventory ID_INVENTORY_RECYCLE_*). */
+
 import React, { useMemo, useState } from "react";
 import LocalizedLink from "@/components/LocalizedLink";
 import MainLayout from "@/components/MainLayout";
-import { PageContainer, PageHeader, cn } from "@/components/md3";
+import { Button, Card, Checkbox, Icon, IconButton, PageContainer, PageHeader, TextField, cn } from "@/components/md3";
+import { mdAdd, mdArrowDownward, mdArrowUpward, mdClose, mdSearch } from "@/components/md3/icons";
 import { useI18n } from "@/contexts/I18nContext";
 import type { CatalogEntry } from "@/lib/data/catalog";
 import type { Qty, WorkshopData } from "@/lib/data/workshop";
 import { NAV_GROUP_LABEL_KEYS, findNavInfo } from "@/lib/navigation";
 
-import { ItemTile, formatNumber } from "../items/item-visuals";
+import { ItemTile, TAG_TEXT, formatNumber } from "../items/item-visuals";
 import { ItemTooltipLayer, itemTooltipProps } from "../items/ItemTooltip";
-import { Coins, ItemName, MaskIcon, MiniTile, QuantityStepper, UI_ICON, fmt, useWorkshopStrings } from "../crafting/workshop-ui";
+import { Coins, ItemName, MiniTile, QuantityStepper, fmt, useWorkshopStrings } from "../crafting/workshop-ui";
 
 interface Props {
     data: WorkshopData;
@@ -19,6 +33,7 @@ interface Props {
 }
 
 type SortKey = "name" | "sell" | "recycle" | "diff";
+type Strings = ReturnType<typeof useWorkshopStrings>;
 
 interface Row {
     id: string;
@@ -46,20 +61,33 @@ function valueOf(out: Qty[], sell: Record<string, number>): { value: number | nu
     return { value, unknown };
 }
 
-function Verdict({ diff, s }: { diff: number | null; s: ReturnType<typeof useWorkshopStrings> }) {
-    if (diff === null) return <span className="type-ar-caption text-ar-fg-subtle">—</span>;
-    if (diff > 0) return <span className="ar-ws-verdict ar-ws-verdict--recycle">{s.verdictRecycle}</span>;
-    if (diff < 0) return <span className="ar-ws-verdict ar-ws-verdict--sell">{s.verdictSell}</span>;
-    return <span className="ar-ws-verdict ar-ws-verdict--even">{s.verdictEven}</span>;
+/** Tag (DESIGN 8.3: 24 high, 2px corners, caption caps). Sell and recycle are two equal
+    answers, so both take the contrast tag; even takes the control fill. No amber: that is
+    kept for a screen's one primary action. */
+function Verdict({ diff, s }: { diff: number | null; s: Strings }) {
+    if (diff === null) return <span className="type-ar-caption text-ar-fg-muted">—</span>;
+    const even = diff === 0;
+    return (
+        <span
+            className={cn(
+                "inline-flex h-[var(--ar-h-tag)] items-center rounded-ar-xs px-1.5",
+                TAG_TEXT,
+                even ? "bg-ar-control text-ar-control-fg" : "bg-ar-contrast text-ar-contrast-fg",
+            )}
+        >
+            {diff > 0 ? s.verdictRecycle : diff < 0 ? s.verdictSell : s.verdictEven}
+        </span>
+    );
 }
 
+/** WBP_InventoryTooltipRecycleTile per output: 40 tile, SecondaryLight backplate, amount under it. */
 function Outputs({ out, byId }: { out: Qty[]; byId: Map<string, CatalogEntry> }) {
     return (
-        <span className="ar-ws-out">
+        <span className="flex w-max gap-[calc(4px*var(--ar-scale))]">
             {out.map((o) => (
-                <LocalizedLink key={o.id} href={`/items/${o.id}`} className="ar-ws-out-item ar-ws-tile32" {...itemTooltipProps(Number(o.id))}>
-                    <MiniTile entry={byId.get(o.id)} />
-                    <b>{o.qty}</b>
+                <LocalizedLink key={o.id} href={`/items/${o.id}`} className="ar-ws-recycle-tile focus-ring" {...itemTooltipProps(Number(o.id))}>
+                    <span className="ar-ws-tile40"><MiniTile entry={byId.get(o.id)} /></span>
+                    <b>×{o.qty}</b>
                 </LocalizedLink>
             ))}
         </span>
@@ -69,28 +97,46 @@ function Outputs({ out, byId }: { out: Qty[]; byId: Map<string, CatalogEntry> })
 function SortHead({
     k,
     label,
-    className,
+    align = "left",
     sort,
     setSort,
 }: {
     k: SortKey;
     label: string;
-    className?: string;
+    align?: "left" | "right";
     sort: { key: SortKey; desc: boolean };
     setSort: React.Dispatch<React.SetStateAction<{ key: SortKey; desc: boolean }>>;
 }) {
+    const active = sort.key === k;
     return (
-        <th aria-sort={sort.key === k ? (sort.desc ? "descending" : "ascending") : "none"} className={className}>
-            <button type="button" onClick={() => setSort((prev) => ({ key: k, desc: prev.key === k ? !prev.desc : k !== "name" }))}>
+        <th aria-sort={active ? (sort.desc ? "descending" : "ascending") : "none"} className={cn("px-2 py-2 font-[inherit]", align === "right" && "text-right")}>
+            <button
+                type="button"
+                className={cn("focus-ring inline-flex items-center gap-1 rounded-ar-xs uppercase hover:text-ar-fg", active && "text-ar-fg")}
+                onClick={() => setSort((prev) => ({ key: k, desc: prev.key === k ? !prev.desc : k !== "name" }))}
+            >
                 {label}
-                {sort.key === k && <MaskIcon src={sort.desc ? UI_ICON.down : UI_ICON.up} size={12} />}
+                {active && <Icon path={sort.desc ? mdArrowDownward : mdArrowUpward} size={16} />}
             </button>
         </th>
     );
 }
 
-function Unknown({ s }: { s: ReturnType<typeof useWorkshopStrings> }) {
-    return <span className="type-ar-caption text-[#FFBC13]" title={s.unknownHint}>{s.unknown}</span>;
+function Unknown({ s }: { s: Strings }) {
+    return <span className="type-ar-caption text-ar-fg-muted" title={s.unknownHint}>{s.unknown}</span>;
+}
+
+/** TotalValueBox: SecondaryLight backplate, padding 16, Body label left, WBP_CurrencyAmount right. */
+function TotalRow({ label, value, note }: { label: string; value: number; note?: string | false }) {
+    return (
+        <div className="ar-ws-backplate">
+            <p className="flex items-center gap-3 type-ar-body text-ar-fg">
+                <span className="flex-1">{label}</span>
+                <Coins value={value} size={20} className="font-bold" />
+            </p>
+            {note && <p className="mt-1 text-right type-ar-caption text-ar-fg-subtle">{note}</p>}
+        </div>
+    );
 }
 
 export default function RecycleClient({ data, catalog }: Props) {
@@ -174,6 +220,7 @@ export default function RecycleClient({ data, catalog }: Props) {
         });
 
     const groupKey = NAV_GROUP_LABEL_KEYS[findNavInfo("/recycle")?.group.href ?? ""];
+    const numCell = "px-2 text-right tabular-nums whitespace-nowrap";
     return (
         <MainLayout>
             <ItemTooltipLayer items={catalog} />
@@ -185,153 +232,145 @@ export default function RecycleClient({ data, catalog }: Props) {
                         description={t("navigation.items.recycle.description")}
                     />
 
-                    <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
+                    <div className="flex flex-col gap-8 xl:flex-row xl:items-start">
                         <div className="min-w-0 flex-1 space-y-4">
-                            <div className="flex flex-wrap items-center gap-3">
-                                <input
-                                    type="search"
+                            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                                <TextField
+                                    icon={mdSearch}
+                                    clearable
                                     value={query}
-                                    onChange={(e) => setQuery(e.currentTarget.value)}
+                                    onValueChange={setQuery}
                                     placeholder={s.search}
                                     aria-label={s.search}
-                                    className="ar-ws-search max-w-sm"
+                                    containerClassName="w-full max-w-[calc(512px*var(--ar-scale))]"
                                 />
-                                <label className="inline-flex cursor-pointer items-center gap-2 type-ar-body">
-                                    <input type="checkbox" checked={onlyRecyclable} onChange={(e) => setOnlyRecyclable(e.currentTarget.checked)} className="size-4 accent-[#FFBC13]" />
-                                    {s.onlyRecyclable}
-                                </label>
-                                <label className="inline-flex cursor-pointer items-center gap-2 type-ar-body">
-                                    <input type="checkbox" checked={showSalvage} onChange={(e) => setShowSalvage(e.currentTarget.checked)} className="size-4 accent-[#FFBC13]" />
-                                    {s.showSalvage}
-                                </label>
-                                <span className="ml-auto type-ar-details text-ar-fg-muted">{fmt(s.items, { n: shown.length })}</span>
+                                <Checkbox checked={onlyRecyclable} onCheckedChange={setOnlyRecyclable} label={s.onlyRecyclable} />
+                                <Checkbox checked={showSalvage} onCheckedChange={setShowSalvage} label={s.showSalvage} />
                             </div>
+                            <p className="border-b border-ar-line-faint pb-2 type-ar-h6 tabular-nums text-ar-fg-muted">{fmt(s.items, { n: shown.length })}</p>
 
-                            <div className="ar-ws-panel overflow-x-auto">
-                                <table className="ar-ws-table type-ar-body">
-                                    <thead className="type-ar-h6">
-                                        <tr>
+                            <Card className="overflow-x-auto">
+                                <table className="w-full border-collapse type-ar-details text-ar-fg">
+                                    <thead className="type-ar-h6 text-ar-fg-muted">
+                                        <tr className="border-b border-ar-line-faint text-left">
                                             <SortHead k="name" label={s.name} sort={sort} setSort={setSort} />
-                                            <SortHead k="sell" label={s.sell} className="ar-ws-num" sort={sort} setSort={setSort} />
-                                            <th>{s.recyclesInto}</th>
-                                            <SortHead k="recycle" label={s.recycleValue} className="ar-ws-num" sort={sort} setSort={setSort} />
-                                            {showSalvage && <th>{s.salvagesInto}</th>}
-                                            {showSalvage && <th className="ar-ws-num">{s.salvageValue}</th>}
-                                            <SortHead k="diff" label={s.diff} className="ar-ws-num" sort={sort} setSort={setSort} />
-                                            <th>{s.verdict}</th>
-                                            <th><span className="sr-only">{s.add}</span></th>
+                                            <SortHead k="sell" label={s.sell} align="right" sort={sort} setSort={setSort} />
+                                            <th className="px-2 py-2 font-[inherit]">{s.recyclesInto}</th>
+                                            <SortHead k="recycle" label={s.recycleValue} align="right" sort={sort} setSort={setSort} />
+                                            {showSalvage && <th className="px-2 py-2 font-[inherit]">{s.salvagesInto}</th>}
+                                            {showSalvage && <th className="px-2 py-2 text-right font-[inherit]">{s.salvageValue}</th>}
+                                            <SortHead k="diff" label={s.diff} align="right" sort={sort} setSort={setSort} />
+                                            <th className="px-2 py-2 font-[inherit]">{s.verdict}</th>
+                                            <th className="px-2 py-2"><span className="sr-only">{s.add}</span></th>
                                         </tr>
                                     </thead>
-                                    <tbody>
+                                    <tbody className="divide-y divide-ar-line-faint">
                                         {shown.map((r) => (
-                                            <tr key={r.id}>
-                                                <td>
-                                                    <LocalizedLink href={`/items/${r.id}`} className="flex min-w-[12rem] items-center gap-3" {...itemTooltipProps(Number(r.id))}>
-                                                        <span className="ar-ws-tile40"><MiniTile entry={r.entry} /></span>
+                                            <tr key={r.id} className="h-[var(--ar-h-row)] transition-colors hover:bg-ar-layer-2">
+                                                <td className="py-[calc(8px*var(--ar-scale))] pl-[calc(16px*var(--ar-scale))] pr-2">
+                                                    <LocalizedLink
+                                                        href={`/items/${r.id}`}
+                                                        className="focus-ring flex min-w-[12rem] items-center gap-[calc(12px*var(--ar-scale))] rounded-ar-md"
+                                                        {...itemTooltipProps(Number(r.id))}
+                                                    >
+                                                        <span className="ar-ws-tile48"><MiniTile entry={r.entry} /></span>
                                                         <span className="font-bold"><ItemName entry={r.entry} id={r.id} /></span>
                                                     </LocalizedLink>
                                                 </td>
-                                                <td className="ar-ws-num">{r.sell !== null ? <Coins value={r.sell} /> : <Unknown s={s} />}</td>
-                                                <td>{r.recycle.length ? <Outputs out={r.recycle} byId={byId} /> : <span className="text-ar-fg-subtle">—</span>}</td>
-                                                <td className="ar-ws-num">
+                                                <td className={numCell}>{r.sell !== null ? <Coins value={r.sell} /> : <Unknown s={s} />}</td>
+                                                <td className="px-2 py-[calc(8px*var(--ar-scale))]">
+                                                    {r.recycle.length ? <Outputs out={r.recycle} byId={byId} /> : <span className="text-ar-fg-muted">—</span>}
+                                                </td>
+                                                <td className={numCell}>
                                                     {r.recycleValue !== null ? (
                                                         <span className="inline-flex flex-col items-end">
                                                             <Coins value={r.recycleValue} />
-                                                            {r.recycleUnknown && <span className="type-ar-caption text-[#FFBC13]" title={s.unknownHint}>{s.partial}</span>}
+                                                            {r.recycleUnknown && <span className="type-ar-caption text-ar-fg-muted" title={s.unknownHint}>{s.partial}</span>}
                                                         </span>
                                                     ) : (
-                                                        <span className="text-ar-fg-subtle">—</span>
+                                                        <span className="text-ar-fg-muted">—</span>
                                                     )}
                                                 </td>
-                                                {showSalvage && <td>{r.salvage.length ? <Outputs out={r.salvage} byId={byId} /> : <span className="text-ar-fg-subtle">—</span>}</td>}
                                                 {showSalvage && (
-                                                    <td className="ar-ws-num">
-                                                        {r.salvageValue !== null ? <Coins value={r.salvageValue} /> : <span className="text-ar-fg-subtle">—</span>}
+                                                    <td className="px-2 py-[calc(8px*var(--ar-scale))]">
+                                                        {r.salvage.length ? <Outputs out={r.salvage} byId={byId} /> : <span className="text-ar-fg-muted">—</span>}
                                                     </td>
                                                 )}
-                                                <td className={cn("ar-ws-num font-mono font-bold", r.diff !== null && r.diff > 0 && "text-[#F9EEDF]", r.diff !== null && r.diff < 0 && "text-[#FFBC13]")}>
-                                                    {r.diff === null ? "—" : `${r.diff > 0 ? "+" : ""}${formatNumber(r.diff)}`}
+                                                {showSalvage && (
+                                                    <td className={numCell}>{r.salvageValue !== null ? <Coins value={r.salvageValue} /> : <span className="text-ar-fg-muted">—</span>}</td>
+                                                )}
+                                                <td className={cn(numCell, "font-bold")}>
+                                                    {r.diff === null ? <span className="text-ar-fg-muted">—</span> : `${r.diff > 0 ? "+" : ""}${formatNumber(r.diff)}`}
                                                 </td>
-                                                <td><Verdict diff={r.diff} s={s} /></td>
-                                                <td>
-                                                    <button type="button" className="ar-ws-add" onClick={() => add(r.id)} aria-label={`${s.add}: ${r.entry.names[locale]}`} title={s.add}>
-                                                        <MaskIcon src={UI_ICON.plus} size={14} />
-                                                    </button>
+                                                <td className="px-2"><Verdict diff={r.diff} s={s} /></td>
+                                                <td className="pl-2 pr-[calc(16px*var(--ar-scale))]">
+                                                    <IconButton variant="tonal" size="xs" icon={mdAdd} label={`${s.add}: ${r.entry.names[locale]}`} tooltip={s.add} onClick={() => add(r.id)} />
                                                 </td>
                                             </tr>
                                         ))}
                                     </tbody>
                                 </table>
-                                {shown.length === 0 && <p className="py-10 text-center text-ar-fg-muted">{s.noResults}</p>}
-                            </div>
+                                {shown.length === 0 && <p className="py-10 text-center type-ar-body text-ar-fg-muted">{s.noResults}</p>}
+                            </Card>
                             <p className="type-ar-caption text-ar-fg-subtle">{s.recycleNote}</p>
                         </div>
 
-                        {/* The game's recycle confirmation (ST_Inventory ID_INVENTORY_RECYCLE_*), as a WBP_ItemPurchasePreview panel */}
-                        <aside className="w-full shrink-0 xl:sticky xl:top-24 xl:w-[calc(468px*var(--ar-scale))]">
-                            <div className="ar-ws-purchase">
-                                <div className="ar-ws-purchase-body">
-                                    <div className="flex items-center gap-2">
-                                        <h2 className="type-ar-h4">{basketCount > 0 ? fmt(s.recycleTitleMultiple, { 0: basketCount }) : s.basket}</h2>
-                                        {basketRows.length > 0 && (
-                                            <button type="button" className="ml-auto type-ar-details font-bold underline-offset-2 hover:underline" onClick={() => setBasket({})}>
-                                                {s.clear}
-                                            </button>
-                                        )}
-                                    </div>
-                                    {basketRows.length === 0 && <p className="mt-2 type-ar-body opacity-70">{s.basketEmpty}</p>}
-                                </div>
-                                {basketRows.length > 0 && (
-                                    <>
-                                        <div className="ar-ws-purchase-section">
-                                            <ul className="space-y-2">
-                                                {basketRows.map(({ row, n }) => (
-                                                    <li key={row.id} className="flex items-center gap-2">
-                                                        <span className="ar-ws-tile40"><MiniTile entry={row.entry} /></span>
-                                                        <span className="min-w-0 flex-1 truncate type-ar-details font-bold"><ItemName entry={row.entry} id={row.id} /></span>
-                                                        <QuantityStepper value={n} onChange={(v) => setN(row.id, v)} label={s.quantity} small />
-                                                        <button type="button" onClick={() => remove(row.id)} aria-label={`${s.remove}: ${row.entry.names[locale]}`} className="grid size-6 place-items-center rounded-full hover:bg-[#CEC1B0]">
-                                                            <MaskIcon src={UI_ICON.cross} size={12} />
-                                                        </button>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        </div>
-                                        <div className="ar-ws-purchase-section">
-                                            <p className="type-ar-body">{fmt(s.recycleInfo, { 0: basketCount })}</p>
-                                            <div className="ar-ws-purchase-divider" />
+                        {/* WBP_NotificationTemplate with the scrap / sell content. */}
+                        <aside className="w-full shrink-0 xl:sticky xl:top-24 xl:w-[calc(500px*var(--ar-scale)+80px*var(--ar-scale))]" aria-label={s.basket}>
+                            <div data-surface="card" className="rounded-t-ar-lg bg-ar-bg p-[calc(40px*var(--ar-scale))] text-ar-fg">
+                                <h2 className="mb-[calc(16px*var(--ar-scale))] type-ar-h3">
+                                    {basketCount > 0 ? fmt(s.recycleTitleMultiple, { 0: basketCount }) : s.basket}
+                                </h2>
+                                {basketRows.length === 0 ? (
+                                    <p className="type-ar-body text-ar-fg-subtle">{s.basketEmpty}</p>
+                                ) : (
+                                    <div className="space-y-[calc(16px*var(--ar-scale))]">
+                                        {/* The items chosen, with their amounts (WBP_AmountSelector at row size). */}
+                                        <ul className="ar-ws-backplate divide-y divide-ar-line-faint">
+                                            {basketRows.map(({ row, n }) => (
+                                                <li key={row.id} className="flex items-center gap-[calc(8px*var(--ar-scale))] py-[calc(8px*var(--ar-scale))] first:pt-0 last:pb-0">
+                                                    <span className="ar-ws-tile48"><MiniTile entry={row.entry} /></span>
+                                                    <span className="min-w-0 flex-1 truncate type-ar-details font-bold"><ItemName entry={row.entry} id={row.id} /></span>
+                                                    <QuantityStepper value={n} onChange={(v) => setN(row.id, v)} label={s.quantity} style={{ ["--ar-scale" as string]: "0.5" }} />
+                                                    <IconButton size="xs" icon={mdClose} label={`${s.remove}: ${row.entry.names[locale]}`} tooltip={s.remove} onClick={() => remove(row.id)} />
+                                                </li>
+                                            ))}
+                                        </ul>
+                                        {/* ID_INVENTORY_RECYCLE_INFO + ScrapItemList (96 tiles, spacing 8). */}
+                                        <p className="type-ar-body text-ar-fg">{fmt(s.recycleInfo, { 0: basketCount })}</p>
+                                        <div className="ar-ws-backplate">
                                             {basketOut.length ? (
-                                                <ul className="flex flex-wrap gap-2">
-                                                    {basketOut.map((o) => (
-                                                        <li key={o.id}>
-                                                            <LocalizedLink href={`/items/${o.id}`} className="ar-ws-tile64 block" {...itemTooltipProps(Number(o.id))}>
-                                                                {byId.get(o.id) ? <ItemTile entry={byId.get(o.id)!} quantity={o.qty} /> : `#${o.id} ×${o.qty}`}
-                                                            </LocalizedLink>
-                                                        </li>
-                                                    ))}
+                                                <ul className="grid grid-cols-[repeat(auto-fill,calc(96px*var(--ar-scale)))] gap-[calc(8px*var(--ar-scale))]">
+                                                    {basketOut.map((o) => {
+                                                        const e = byId.get(o.id);
+                                                        return (
+                                                            <li key={o.id}>
+                                                                <LocalizedLink href={`/items/${o.id}`} className="block rounded-ar-md" {...itemTooltipProps(Number(o.id))}>
+                                                                    {e ? <ItemTile entry={e} quantity={o.qty} glow /> : `#${o.id} ×${o.qty}`}
+                                                                </LocalizedLink>
+                                                            </li>
+                                                        );
+                                                    })}
                                                 </ul>
                                             ) : (
-                                                <p className="type-ar-details opacity-70">—</p>
+                                                <p className="type-ar-details text-ar-fg-muted">—</p>
                                             )}
                                         </div>
-                                        <div className="ar-ws-purchase-section space-y-2">
-                                            <p className="flex items-center gap-2 type-ar-body">
-                                                <span className="flex-1">{s.sellAll}</span>
-                                                <Coins value={basketSell} className="font-bold" />
-                                            </p>
-                                            {basketSellUnknown && <p className="text-right type-ar-caption text-[#9a6b00]">{s.unknownHint}</p>}
-                                            <p className="flex items-center gap-2 type-ar-body">
-                                                <span className="flex-1">{s.recycleAll}</span>
-                                                <Coins value={basketRecycle.value ?? 0} className="font-bold" />
-                                            </p>
-                                            {(basketRecycle.unknown || basketNoRecycle) && <p className="text-right type-ar-caption text-[#9a6b00]">{s.partial}</p>}
-                                            <div className="flex items-center justify-between pt-1">
-                                                <span className="type-ar-h6">{s.verdict}</span>
-                                                <Verdict diff={basketSellUnknown ? null : (basketRecycle.value ?? 0) - basketSell} s={s} />
-                                            </div>
-                                        </div>
-                                    </>
+                                        <TotalRow label={s.sellAll} value={basketSell} note={basketSellUnknown && s.unknownHint} />
+                                        <TotalRow label={s.recycleAll} value={basketRecycle.value ?? 0} note={(basketRecycle.unknown || basketNoRecycle) && s.partial} />
+                                    </div>
                                 )}
+                            </div>
+                            {/* Button bar: Secondary, padding 40, dark in both themes. */}
+                            <div
+                                data-surface="inverse"
+                                className="flex flex-wrap items-center gap-[calc(24px*var(--ar-scale))] rounded-b-ar-lg bg-ar-bg p-[calc(40px*var(--ar-scale))] text-ar-fg shadow-[inset_0_0_0_1px_var(--ar-c-line-faint)]"
+                            >
+                                <span className="type-ar-h6 text-ar-fg-muted">{s.verdict}</span>
+                                <Verdict diff={basketRows.length === 0 || basketSellUnknown ? null : (basketRecycle.value ?? 0) - basketSell} s={s} />
+                                <Button variant="elevated" className="ml-auto" disabled={basketRows.length === 0} onClick={() => setBasket({})}>
+                                    {s.clear}
+                                </Button>
                             </div>
                         </aside>
                     </div>

@@ -4,8 +4,9 @@
    WBP_CostItems rows, WBP_QuickCraftModal (Source 256 / Input 322 / Resource Acquired 320).
    The offer tile and purchase panel rules mirror the trader screens (same widgets), under
    their own ar-ws-* names so both can ship side by side.
-   Colour states: Primary #F9EEDF, Secondary #090C19, SecondaryPale #EBDECB, SecondaryLight #CEC1B0,
-   SecondaryDark #606676, Complementary #FFBC13. Sizes are design px × --ar-scale. */
+   Colours: the game's colour states as palette tokens (--ar-primary, --ar-secondary-pale ...)
+   where the game surface keeps its colour in both themes (item tiles, the cream preview card),
+   role colours (--ar-c-*) everywhere else (GUIDELINES 3.2). Sizes are design px x --ar-scale. */
 
 /* ── WBP_OfferTile: WBP_InventoryTileAndBorderWidget at the offer grid's entry size 152 × 96 ──
    The square tile is one baked image per quality (arc-tokens.css .ar-item-tile). A 152-wide tile
@@ -32,8 +33,8 @@
     aspect-ratio: 1;
 }
 .ar-ws-offer-tile > .ar-item-tile-edge { padding: max(1px, 1.0417cqh); }
-:is([data-selected="true"], [aria-pressed="true"]) > .ar-item-tile.ar-ws-offer-tile { border-image: none; background: var(--ar-tile-fg); }
-:is([data-selected="true"], [aria-pressed="true"]) > .ar-ws-offer-tile > .ar-item-tile-edge { background: #76787F; }
+:is([data-selected="true"], [aria-pressed="true"]) > .ar-item-tile.ar-ws-offer-tile { border-image-source: none; background: var(--ar-tile-fg); }
+:is([data-selected="true"], [aria-pressed="true"]) > .ar-ws-offer-tile > .ar-item-tile-edge { background: var(--ar-secondary-dark); }
 /* Bottom bar: TypeIcon 20 · AmountTextBlock (Details) · fill · CostSection (CurrencyIcon 16 + right 2, CostTextBlock Details). */
 .ar-ws-offer-tile > .ar-item-tile-bar {
     gap: 0;
@@ -76,7 +77,7 @@
     right: 4.1667cqh;
     z-index: 2;
     display: flex;
-    color: #F9EEDF;
+    color: var(--ar-primary);
 }
 .ar-ws-offer-status > span { width: 20.833cqh; height: 20.833cqh; }
 .ar-ws-offer-more {
@@ -84,295 +85,212 @@
     top: 4.1667cqh;
     left: 6.25cqh;
     z-index: 2;
-    color: #F9EEDF;
+    color: var(--ar-primary);
 }
 
-/* ── WBP_ItemPurchasePreview (468 wide, min 756 high, RoundedBox Primary) + WBP_PurchaseBase ── */
-.ar-ws-purchase {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    border-radius: calc(8px * var(--ar-scale));
-    background: #F9EEDF;
-    color: #090C19;
+/* ── Offer grid (WBP_OfferGridWidget: EmbarkTileView entries 152 × 96, spacing 8) ──
+   The button is the glow host (HoverBorder 4 out); rows sit 16 apart on the site so two
+   neighbouring rings never touch (GUIDELINES 5, "外扩 4"). */
+.ar-ws-offer-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, calc(152px * var(--ar-scale)));
+    gap: calc(16px * var(--ar-scale)) calc(8px * var(--ar-scale));
 }
-.ar-ws-purchase-stock {        /* LimitedStockOverlay: RoundedBox Complementary, padding 24/16 */
-    display: flex;
-    align-items: center;
-    gap: calc(8px * var(--ar-scale));
-    padding: calc(16px * var(--ar-scale)) calc(24px * var(--ar-scale));
-    background: #FFBC13;
+.ar-ws-offer-btn {
+    position: relative;
+    display: block;
+    border-radius: var(--ar-radius-md);
+    --ar-glow-host-radius: var(--ar-radius-md);
+    cursor: pointer;
 }
-.ar-ws-purchase-body { padding: calc(24px * var(--ar-scale)); }
-.ar-ws-purchase-section {      /* PurchaseBase sections: RoundedBox SecondaryPale, padding 24 */
-    padding: calc(12px * var(--ar-scale)) calc(24px * var(--ar-scale)) calc(16px * var(--ar-scale));
-    background: #EBDECB;
-}
-.ar-ws-purchase-section + .ar-ws-purchase-section { border-top: 1px solid #CEC1B0; }
-.ar-ws-purchase-divider {      /* Divider: SecondaryLight 32 × 1, bottom 8 */
-    width: calc(32px * var(--ar-scale));
-    height: 1px;
-    margin: calc(8px * var(--ar-scale)) 0;
-    background: #CEC1B0;
-}
-.ar-ws-mask {
-    display: inline-block;
-    flex: none;
-    background-color: currentColor;
-    -webkit-mask: var(--ar-mask) center / contain no-repeat;
-    mask: var(--ar-mask) center / contain no-repeat;
-}
-
-/* ── WBP_NPCTradeScreen: right column SizeBox 510 (padding 48 top/right/bottom) ── */
-.ar-ws-trade-section-head {    /* ServicesLabel / WeeklyTimerSection: padding 4 4 12; label Body, divider SecondaryMid 32 × 1 */
-    padding: 0 calc(4px * var(--ar-scale)) calc(12px * var(--ar-scale));
-}
-.ar-ws-trade-section-head::after {
+/* Section head of the grid (WBP_NPCTradeScreen ServicesLabel): Body label, padding 4 4 12,
+   a 32 × 1 SecondaryMid divider under it. */
+.ar-ws-section-head { padding: 0 calc(4px * var(--ar-scale)) calc(12px * var(--ar-scale)); }
+.ar-ws-section-head::after {
     content: "";
     display: block;
     width: calc(32px * var(--ar-scale));
     height: 1px;
     margin-top: calc(8px * var(--ar-scale));
-    background: #A4A5AA;
+    background: var(--ar-c-fg-muted);
 }
-.ar-ws-offer-grid {            /* EmbarkTileView: entries 152 × 96, spacing 8 */
-    display: grid;
-    grid-template-columns: repeat(auto-fill, calc(152px * var(--ar-scale)));
-    gap: calc(8px * var(--ar-scale));
-}
-.ar-ws-offer-btn {
-    display: block;
-    border-radius: calc(8px * var(--ar-scale));
-    cursor: pointer;
-}
-.ar-ws-offer-btn:focus-visible { outline: 2px solid #F9EEDF; outline-offset: 2px; }
-.ar-ws-trade-backdrop {        /* WBP_EG_NPC_BackgroundWidget: Secondary at BackplateEmphasis, blur */
-    background: rgb(9 12 25 / 0.8);
-    backdrop-filter: blur(2px);
-}
-:is([data-selected="true"], [aria-pressed="true"]) > .ar-ws-offer-tile > .ar-ws-offer-status,
-:is([data-selected="true"], [aria-pressed="true"]) > .ar-ws-offer-tile > .ar-ws-offer-more { color: #090C19; }
 
-/* ── Site pieces of the workshop tools ─────────────────────────────────────── */
-.ar-ws-mask {
-    background-color: currentColor;
-    -webkit-mask: var(--ar-mask) center / contain no-repeat;
-    mask: var(--ar-mask) center / contain no-repeat;
+/* ── WBP_ItemPurchasePreview (SizeBox 468, min height 756, RoundedBox Primary) ──
+   ContentSection padding 24: CategoryWidget (bottom 8) · ItemNameText H4 (bottom 8) ·
+   ItemDescriptionText Body Opacity2, wrap 420 (bottom 12). ActionSlot = WBP_PurchaseBase
+   at the bottom. Cream in both themes (GUIDELINES 3.3). */
+.ar-ws-preview {
+    display: flex;
+    flex-direction: column;
 }
-.ar-ws-tile48 { --ar-size-tile: 48px; display: inline-flex; flex: none; }
-.ar-ws-tile40 { --ar-size-tile: 40px; display: inline-flex; flex: none; }
-.ar-ws-tile32 { --ar-size-tile: 32px; display: inline-flex; flex: none; }
-
-.ar-ws-purchase--empty {
-    align-items: center;
-    justify-content: center;
-    min-height: calc(320px * var(--ar-scale));
+/* MinDesiredHeight 756 where the card stands beside the grid; a phone stacks it. */
+@media (min-width: 1024px) { .ar-ws-preview { min-height: calc(756px * var(--ar-scale)); } }
+.ar-ws-preview-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
     padding: calc(24px * var(--ar-scale));
-    text-align: center;
 }
-.ar-ws-purchase-action { padding-top: calc(16px * var(--ar-scale)); padding-bottom: calc(24px * var(--ar-scale)); }
+/* WBP_PurchaseBase sections, RoundedBox SecondaryPale. ItemAmountsSection: padding 24
+   left / right; header row padding 12 / 12 (RequiredResourcesText H6); Divider SecondaryLight
+   1px, bottom 8; CostItemsEntryBox rows 8 apart, bottom 12. Amount section: padding
+   24 18 24 24, AmountSelector bottom 16. */
+.ar-ws-purchase-section {
+    padding: 0 calc(24px * var(--ar-scale));
+    background: var(--ar-secondary-pale);
+}
+.ar-ws-purchase-head { padding: calc(12px * var(--ar-scale)) 0; }
+.ar-ws-purchase-divider {
+    height: 1px;
+    margin-bottom: calc(8px * var(--ar-scale));
+    background: var(--ar-secondary-light);
+}
+.ar-ws-purchase-list {
+    display: flex;
+    flex-direction: column;
+    gap: calc(8px * var(--ar-scale));
+    padding-bottom: calc(12px * var(--ar-scale));
+}
+.ar-ws-purchase-amount {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: calc(18px * var(--ar-scale)) calc(24px * var(--ar-scale)) calc(24px * var(--ar-scale));
+}
+/* WBP_CostItem: a SecondaryLight 1px divider across the bottom of each row. */
+.ar-ws-cost-item { border-bottom: 1px solid var(--ar-secondary-light); }
 
-/* WBP_PurchaseBase amount row: − and + are round 48 buttons (Secondary on Primary;
-   − dimmed when at the minimum), the amount field a SecondaryLight box. */
-.ar-ws-stepper {
+/* ── WBP_AmountSelector ── */
+.ar-ws-amount {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: calc(24px * var(--ar-scale));
-    color: #090C19;
+    gap: calc(32px * var(--ar-scale));
+    min-width: calc(180px * var(--ar-scale));
+    height: calc(54px * var(--ar-scale));
 }
-.ar-ws-step {
+.ar-ws-amount-btn {
+    position: relative;
     display: grid;
+    flex: none;
     place-items: center;
-    width: calc(48px * var(--ar-scale));
-    height: calc(48px * var(--ar-scale));
+    width: calc(40px * var(--ar-scale));
+    height: calc(40px * var(--ar-scale));
     border-radius: 9999px;
-    background: #090C19;
-    color: #F9EEDF;
-    transition: background-color 120ms ease-out, opacity 120ms ease-out;
+    background: var(--ar-secondary);
+    color: var(--ar-primary);
+    cursor: pointer;
 }
-.ar-ws-step:hover:not(:disabled) { background: #2E3241; }
-.ar-ws-step:disabled { background: #606676; opacity: 0.6; cursor: default; }
-.ar-ws-step:focus-visible { outline: 2px solid #090C19; outline-offset: 2px; }
-.ar-ws-step-field {
+.ar-ws-amount-btn:disabled { background: var(--ar-secondary-dark); cursor: default; }
+.ar-ws-amount-value {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: calc(172px * var(--ar-scale));
-    height: calc(72px * var(--ar-scale));
-    border-radius: calc(4px * var(--ar-scale));
-    background: #CEC1B0;
-    font-family: "Barlow", var(--ar-font-body);
+    width: calc(128px * var(--ar-scale));
+    height: 100%;
+    padding: calc(10px * var(--ar-scale));
+    border-radius: var(--ar-radius-xs);
+    background: var(--ar-secondary-light);
+    color: var(--ar-secondary);
+    font-family: var(--ar-font-ui);
+    font-size: var(--ar-text-button);
     font-weight: 700;
-    font-size: calc(26px * var(--ar-scale));
+    line-height: 1;
 }
-.ar-ws-step-field:focus-within { outline: 2px solid #090C19; outline-offset: 2px; }
-.ar-ws-step-field input {
-    width: 4ch;
+.ar-ws-amount-value:focus-within { outline: 2px solid var(--ar-secondary); outline-offset: 2px; }
+.ar-ws-amount-value input {
+    min-width: 1ch;
     border: 0;
     background: none;
     font: inherit;
-    text-align: left;
     color: inherit;
+    text-align: left;
     -moz-appearance: textfield;
     appearance: textfield;
 }
-.ar-ws-step-field input:focus { outline: none; }
-.ar-ws-step-field input::-webkit-inner-spin-button,
-.ar-ws-step-field input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-.ar-ws-stepper--small { gap: 6px; }
-.ar-ws-stepper--small .ar-ws-step { width: 24px; height: 24px; }
-.ar-ws-stepper--small .ar-ws-step-field { width: 64px; height: 28px; font-size: 15px; }
+.ar-ws-amount-value input:focus { outline: none; }
+.ar-ws-amount-value input::-webkit-inner-spin-button,
+.ar-ws-amount-value input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 
-.ar-ws-search {
-    width: 100%;
-    height: calc(48px * var(--ar-scale));
-    padding: 0 calc(16px * var(--ar-scale));
-    border: 1px solid var(--ar-line-faint, #2E3241);
-    border-radius: calc(4px * var(--ar-scale));
-    background: var(--ar-layer-1, #121522);
-    color: var(--ar-fg, #F9EEDF);
-}
-.ar-ws-search:focus-visible { outline: 2px solid var(--ar-fg, #F9EEDF); outline-offset: 1px; }
+/* ── Small tiles: WBP_CostItem 48, WBP_InventoryTooltipRecycleTile 40, QuickCraftRequiredTile 64 ── */
+.ar-ws-tile64 { --ar-size-tile: calc(64px * var(--ar-scale)); display: inline-flex; flex: none; }
+.ar-ws-tile48 { --ar-size-tile: calc(48px * var(--ar-scale)); display: inline-flex; flex: none; }
+.ar-ws-tile40 { --ar-size-tile: calc(40px * var(--ar-scale)); display: inline-flex; flex: none; }
 
-/* Result panels (WBP_QuickCraftModal: SecondaryPale header strip, Primary body in game;
-   on the dark site the panel takes the page layer and the strip the Secondary tone). */
-.ar-ws-panel {
-    overflow: hidden;
-    border: 1px solid var(--ar-line-faint, #2E3241);
-    border-radius: calc(8px * var(--ar-scale));
-    background: var(--ar-layer-1, #121522);
-    color: var(--ar-fg, #F9EEDF);
-}
+/* ── Panels on the page (md3 Card filled: layer 1, radius 12). Header strip after
+   WBP_QuickCraftModal's (H6 labels, padding 16 32); the game's SecondaryPale strip sits on a
+   cream modal, on the dark page it is the panel's own layer with a faint line under it. ── */
 .ar-ws-panel-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
-    min-height: calc(56px * var(--ar-scale));
-    padding: calc(12px * var(--ar-scale)) calc(24px * var(--ar-scale));
-    background: #090C19;
-    color: #F9EEDF;
+    gap: calc(12px * var(--ar-scale));
+    min-height: var(--ar-h-row);
+    padding: calc(8px * var(--ar-scale)) calc(24px * var(--ar-scale));
+    border-bottom: 1px solid var(--ar-c-line-faint);
 }
 .ar-ws-panel-head > :last-child:not(:first-child) { margin-left: auto; }
 .ar-ws-panel-foot {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
-    padding: 12px calc(24px * var(--ar-scale)) 16px;
-    border-top: 1px solid var(--ar-line-faint, #2E3241);
+    gap: calc(12px * var(--ar-scale));
+    padding: calc(16px * var(--ar-scale)) calc(24px * var(--ar-scale));
+    border-top: 1px solid var(--ar-c-line-faint);
 }
-.ar-ws-chip-btn {
-    height: 32px;
-    padding: 0 14px;
-    border-radius: 9999px;
-    background: #F9EEDF;
-    color: #090C19;
-    font-weight: 700;
-    font-size: 14px;
-}
-.ar-ws-chip-btn:hover { background: #FFBC13; }
-.ar-ws-chip-btn:focus-visible { outline: 2px solid #F9EEDF; outline-offset: 2px; }
 
-.ar-ws-tree-cols {
-    display: flex;
-    gap: 8px;
-    padding: 10px calc(24px * var(--ar-scale)) 6px calc(24px * var(--ar-scale) + 28px);
-    color: var(--ar-fg-muted, #A4A5AA);
-}
-.ar-ws-tree { padding: 0 calc(16px * var(--ar-scale)) 8px; }
-.ar-ws-tree-row {
+/* Material tree and recycle rows: list rows (row height 56 × scale, faint separators). */
+.ar-ws-row {
     display: flex;
     align-items: center;
-    gap: 8px;
-    min-height: 48px;
-    padding: 4px 8px;
-    border-radius: 6px;
+    gap: calc(12px * var(--ar-scale));
+    min-height: var(--ar-h-row);
+    padding: calc(4px * var(--ar-scale)) calc(24px * var(--ar-scale));
+    border-top: 1px solid var(--ar-c-line-faint);
 }
-.ar-ws-tree-row:nth-child(odd) { background: rgb(255 255 255 / 0.025); }
+.ar-ws-row:first-child { border-top: 0; }
 .ar-ws-tree-indent {
     flex: none;
-    width: calc(var(--ar-depth) * 20px);
     align-self: stretch;
-    background: repeating-linear-gradient(90deg, transparent 0 9px, var(--ar-line-faint, #2E3241) 9px 10px, transparent 10px 20px);
+    width: calc(var(--ar-depth) * 24px * var(--ar-scale));
+    background: repeating-linear-gradient(
+        90deg,
+        transparent 0 calc(11px * var(--ar-scale)),
+        var(--ar-c-line) calc(11px * var(--ar-scale)) calc(12px * var(--ar-scale)),
+        transparent calc(12px * var(--ar-scale)) calc(24px * var(--ar-scale))
+    );
 }
-.ar-ws-tree-toggle {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 20px;
-    height: 20px;
-    border-radius: 9999px;
-    background: #F9EEDF;
-    color: #090C19;
-}
-.ar-ws-tree-toggle[aria-expanded="true"] { background: #FFBC13; }
-.ar-ws-tree-toggle:focus-visible { outline: 2px solid #F9EEDF; outline-offset: 2px; }
-.ar-ws-tree-toggle--none { background: none; }
+.ar-ws-toggle-slot { display: inline-flex; flex: none; justify-content: center; width: var(--ar-h-compact); }
 
+/* Result tiles (ar-tile-grid: 96 × scale, gap 8; rows 16 apart for the captions and glow). */
 .ar-ws-result-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(calc(96px * var(--ar-scale) + 8px), 1fr));
-    gap: 12px 8px;
-    padding: 16px calc(24px * var(--ar-scale));
+    grid-template-columns: repeat(auto-fill, minmax(calc(96px * var(--ar-scale)), 1fr));
+    gap: calc(16px * var(--ar-scale)) calc(8px * var(--ar-scale));
+    padding: calc(16px * var(--ar-scale)) calc(24px * var(--ar-scale));
 }
-.ar-ws-result {
-    display: flex;
+
+/* WBP_InventoryTooltipRecycleTile: a 40 tile on a SecondaryLight backplate (the tooltip's
+   own colours, so palette tokens). "可回收为" in the recycle list. */
+.ar-ws-recycle-tile {
+    display: inline-flex;
     flex-direction: column;
     align-items: center;
-    border-radius: 8px;
+    padding: calc(4px * var(--ar-scale));
+    border-radius: var(--ar-radius-sm);
+    background: var(--ar-secondary-light);
+    color: var(--ar-secondary);
 }
-.ar-ws-result:focus-visible { outline: 2px solid var(--ar-fg, #F9EEDF); outline-offset: 2px; }
+.ar-ws-recycle-tile > b {
+    padding-top: calc(2px * var(--ar-scale));
+    font: 700 var(--ar-text-caption)/1 var(--ar-font-body);
+    font-variant-numeric: tabular-nums;
+}
 
-/* /recycle comparison table */
-.ar-ws-table { width: 100%; border-collapse: separate; border-spacing: 0; }
-.ar-ws-table th {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    padding: 10px 8px;
-    background: #090C19;
-    color: #F9EEDF;
-    text-align: left;
-    white-space: nowrap;
+/* WBP_Scrap / Sell NotificationWidget backplates: SecondaryLight at OpacityState Backplate
+   (0.6) on the cream dialog, padding 16. */
+.ar-ws-backplate {
+    padding: calc(16px * var(--ar-scale));
+    border-radius: var(--ar-radius-md);
+    background: rgb(206 193 176 / var(--ar-op-backplate));
 }
-.ar-ws-table th[aria-sort] button { display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
-.ar-ws-table td { padding: 6px 8px; border-top: 1px solid var(--ar-line-faint, #2E3241); vertical-align: middle; }
-.ar-ws-table tbody tr:hover td { background: var(--ar-layer-2, #1A1E2D); }
-.ar-ws-num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ar-ws-out { display: flex; flex-wrap: wrap; gap: 4px; }
-.ar-ws-out-item { position: relative; display: inline-flex; }
-.ar-ws-out-item > b {
-    position: absolute;
-    right: 1px;
-    bottom: 0;
-    font: 600 11px/1 "Barlow", var(--ar-font-body);
-    color: #F9EEDF;
-    text-shadow: 0 0 2px #090C19, 0 0 2px #090C19;
-}
-.ar-ws-verdict {
-    display: inline-flex;
-    align-items: center;
-    height: 22px;
-    padding: 0 8px;
-    border-radius: 2px;
-    font-weight: 700;
-    font-size: 13px;
-    white-space: nowrap;
-}
-.ar-ws-verdict--sell { background: #FFBC13; color: #090C19; }
-.ar-ws-verdict--recycle { background: #F9EEDF; color: #090C19; }
-.ar-ws-verdict--even { background: #606676; color: #F9EEDF; }
-.ar-ws-add {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 9999px;
-    background: #F9EEDF;
-    color: #090C19;
-}
-.ar-ws-add:hover { background: #FFBC13; }
-.ar-ws-add:focus-visible { outline: 2px solid #F9EEDF; outline-offset: 2px; }
-.ar-ws-tile64 { --ar-size-tile: 64px; }
-.ar-ws-purchase .ar-ws-verdict--recycle { background: #090C19; color: #F9EEDF; }

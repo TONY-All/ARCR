@@ -7,28 +7,15 @@
 
 import React from "react";
 import LocalizedLink from "@/components/LocalizedLink";
-import { cn } from "@/components/md3";
+import { Icon, cn } from "@/components/md3";
+import { mdAdd, mdRemove, mdToll } from "@/components/md3/icons";
 import { useI18n } from "@/contexts/I18nContext";
 import type { CatalogEntry } from "@/lib/data/catalog";
 import type { UiLocale } from "@/lib/i18n/locales";
 
-import { ItemTile, ROMAN, formatNumber } from "../items/item-visuals";
+import { CATEGORY_ICONS, ItemTile, ROMAN, formatNumber } from "../items/item-visuals";
 import { itemTooltipProps } from "../items/ItemTooltip";
 
-export const UI_ICON = {
-    coin: "/assets/ui/T_UI_GrindCurrencyImproved.webp",
-    lock: "/assets/ui/icons/T_UI_Icon_Button-State_Locked.webp",
-    station: "/assets/ui/icons/T_UI_ItemCategory_Station.webp",
-    crafting: "/assets/ui/icons/T_UI_Icon_Crafting.webp",
-    exchange: "/assets/ui/icons/T_UI_Icon_Exchange.webp",
-    plus: "/assets/ui/icons/T_Icon_Plus_Small.webp",
-    minus: "/assets/ui/icons/T_Icon_Minus_Small.webp",
-    arrow: "/assets/ui/icons/T_UI_Icon_Arrow.webp",
-    down: "/assets/ui/icons/T_UI_Icon_System_Down-Arrow.webp",
-    up: "/assets/ui/icons/T_UI_Icon_System_Up-Arrow.webp",
-    warning: "/assets/ui/icons/T_Icon_Warning_Small.webp",
-    cross: "/assets/ui/icons/T_UI_Icon_System_Cross.webp",
-} as const;
 
 type Strings = {
     // Game strings (client locres)
@@ -327,24 +314,11 @@ export function ItemName({ entry, id }: { entry: CatalogEntry | undefined; id: s
     );
 }
 
-/** Game texture drawn as a mask in currentColor (the UI glyph textures are white). */
-export function MaskIcon({ src, size, className, label }: { src: string; size: number; className?: string; label?: string }) {
-    return (
-        <span
-            aria-hidden={label ? undefined : true}
-            role={label ? "img" : undefined}
-            aria-label={label}
-            className={cn("ar-ws-mask inline-block shrink-0", className)}
-            style={{ width: size, height: size, ["--ar-mask" as string]: `url("${src}")` }}
-        />
-    );
-}
-
-/** Sell value with the game's coin glyph in front. */
+/** Sell value with the game's coin glyph (T_UI_GrindCurrencyImproved) in front. */
 export function Coins({ value, size = 16, className }: { value: number; size?: number; className?: string }) {
     return (
-        <span className={cn("inline-flex items-center gap-1 whitespace-nowrap font-mono tabular-nums", className)}>
-            <MaskIcon src={UI_ICON.coin} size={size} />
+        <span className={cn("inline-flex items-center gap-1 whitespace-nowrap tabular-nums", className)}>
+            <Icon path={mdToll} size={size} />
             {formatNumber(Math.round(value))}
         </span>
     );
@@ -352,7 +326,7 @@ export function Coins({ value, size = 16, className }: { value: number; size?: n
 
 /** Small item tile (no bar) from a catalog entry; its size comes from --ar-size-tile of the parent. */
 export function MiniTile({ entry, className }: { entry: CatalogEntry | undefined; className?: string }) {
-    if (!entry) return <span className={cn("inline-block size-[var(--ar-size-tile)] shrink-0 rounded-[8.33%] bg-[#090C19]", className)} />;
+    if (!entry) return <span className={cn("inline-block size-[var(--ar-size-tile)] shrink-0 rounded-ar-md bg-ar-tile-well", className)} />;
     return (
         <ItemTile
             entry={{ category: entry.category, tier: entry.tier, stackSize: 1, iconUrl: entry.iconUrl, typeIconUrl: entry.typeIconUrl }}
@@ -363,56 +337,80 @@ export function MiniTile({ entry, className }: { entry: CatalogEntry | undefined
 }
 
 /**
- * WBP_CostItems row: 48 tile + name + amount. Links to the item page and opens the
- * item tooltip, as the game's rows do on hover.
+ * WBP_CostItem: SizeBox 48 tile · left 16 · [NameText Details / AmountText BodyEmphasis],
+ * bottom 8, a 1px SecondaryLight divider along the bottom; rows 8 apart (EntrySpacing).
+ * Sits on the cream preview card, so the colours are the card's own (always cream).
+ * The row opens the item tooltip on hover like the game's TooltipOverlay.
  */
-export function CostRow({ id, qty, entry, extra }: { id: string; qty: number; entry: CatalogEntry | undefined; extra?: React.ReactNode }) {
+export function CostRow({ id, qty, entry }: { id: string; qty: number; entry: CatalogEntry | undefined }) {
     const body = (
         <>
             <span className="ar-ws-tile48"><MiniTile entry={entry} /></span>
-            <span className="min-w-0 flex-1 type-ar-body font-bold"><ItemName entry={entry} id={id} /></span>
-            {extra}
-            <span className="font-mono type-ar-body font-bold tabular-nums">{formatNumber(qty)}</span>
+            <span className="flex min-w-0 flex-1 flex-col pl-[calc(16px*var(--ar-scale))]">
+                <span className="type-ar-details text-ar-fg"><ItemName entry={entry} id={id} /></span>
+                <span className="type-ar-details font-bold tabular-nums text-ar-fg">×{formatNumber(qty)}</span>
+            </span>
         </>
     );
-    const cls = "-mx-1 flex items-center gap-3 rounded-[6px] p-1";
-    if (!entry) return <li className={cls}>{body}</li>;
+    const cls = "flex items-center pb-[calc(8px*var(--ar-scale))]";
     return (
-        <li>
-            <LocalizedLink
-                href={`/items/${id}`}
-                className={cn(cls, "hover:bg-[#CEC1B0]/60 focus-visible:outline-2 focus-visible:outline-[#090C19]")}
-                {...itemTooltipProps(Number(id))}
-            >
-                {body}
-            </LocalizedLink>
+        <li className="ar-ws-cost-item">
+            {entry ? (
+                <LocalizedLink href={`/items/${id}`} className={cn(cls, "focus-ring rounded-ar-sm")} {...itemTooltipProps(Number(id))}>
+                    {body}
+                </LocalizedLink>
+            ) : (
+                <span className={cls}>{body}</span>
+            )}
         </li>
     );
 }
 
-/** WBP_PurchaseBase amount row: round − / ×N field / round +. */
+const ICON_SCALED: React.CSSProperties = { width: "calc(24px * var(--ar-scale))", height: "calc(24px * var(--ar-scale))" };
+
+/**
+ * WBP_AmountSelector: SizeBox height 54, min width 180. LeftButton / RightButton are
+ * WBP_AmountSelectorButton (40 × 40, RoundedBox Secondary, 24 icon in Primary,
+ * HoverBorder 4 out = the glow ring), 32 from the value box; the value box is 128
+ * wide on a SecondaryLight backplate, text style Button ("×1"). A button that cannot
+ * step further is drawn in SecondaryDark (A8 trade screen). `--ar-scale` on a parent
+ * shrinks the whole selector (the recycle list uses it at row size).
+ */
 export function QuantityStepper({
     value,
     onChange,
     min = 1,
     max = 999,
     label,
-    small = false,
+    className,
+    style,
 }: {
     value: number;
     onChange: (v: number) => void;
     min?: number;
     max?: number;
     label: string;
-    small?: boolean;
+    className?: string;
+    style?: React.CSSProperties;
 }) {
     const clamp = (v: number) => Math.min(max, Math.max(min, Number.isFinite(v) ? Math.round(v) : min));
+    const step = (delta: number, icon: string, aria: string, disabled: boolean) => (
+        <button
+            type="button"
+            className="ar-ws-amount-btn ar-glow ar-glow-pill focus-ring"
+            disabled={disabled}
+            onClick={() => onChange(clamp(value + delta))}
+            aria-label={aria}
+            data-ar-sound="UI.Sound.Button.Small"
+        >
+            <Icon path={icon} size={24} style={ICON_SCALED} />
+            <span className="ar-glow-fx" aria-hidden="true" />
+        </button>
+    );
     return (
-        <div className={cn("ar-ws-stepper", small && "ar-ws-stepper--small")} role="group" aria-label={label}>
-            <button type="button" className="ar-ws-step ar-ws-step--minus" disabled={value <= min} onClick={() => onChange(clamp(value - 1))} aria-label="−1">
-                <MaskIcon src={UI_ICON.minus} size={small ? 12 : 16} />
-            </button>
-            <label className="ar-ws-step-field">
+        <div className={cn("ar-ws-amount", className)} style={style} role="group" aria-label={label}>
+            {step(-1, mdRemove, "−1", value <= min)}
+            <label className="ar-ws-amount-value">
                 <span aria-hidden="true">×</span>
                 <input
                     type="number"
@@ -421,13 +419,39 @@ export function QuantityStepper({
                     max={max}
                     value={value}
                     aria-label={label}
+                    style={{ width: `${Math.max(1, String(value).length)}ch` }}
                     onChange={(e) => onChange(clamp(e.currentTarget.valueAsNumber))}
                     onFocus={(e) => e.currentTarget.select()}
                 />
             </label>
-            <button type="button" className="ar-ws-step ar-ws-step--plus" disabled={value >= max} onClick={() => onChange(clamp(value + 1))} aria-label="+1">
-                <MaskIcon src={UI_ICON.plus} size={small ? 12 : 16} />
-            </button>
+            {step(1, mdAdd, "+1", value >= max)}
+        </div>
+    );
+}
+
+/**
+ * WBP_ItemCategory, as at the top of the preview card and the item tooltip: type icon,
+ * tag label and tier name, each a 2px-corner segment in the rarity colour.
+ */
+export function ItemCategoryTags({ entry }: { entry: CatalogEntry }) {
+    const { locale, t } = useI18n();
+    const tagLabel = entry.tooltips?.[locale]?.tagLabel;
+    if (!tagLabel) return null;
+    const rarity = `ar-rarity-${entry.tier}`;
+    const lightText = entry.tier <= 1 || entry.tier > 5 || entry.tier === 4;
+    return (
+        <div className={cn("ar-tooltip__tags", lightText ? "ar-tt-tags--light" : "ar-tt-tags--dark")}>
+            <span className={cn("ar-tt-chip ar-tt-chip--icon", rarity)} aria-hidden="true">
+                {entry.typeIconUrl ? (
+                    <span className="ar-tt-chip__glyph" style={{ ["--ar-type-icon" as string]: `url("${entry.typeIconUrl}")` }} />
+                ) : (
+                    <Icon path={CATEGORY_ICONS[entry.category]} size={20} />
+                )}
+            </span>
+            <span className={cn("ar-tt-chip type-ar-caption font-semibold", rarity)}>{tagLabel}</span>
+            {entry.tier >= 1 && entry.tier <= 5 && (
+                <span className={cn("ar-tt-chip type-ar-caption font-semibold", rarity)}>{t(`items.tiers.t${entry.tier}`)}</span>
+            )}
         </div>
     );
 }

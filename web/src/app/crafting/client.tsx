@@ -1,9 +1,23 @@
 "use client";
 
+/* /crafting — the workbench screen of the 0.2.137.147 client, as a calculator.
+   Block by block (widget trees exported from the CN package):
+   - station tabs ............ md3 Tabs (ar-tabs: 40 high, selected = fg text + 2px frame, no glow)
+   - search .................. md3 TextField (56 pill, c-field, 1px line, 2px on focus)
+   - left column 512 ......... WBP_GeneratorScreenCraftTab SizeBox 512 → WBP_OfferGridWidget
+                               (EmbarkTileView 152 × 96, spacing 8) of WBP_OfferTile
+   - right card 468 .......... WBP_ItemPurchasePreview (RoundedBox Primary, padding 24:
+                               WBP_ItemCategory · H4 name · Body description) with
+                               WBP_PurchaseBase in its ActionSlot (SecondaryPale sections:
+                               "需要资源" H6 + divider + WBP_CostItem rows; WBP_AmountSelector)
+   - material breakdown ...... WBP_QuickCraftModal's columns (来源 / 输入) as list rows
+   - totals .................. site panels (md3 Card filled), item tiles as in the stash grid */
+
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import LocalizedLink from "@/components/LocalizedLink";
 import MainLayout from "@/components/MainLayout";
-import { PageContainer, PageHeader, cn } from "@/components/md3";
+import { Button, Card, Icon, IconButton, PageContainer, PageHeader, SegmentedButton, Tabs, TextField, cn } from "@/components/md3";
+import { mdBuild, mdDeployedCode, mdKeyboardArrowDown, mdKeyboardArrowUp, mdLock, mdSearch } from "@/components/md3/icons";
 import { useI18n } from "@/contexts/I18nContext";
 import type { CatalogEntry } from "@/lib/data/catalog";
 import type { WorkshopData, WorkshopRecipe } from "@/lib/data/workshop";
@@ -12,17 +26,7 @@ import { NAV_GROUP_LABEL_KEYS, findNavInfo } from "@/lib/navigation";
 import { ItemTile, formatNumber } from "../items/item-visuals";
 import { ItemTooltipLayer, itemTooltipProps } from "../items/ItemTooltip";
 import { buildTree, computeTotals, craftableBelow, indexRecipes, type PlanNode } from "./plan";
-import {
-    Coins,
-    CostRow,
-    ItemName,
-    MaskIcon,
-    MiniTile,
-    QuantityStepper,
-    UI_ICON,
-    fmt,
-    useWorkshopStrings,
-} from "./workshop-ui";
+import { Coins, CostRow, ItemCategoryTags, ItemName, MiniTile, QuantityStepper, fmt, useWorkshopStrings } from "./workshop-ui";
 
 interface Props {
     data: WorkshopData;
@@ -33,6 +37,8 @@ const UPGRADE = "upgrade";
 /** Intermediates use their default recipe (workshop bench first, lowest level). */
 const NO_CHOICE: Record<string, string> = {};
 const ALL = "*";
+const TILE_SOUND = "UI.Sound.Button.Small";
+const TILE_HOVER_SOUND = "UI.Sound.Button.Highlight";
 
 function useStationName(data: WorkshopData) {
     const { locale } = useI18n();
@@ -44,16 +50,19 @@ function useStationName(data: WorkshopData) {
     );
 }
 
-/* ── WBP_OfferTile: output art, type icon, ×amount, station level on the right ── */
+/* ── WBP_OfferTile: WBP_InventoryTileAndBorderWidget 152 × 96. ContentArea: status icons
+   top-right (padding 4, 20 each; LockIcon for a recipe that needs a blueprint). BottomBar:
+   TypeIcon 20 · AmountTextBlock (Details, the output amount) · fill · CostSection (empty
+   on the workbench). ── */
 
-function OfferTile({ recipe, entry, levelLabel }: { recipe: WorkshopRecipe; entry: CatalogEntry | undefined; levelLabel: string | null }) {
+function OfferTile({ recipe, entry }: { recipe: WorkshopRecipe; entry: CatalogEntry | undefined }) {
     return (
         <span className={cn("ar-item-tile ar-ws-offer-tile", `ar-rarity-${entry?.tier ?? 0}`, entry?.category === "blueprint" && "ar-item-tile--grid")}>
             {entry?.category === "blueprint" && <span className="ar-item-tile-grid" aria-hidden="true" />}
             {entry?.iconUrl && <img src={entry.iconUrl} alt="" loading="lazy" decoding="async" draggable={false} />}
             {(recipe.blueprint || recipe.lockedUnknown) && (
                 <span className="ar-ws-offer-status" aria-hidden="true">
-                    <span style={{ ["--ar-mask" as string]: `url("${UI_ICON.lock}")` }} />
+                    <span style={{ ["--ar-mask" as string]: `url("${mdLock}")` }} />
                 </span>
             )}
             <span className="ar-item-tile-bar">
@@ -63,14 +72,13 @@ function OfferTile({ recipe, entry, levelLabel }: { recipe: WorkshopRecipe; entr
                     <span className="ar-item-tile-type ar-item-tile-type--none" />
                 )}
                 {recipe.outQty > 1 && <span className="ar-ws-offer-text">×{recipe.outQty}</span>}
-                {levelLabel && <span className="ar-ws-offer-cost"><span className="ar-ws-offer-text">{levelLabel}</span></span>}
             </span>
             <span className="ar-item-tile-edge" aria-hidden="true" />
         </span>
     );
 }
 
-/* ── WBP_ItemPurchasePreview + WBP_PurchaseBase for one recipe ── */
+/* ── WBP_ItemPurchasePreview + WBP_PurchaseBase ── */
 
 function RecipePreview({
     recipe,
@@ -92,100 +100,96 @@ function RecipePreview({
     const { locale } = useI18n();
     const s = useWorkshopStrings();
     const entry = byId.get(recipe.output);
-    const tagLabel = entry?.tooltips?.[locale]?.tagLabel;
     const blueprint = recipe.blueprint ? byId.get(recipe.blueprint) : undefined;
-    const levelText = (r: WorkshopRecipe) =>
+    const benchText = (r: WorkshopRecipe) =>
         r.level ? fmt(s.benchLevel, { levelNum: r.level, stationName: stationName(r.station) }) : stationName(r.station);
 
     return (
-        <div className="ar-ws-purchase">
-            <div className="ar-ws-purchase-body">
-                {tagLabel && (
-                    <span className="mb-2 inline-flex h-5 items-center rounded-[2px] bg-[#090C19] px-1.5 type-ar-caption uppercase text-[#F9EEDF]">{tagLabel}</span>
-                )}
-                <h2 className="mb-2 type-ar-h4">
-                    <LocalizedLink href={`/items/${recipe.output}`} className="underline-offset-4 hover:underline">
+        <Card variant="elevated" className="ar-ws-preview">
+            <div className="ar-ws-preview-body">
+                {entry && <div className="mb-[calc(8px*var(--ar-scale))]"><ItemCategoryTags entry={entry} /></div>}
+                <h2 className="mb-[calc(8px*var(--ar-scale))] type-ar-h4 text-ar-fg">
+                    <LocalizedLink href={`/items/${recipe.output}`} className="focus-ring rounded-ar-xs underline-offset-4 hover:underline">
                         <ItemName entry={entry} id={recipe.output} />
                     </LocalizedLink>
-                    {recipe.outQty > 1 && <span className="ml-2 font-mono">×{recipe.outQty}</span>}
+                    {recipe.outQty > 1 && <span className="ml-2 tabular-nums">×{recipe.outQty}</span>}
                 </h2>
-                {entry?.schemaNotes[locale] && <p className="type-ar-body opacity-70">{entry.schemaNotes[locale]}</p>}
-            </div>
+                {entry?.schemaNotes[locale] && (
+                    <p className="mb-[calc(12px*var(--ar-scale))] max-w-[calc(420px*var(--ar-scale))] type-ar-body text-ar-fg-subtle">{entry.schemaNotes[locale]}</p>
+                )}
 
-            {options.length > 1 && (
-                <div className="ar-ws-purchase-section">
-                    <p className="type-ar-h6">{s.recipeOption}</p>
-                    <div className="ar-ws-purchase-divider" />
-                    <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={s.recipeOption}>
-                        {options.map((r) => (
-                            <button
-                                key={r.offerId}
-                                type="button"
-                                role="radio"
-                                aria-checked={r.offerId === recipe.offerId}
-                                onClick={() => onPickRecipe(r.offerId)}
-                                className={cn(
-                                    "h-8 rounded-full px-3 type-ar-details font-bold transition-colors",
-                                    r.offerId === recipe.offerId ? "bg-[#090C19] text-[#F9EEDF]" : "bg-[#CEC1B0]/60 text-[#090C19] hover:bg-[#CEC1B0]",
+                {/* Where it is made (ID_CHAMBERS_BENCH_TYPE_NOTIF) and what unlocks it. */}
+                <ul className="mt-[calc(8px*var(--ar-scale))] space-y-[calc(8px*var(--ar-scale))] type-ar-details text-ar-fg">
+                    <li className="flex items-center gap-2">
+                        <Icon path={mdDeployedCode} size={20} className="text-ar-fg-muted" />
+                        {benchText(recipe)}
+                    </li>
+                    {recipe.blueprint && (
+                        <li className="flex items-center gap-2">
+                            <Icon path={mdLock} size={20} className="text-ar-fg-muted" />
+                            <span>
+                                {s.blueprint}：
+                                {blueprint ? (
+                                    <LocalizedLink
+                                        href={`/items/${recipe.blueprint}`}
+                                        className="focus-ring rounded-ar-xs font-bold underline-offset-2 hover:underline"
+                                        {...itemTooltipProps(Number(recipe.blueprint))}
+                                    >
+                                        <ItemName entry={blueprint} id={recipe.blueprint} />
+                                    </LocalizedLink>
+                                ) : (
+                                    `#${recipe.blueprint}`
                                 )}
-                            >
-                                {stationName(r.station)}
-                                {r.level ? ` ${r.level}` : ""}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-            )}
+                            </span>
+                        </li>
+                    )}
+                    {recipe.lockedUnknown && (
+                        <li className="flex items-center gap-2 text-ar-fg-muted">
+                            <Icon path={mdLock} size={20} />
+                            {s.lockedUnknown}
+                        </li>
+                    )}
+                </ul>
 
-            <div className="ar-ws-purchase-section space-y-2">
-                <p className="flex items-center gap-2 type-ar-body font-bold">
-                    <MaskIcon src={UI_ICON.station} size={20} />
-                    {levelText(recipe)}
-                </p>
-                {recipe.blueprint && (
-                    <p className="flex items-center gap-2 type-ar-body font-bold">
-                        <MaskIcon src={UI_ICON.lock} size={20} />
-                        {s.blueprint}：
-                        {blueprint ? (
-                            <LocalizedLink href={`/items/${recipe.blueprint}`} className="underline-offset-2 hover:underline" {...itemTooltipProps(Number(recipe.blueprint))}>
-                                <ItemName entry={blueprint} id={recipe.blueprint} />
-                            </LocalizedLink>
-                        ) : (
-                            `#${recipe.blueprint}`
-                        )}
-                    </p>
-                )}
-                {recipe.lockedUnknown && (
-                    <p className="flex items-center gap-2 type-ar-details">
-                        <MaskIcon src={UI_ICON.lock} size={20} />
-                        {s.lockedUnknown}
-                    </p>
+                {options.length > 1 && (
+                    <div className="mt-[calc(16px*var(--ar-scale))]">
+                        <p className="mb-[calc(8px*var(--ar-scale))] type-ar-h6 text-ar-fg">{s.recipeOption}</p>
+                        <SegmentedButton
+                            density={-2}
+                            aria-label={s.recipeOption}
+                            value={recipe.offerId}
+                            onValueChange={(v) => onPickRecipe(v)}
+                            options={options.map((r) => ({ value: r.offerId, label: `${stationName(r.station)}${r.level ? ` ${r.level}` : ""}` }))}
+                        />
+                    </div>
                 )}
             </div>
 
+            {/* ItemAmountsSection */}
             <div className="ar-ws-purchase-section">
-                <p className="type-ar-h6">{s.requiredResources}</p>
+                <p className="ar-ws-purchase-head type-ar-h6 text-ar-fg">{s.requiredResources}</p>
                 <div className="ar-ws-purchase-divider" />
-                <ul className="space-y-2">
+                <ul className="ar-ws-purchase-list">
                     {recipe.inputs.map((input) => (
                         <CostRow key={input.id} id={input.id} qty={input.qty * crafts} entry={byId.get(input.id)} />
                     ))}
                 </ul>
             </div>
 
-            <div className="ar-ws-purchase-section ar-ws-purchase-action">
-                <QuantityStepper value={crafts} onChange={setCrafts} label={s.quantity} />
-                <p className="mt-3 text-center type-ar-details">
+            {/* Amount section: WBP_AmountSelector, then what that many crafts yield. */}
+            <div className="ar-ws-purchase-section ar-ws-purchase-amount">
+                <QuantityStepper value={crafts} onChange={setCrafts} label={s.quantity} className="mb-[calc(16px*var(--ar-scale))]" />
+                <p className="type-ar-details text-ar-fg">
                     {fmt(s.crafts, { n: crafts })}
-                    <span className="mx-1.5 opacity-50">→</span>
-                    <span className="font-mono font-bold">×{formatNumber(crafts * recipe.outQty)}</span>
+                    <span className="mx-1.5 text-ar-fg-muted">→</span>
+                    <span className="font-bold tabular-nums">×{formatNumber(crafts * recipe.outQty)}</span>
                 </p>
             </div>
-        </div>
+        </Card>
     );
 }
 
-/* ── Material tree (WBP_QuickCraftModal columns: Source · Input · Resource Acquired) ── */
+/* ── Material breakdown rows ── */
 
 function TreeRows({
     node,
@@ -209,29 +213,33 @@ function TreeRows({
         : node.recipe && node.expanded
             ? `${stationName(node.recipe.station)}${node.recipe.level ? ` ${node.recipe.level}` : ""}`
             : s.looted;
+    const name = entry?.names[locale] ?? node.id;
     return (
         <>
-            <li className="ar-ws-tree-row" style={{ ["--ar-depth" as string]: depth }}>
+            <li className="ar-ws-row" style={{ ["--ar-depth" as string]: depth }}>
                 <span className="ar-ws-tree-indent" aria-hidden="true" />
-                {depth > 0 && node.craftable && !node.cycle ? (
-                    <button
-                        type="button"
-                        className="ar-ws-tree-toggle"
-                        aria-expanded={node.expanded}
-                        aria-label={`${node.expanded ? s.collapse : s.expand} ${entry?.names[locale] ?? node.id}`}
-                        onClick={() => toggle(node.id)}
-                    >
-                        <MaskIcon src={node.expanded ? UI_ICON.up : UI_ICON.down} size={14} />
-                    </button>
-                ) : (
-                    <span className="ar-ws-tree-toggle ar-ws-tree-toggle--none" aria-hidden="true" />
-                )}
-                <LocalizedLink href={`/items/${node.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-[6px] hover:bg-ar-layer-2" {...itemTooltipProps(Number(node.id))}>
-                    <span className="ar-ws-tile40"><MiniTile entry={entry} /></span>
-                    <span className="min-w-0 flex-1 type-ar-body font-bold leading-tight"><ItemName entry={entry} id={node.id} /></span>
+                <span className="ar-ws-toggle-slot">
+                    {depth > 0 && node.craftable && !node.cycle && (
+                        <IconButton
+                            size="xs"
+                            icon={node.expanded ? mdKeyboardArrowUp : mdKeyboardArrowDown}
+                            label={`${node.expanded ? s.collapse : s.expand} ${name}`}
+                            tooltip={false}
+                            aria-expanded={node.expanded}
+                            onClick={() => toggle(node.id)}
+                        />
+                    )}
+                </span>
+                <LocalizedLink
+                    href={`/items/${node.id}`}
+                    className="focus-ring flex min-w-0 flex-1 items-center gap-[calc(12px*var(--ar-scale))] rounded-ar-md text-ar-fg"
+                    {...itemTooltipProps(Number(node.id))}
+                >
+                    <span className="ar-ws-tile48"><MiniTile entry={entry} /></span>
+                    <span className="min-w-0 flex-1 type-ar-details font-bold"><ItemName entry={entry} id={node.id} /></span>
                 </LocalizedLink>
-                <span className="w-24 shrink-0 text-right type-ar-details leading-tight text-ar-fg-muted sm:w-32" title={source}>{source}</span>
-                <span className="w-16 shrink-0 text-right font-mono type-ar-body font-bold tabular-nums">×{formatNumber(node.need)}</span>
+                <span className="w-24 shrink-0 text-right type-ar-details text-ar-fg-muted sm:w-36">{source}</span>
+                <span className="w-16 shrink-0 text-right type-ar-details font-bold tabular-nums text-ar-fg">×{formatNumber(node.need)}</span>
             </li>
             {node.children.map((child) => (
                 <TreeRows key={child.key} node={child} depth={depth + 1} byId={byId} stationName={stationName} toggle={toggle} s={s} />
@@ -243,11 +251,10 @@ function TreeRows({
 /* ── Page ── */
 
 export default function CraftingClient({ data, catalog }: Props) {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
     const s = useWorkshopStrings();
     const stationName = useStationName(data);
     const byId = useMemo(() => new Map(catalog.map((e) => [String(e.id), e])), [catalog]);
-    const { locale } = useI18n();
 
     const stationRank = useMemo(() => {
         const order = new Map(data.stations.map((st, i) => [st.key, st.field ? 900 : i]));
@@ -287,7 +294,11 @@ export default function CraftingClient({ data, catalog }: Props) {
         const url = new URL(window.location.href);
         url.searchParams.set("item", r.output);
         window.history.replaceState(window.history.state, "", url);
-        if (window.innerWidth < 1024) document.getElementById("craft-preview")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        // The preview sits at the top of the right column: bring it back when it is out of view.
+        const preview = document.getElementById("craft-preview");
+        if (preview && (window.innerWidth < 1024 || preview.getBoundingClientRect().top < 0)) {
+            preview.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
     };
     const toggle = (id: string) =>
         setExpanded((prev) => {
@@ -317,6 +328,11 @@ export default function CraftingClient({ data, catalog }: Props) {
         for (const r of recipes) m.set(r.station, (m.get(r.station) ?? 0) + 1);
         return m;
     }, [recipes]);
+    const tabs = [
+        { value: ALL, label: s.all },
+        ...data.stations.filter((st) => (counts.get(st.key) ?? 0) > 0).map((st) => ({ value: st.key, label: st.names[locale] })),
+        ...((counts.get(UPGRADE) ?? 0) > 0 ? [{ value: UPGRADE, label: s.upgrade }] : []),
+    ];
     const groupKey = NAV_GROUP_LABEL_KEYS[findNavInfo("/crafting")?.group.href ?? ""];
     const baseValue = totals?.base.reduce((sum, b) => sum + (data.sell[b.id] ?? 0) * b.qty, 0) ?? 0;
     const baseUnknown = totals?.base.some((b) => data.sell[b.id] === undefined) ?? false;
@@ -333,60 +349,47 @@ export default function CraftingClient({ data, catalog }: Props) {
                         description={t("navigation.items.crafting.description")}
                     />
 
-                    {/* Station tabs (ST_Chambers ID_CHAMBERS_STATIONS_TITLE) */}
-                    <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label={s.stations}>
-                        {[{ key: ALL, label: s.all, n: recipes.length }, ...data.stations.map((st) => ({ key: st.key, label: st.names[locale], n: counts.get(st.key) ?? 0 })), { key: UPGRADE, label: s.upgrade, n: counts.get(UPGRADE) ?? 0 }]
-                            .filter((tab) => tab.n > 0)
-                            .map((tab) => (
-                                <button
-                                    key={tab.key}
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={station === tab.key}
-                                    onClick={() => setStation(tab.key)}
-                                    className={cn(
-                                        "h-10 rounded-[4px] px-4 type-ar-button transition-colors",
-                                        station === tab.key ? "bg-[#F9EEDF] text-[#090C19]" : "text-ar-fg-muted hover:bg-ar-layer-2 hover:text-ar-fg",
-                                    )}
-                                >
-                                    {tab.label}
-                                    <span className="ml-2 font-mono text-[0.85em] opacity-70">{tab.n}</span>
-                                </button>
-                            ))}
+                    <div className="space-y-4">
+                        <Tabs scrollable aria-label={s.stations} items={tabs} value={station} onValueChange={setStation} />
+                        <TextField
+                            icon={mdSearch}
+                            clearable
+                            value={query}
+                            onValueChange={setQuery}
+                            placeholder={s.search}
+                            aria-label={s.search}
+                            containerClassName="max-w-[calc(512px*var(--ar-scale))]"
+                        />
                     </div>
 
-                    <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-                        {/* WBP_GeneratorScreenCraftTab: left column 512 — search + WBP_OfferGridWidget */}
-                        <div className="min-w-0 space-y-5 lg:w-[calc(512px*var(--ar-scale))] lg:shrink-0">
-                            <input
-                                type="search"
-                                value={query}
-                                onChange={(e) => setQuery(e.currentTarget.value)}
-                                placeholder={s.search}
-                                aria-label={s.search}
-                                className="ar-ws-search"
-                            />
+                    <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
+                        {/* WBP_GeneratorScreenCraftTab: left SizeBox 512 with the offer grid. */}
+                        <div className="min-w-0 space-y-6 lg:w-[calc(512px*var(--ar-scale))] lg:shrink-0">
                             {sections.length === 0 && <p className="py-8 text-center type-ar-body text-ar-fg-muted">{s.noResults}</p>}
                             {sections.map((sec) => (
                                 <section key={sec.key} aria-label={stationName(sec.key)}>
-                                    <div className="ar-ws-trade-section-head type-ar-body text-ar-fg">
-                                        <div className="flex items-center">
+                                    <h2 className="ar-ws-section-head type-ar-body text-ar-fg">
+                                        <span className="flex items-baseline">
                                             {stationName(sec.key)}
-                                            <span className="ml-auto font-mono type-ar-caption text-ar-fg-muted">{sec.recipes.length}</span>
-                                        </div>
-                                    </div>
-                                    <ul className="ar-ws-offer-grid">
+                                            <span className="ml-auto type-ar-caption tabular-nums text-ar-fg-muted">{sec.recipes.length}</span>
+                                        </span>
+                                    </h2>
+                                    <ul className="ar-ws-offer-grid" data-shortcut-grid="true">
                                         {sec.recipes.map((r) => (
                                             <li key={r.offerId}>
                                                 <button
                                                     type="button"
-                                                    className="ar-ws-offer-btn"
+                                                    className="ar-ws-offer-btn ar-glow focus-ring"
                                                     aria-pressed={selected === r.offerId}
                                                     aria-label={byId.get(r.output)?.names[locale] ?? r.output}
+                                                    data-shortcut-item="true"
+                                                    data-ar-sound={TILE_SOUND}
+                                                    data-ar-hover-sound={TILE_HOVER_SOUND}
                                                     onClick={() => pick(r)}
                                                     {...itemTooltipProps(Number(r.output))}
                                                 >
-                                                    <OfferTile recipe={r} entry={byId.get(r.output)} levelLabel={r.level ? `Lv${r.level}` : null} />
+                                                    <OfferTile recipe={r} entry={byId.get(r.output)} />
+                                                    <span className="ar-glow-fx" aria-hidden="true" />
                                                 </button>
                                             </li>
                                         ))}
@@ -396,115 +399,120 @@ export default function CraftingClient({ data, catalog }: Props) {
                         </div>
 
                         <div className="flex min-w-0 flex-1 flex-col gap-6">
-                        <div className="flex flex-wrap items-start gap-6">
-                        {/* WBP_ItemPurchasePreview 468 */}
-                        <div id="craft-preview" className="w-full scroll-mt-20 sm:w-[calc(468px*var(--ar-scale))]">
-                            {current ? (
-                                <RecipePreview
-                                    recipe={current}
-                                    options={index.get(current.output) ?? [current]}
-                                    onPickRecipe={(id) => setSelected(id)}
-                                    crafts={crafts}
-                                    setCrafts={setCrafts}
-                                    byId={byId}
-                                    stationName={stationName}
-                                />
-                            ) : (
-                                <div className="ar-ws-purchase ar-ws-purchase--empty">
-                                    <MaskIcon src={UI_ICON.crafting} size={48} className="opacity-40" />
-                                    <p className="mt-3 type-ar-body opacity-70">{s.selectHint}</p>
+                            <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
+                                {/* WBP_ItemPurchasePreview, 468 wide */}
+                                <div id="craft-preview" className="w-full shrink-0 scroll-mt-20 sm:w-[calc(468px*var(--ar-scale))]">
+                                    {current ? (
+                                        <RecipePreview
+                                            recipe={current}
+                                            options={index.get(current.output) ?? [current]}
+                                            onPickRecipe={(id) => setSelected(id)}
+                                            crafts={crafts}
+                                            setCrafts={setCrafts}
+                                            byId={byId}
+                                            stationName={stationName}
+                                        />
+                                    ) : (
+                                        <Card variant="elevated" className="flex min-h-[calc(320px*var(--ar-scale))] flex-col items-center justify-center p-6 text-center">
+                                            <Icon path={mdBuild} size={48} className="text-ar-fg-muted" />
+                                            <p className="mt-3 type-ar-body text-ar-fg-subtle">{s.selectHint}</p>
+                                        </Card>
+                                    )}
                                 </div>
-                            )}
-                        </div>
 
-                        {/* Totals */}
-                        {current && totals && (
-                            <div className="min-w-[280px] flex-1 space-y-4">
-                                <section className="ar-ws-panel" aria-label={s.baseMaterials}>
-                                    <header className="ar-ws-panel-head">
-                                        <h2 className="type-ar-h6">{s.baseMaterials}</h2>
-                                        <span className="type-ar-details text-ar-fg-muted">{fmt(s.totalCrafts, { n: totalCrafts })}</span>
-                                    </header>
-                                    <ul className="ar-ws-result-grid">
-                                        {totals.base.map((b) => {
-                                            const e = byId.get(b.id);
-                                            return (
-                                                <li key={b.id}>
-                                                    <LocalizedLink href={`/items/${b.id}`} className="ar-ws-result" {...itemTooltipProps(Number(b.id))}>
-                                                        {e ? (
-                                                            <ItemTile entry={e} quantity={b.qty} />
-                                                        ) : (
-                                                            <span className="ar-item-tile" />
-                                                        )}
-                                                        <span className="mt-1 line-clamp-2 text-center type-ar-caption"><ItemName entry={e} id={b.id} /></span>
-                                                    </LocalizedLink>
-                                                </li>
-                                            );
-                                        })}
-                                    </ul>
-                                    <div className="ar-ws-panel-foot">
-                                        <span className="type-ar-details text-ar-fg-muted">{s.baseValue}</span>
-                                        <Coins value={baseValue} className="type-ar-body font-bold" />
-                                        {baseUnknown && <span className="type-ar-caption text-[#FFBC13]" title={s.unknownHint}>{s.partial}</span>}
-                                    </div>
-                                </section>
+                                {current && totals && (
+                                    <div className="flex min-w-0 flex-1 flex-col gap-6">
+                                        <Card aria-label={s.baseMaterials}>
+                                            <header className="ar-ws-panel-head">
+                                                <h2 className="type-ar-h6 text-ar-fg">{s.baseMaterials}</h2>
+                                                <span className="type-ar-details text-ar-fg-muted">{fmt(s.totalCrafts, { n: totalCrafts })}</span>
+                                            </header>
+                                            <ul className="ar-ws-result-grid">
+                                                {totals.base.map((b) => {
+                                                    const e = byId.get(b.id);
+                                                    return (
+                                                        <li key={b.id} className="min-w-0">
+                                                            <LocalizedLink
+                                                                href={`/items/${b.id}`}
+                                                                className="flex w-full min-w-0 flex-col gap-1.5 rounded-ar-md text-ar-fg"
+                                                                data-ar-sound={TILE_SOUND}
+                                                                data-ar-hover-sound={TILE_HOVER_SOUND}
+                                                                {...itemTooltipProps(Number(b.id))}
+                                                            >
+                                                                {e ? <ItemTile entry={e} quantity={b.qty} fluid glow /> : <span className="ar-item-tile aspect-square h-auto w-full" />}
+                                                                <span className="line-clamp-2 min-h-[2.6em] px-0.5 type-ar-caption font-bold leading-[1.3]">
+                                                                    <ItemName entry={e} id={b.id} />
+                                                                </span>
+                                                            </LocalizedLink>
+                                                        </li>
+                                                    );
+                                                })}
+                                            </ul>
+                                            <div className="ar-ws-panel-foot">
+                                                <span className="type-ar-details text-ar-fg-muted">{s.baseValue}</span>
+                                                <Coins value={baseValue} className="type-ar-details font-bold text-ar-fg" />
+                                                {baseUnknown && <span className="type-ar-caption text-ar-fg-muted" title={s.unknownHint}>{s.partial}</span>}
+                                            </div>
+                                        </Card>
 
-                                <div className="grid gap-4">
-                                    <section className="ar-ws-panel" aria-label={s.stationsNeeded}>
-                                        <header className="ar-ws-panel-head"><h2 className="type-ar-h6">{s.stationsNeeded}</h2></header>
-                                        <ul className="space-y-1 px-4 pb-4">
-                                            {[...totals.stations].map(([key, level]) => (
-                                                <li key={key} className="flex items-center gap-2 type-ar-body">
-                                                    <MaskIcon src={UI_ICON.station} size={20} className="text-ar-fg-muted" />
-                                                    {level ? fmt(s.benchLevel, { levelNum: level, stationName: stationName(key) }) : stationName(key)}
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    </section>
-                                    {totals.surplus.length > 0 && (
-                                        <section className="ar-ws-panel" aria-label={s.leftovers}>
-                                            <header className="ar-ws-panel-head"><h2 className="type-ar-h6">{s.leftovers}</h2></header>
-                                            <ul className="space-y-1 px-4 pb-4">
-                                                {totals.surplus.map((x) => (
-                                                    <li key={x.id} className="flex items-center gap-2 type-ar-body">
-                                                        <span className="min-w-0 flex-1 truncate"><ItemName entry={byId.get(x.id)} id={x.id} /></span>
-                                                        <span className="font-mono font-bold">+{formatNumber(x.qty)}</span>
+                                        <Card aria-label={s.stationsNeeded}>
+                                            <header className="ar-ws-panel-head"><h2 className="type-ar-h6 text-ar-fg">{s.stationsNeeded}</h2></header>
+                                            <ul>
+                                                {[...totals.stations].map(([key, level]) => (
+                                                    <li key={key} className="ar-ws-row type-ar-details text-ar-fg">
+                                                        <Icon path={mdDeployedCode} size={20} className="text-ar-fg-muted" />
+                                                        {level ? fmt(s.benchLevel, { levelNum: level, stationName: stationName(key) }) : stationName(key)}
                                                     </li>
                                                 ))}
                                             </ul>
-                                        </section>
-                                    )}
-                                </div>
-                            </div>
-                        )}
-                        </div>
+                                        </Card>
 
-                        {/* Material breakdown (WBP_QuickCraftModal columns) */}
-                        {current && tree && (
-                                <section className="ar-ws-panel" aria-label={s.materialTree}>
+                                        {totals.surplus.length > 0 && (
+                                            <Card aria-label={s.leftovers}>
+                                                <header className="ar-ws-panel-head"><h2 className="type-ar-h6 text-ar-fg">{s.leftovers}</h2></header>
+                                                <ul>
+                                                    {totals.surplus.map((x) => (
+                                                        <li key={x.id} className="ar-ws-row type-ar-details text-ar-fg">
+                                                            <span className="ar-ws-tile40"><MiniTile entry={byId.get(x.id)} /></span>
+                                                            <span className="min-w-0 flex-1"><ItemName entry={byId.get(x.id)} id={x.id} /></span>
+                                                            <span className="font-bold tabular-nums">+{formatNumber(x.qty)}</span>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </Card>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+
+                            {current && tree && (
+                                <Card aria-label={s.materialTree}>
                                     <header className="ar-ws-panel-head">
-                                        <h2 className="type-ar-h6">{s.materialTree}</h2>
+                                        <h2 className="type-ar-h6 text-ar-fg">{s.materialTree}</h2>
                                         {expandable.size > 0 && (
-                                            <button
-                                                type="button"
-                                                className="ar-ws-chip-btn"
+                                            <Button
+                                                variant="tonal"
+                                                size="s"
+                                                icon={allExpanded ? mdKeyboardArrowUp : mdKeyboardArrowDown}
                                                 onClick={() => setExpanded(allExpanded ? new Set() : new Set(expandable))}
                                             >
                                                 {allExpanded ? s.collapseAll : s.expandAll}
-                                            </button>
+                                            </Button>
                                         )}
                                     </header>
-                                    <div className="ar-ws-tree-cols type-ar-h6" aria-hidden="true">
+                                    {/* Column heads: ST_Offers ID_OFFERS_QUICK_CRAFT_INPUT / SOURCE, H6 */}
+                                    <div className="ar-ws-row type-ar-h6 text-ar-fg-muted" aria-hidden="true">
+                                        <span className="ar-ws-toggle-slot" />
                                         <span className="flex-1">{s.input}</span>
-                                        <span className="w-24 text-right sm:w-32">{s.source}</span>
+                                        <span className="w-24 text-right sm:w-36">{s.source}</span>
                                         <span className="w-16 text-right">{s.quantity}</span>
                                     </div>
-                                    <ul className="ar-ws-tree">
+                                    <ul className="border-t border-ar-line-faint">
                                         <TreeRows node={tree} depth={0} byId={byId} stationName={stationName} toggle={toggle} s={s} />
                                     </ul>
-                                    <p className="px-4 pb-3 type-ar-caption text-ar-fg-subtle">{s.treeNote}</p>
-                                </section>
-                        )}
+                                    <p className="ar-ws-panel-foot type-ar-caption text-ar-fg-subtle">{s.treeNote}</p>
+                                </Card>
+                            )}
                         </div>
                     </div>
 
