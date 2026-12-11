@@ -955,6 +955,9 @@ const enUS = {
         back: "Back to bestiary",
         openMap: "View on map",
         noParts: "This variant has no part health data.",
+        oddParts: "Parts left out of the comparison ({count})",
+        oddNote: "These get no health bar and don't skew the bars above: parts tagged indestructible, parts with 0 health, and parts over 100× the median of the other parts in the same variant. The last two are most likely placeholders or effectively unbreakable; values are listed exactly as in the game files.",
+        odd: { indestructible: "Indestructible", zero: "0 health", outlier: "Abnormally high" },
     },
     mapsPage: {
         intro: "2D points for seven maps: extractions, containers, ARC spawners, map events and interactables.",

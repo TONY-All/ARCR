@@ -157,6 +157,13 @@
 .ar-wb-stat--link:hover { background: var(--ar-c-layer-2); }
 .ar-wb-stat--link:focus-visible { outline: 2px solid var(--ar-c-fg); outline-offset: -2px; }
 
+/* 不参与比较的部位：默认收起 */
+.ar-wb-odd { display: flex; flex-direction: column; gap: calc(8px * var(--ar-scale)); margin-top: calc(8px * var(--ar-scale)); }
+.ar-wb-odd > summary { cursor: pointer; color: var(--ar-c-fg-muted); list-style-position: inside; }
+.ar-wb-odd > summary:hover { color: var(--ar-c-fg); }
+.ar-wb-odd > p { margin: calc(8px * var(--ar-scale)) 0; font-size: var(--ar-text-details); }
+.ar-wb-odd .ar-wb-stat > :last-child { color: var(--ar-c-fg-subtle); }
+
 /* 血量条 = WBP_RoundedProgressBar：高 8、r4，轨道 c-track，填充 c-fg */
 .ar-wb-bar { flex: 0 0 40%; height: calc(8px * var(--ar-scale)); border-radius: var(--ar-radius-sm); background: var(--ar-c-track); }
 .ar-wb-bar > i { display: block; height: 100%; min-width: calc(2px * var(--ar-scale)); border-radius: inherit; background: var(--ar-c-fg); }

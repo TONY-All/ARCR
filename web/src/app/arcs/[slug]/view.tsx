@@ -13,6 +13,33 @@ import "@/styles/arcs-maps.css";
 
 import { LocalizedName, MaskIcon, fmtInt } from "../shared";
 
+type Part = Arc["variants"][number]["parts"][number];
+type OddWhy = "indestructible" | "zero" | "outlier";
+
+/** 比同一版本其余部位中位数高这么多倍的，视为占位值或实际打不坏（如「头部转轴」10,000,000） */
+const OUTLIER_X = 100;
+
+/**
+ * 把部位分成两组：正常部位画血条；不可破坏、生命值为 0、远超其余部位的单独列出，不参与血条比例。
+ */
+function splitParts(parts: Part[]): { main: Part[]; odd: { part: Part; why: OddWhy }[] } {
+    const odd: { part: Part; why: OddWhy }[] = [];
+    const rest: Part[] = [];
+    for (const p of parts) {
+        if (p.indestructible) odd.push({ part: p, why: "indestructible" });
+        else if (p.hp <= 0) odd.push({ part: p, why: "zero" });
+        else rest.push(p);
+    }
+    const sorted = rest.map((p) => p.hp).sort((x, y) => x - y);
+    const median = sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)] : 0;
+    const main: Part[] = [];
+    for (const p of rest) {
+        if (median > 0 && p.hp >= median * OUTLIER_X) odd.push({ part: p, why: "outlier" });
+        else main.push(p);
+    }
+    return { main, odd };
+}
+
 interface ListEntry { slug: string; name: LocalizedText | null; key: string; icon: string | null }
 
 /**
@@ -27,10 +54,13 @@ export default function ArcDetailView({ arc, list, mapNames }: { arc: Arc; list:
     const { t } = useI18n();
     const { setDetailName } = useBreadcrumb();
     const [vi, setVi] = useState("0");
-    const variant = arc.variants[Math.min(Number(vi), arc.variants.length - 1)];
+    // 没有部位数据的版本（如「强化 · 特效版」只换了特效）不进页签
+    const variants = arc.variants.filter((v) => v.parts.length > 0);
+    const variant = variants[Math.min(Number(vi), variants.length - 1)] ?? arc.variants[0];
+    const { main, odd } = splitParts(variant.parts);
     const name = arc.name?.text ?? arc.key;
     const hero = arc.landscape ?? arc.image ?? arc.tile;
-    const maxHp = Math.max(1, ...variant.parts.filter((p) => !p.indestructible).map((p) => p.hp));
+    const maxHp = Math.max(1, ...main.map((p) => p.hp));
     const mapEntries = Object.entries(arc.maps).sort((a, b) => b[1] - a[1]);
 
     useEffect(() => {
@@ -88,33 +118,44 @@ export default function ArcDetailView({ arc, list, mapNames }: { arc: Arc; list:
 
                             <section className="ar-wb-section" aria-labelledby="arc-parts">
                                 <h2 id="arc-parts" className="ar-wb-section__title">{t("arcsPage.parts")}</h2>
-                                {arc.variants.length > 1 && (
+                                {variants.length > 1 && (
                                     <Tabs
                                         scrollable
                                         aria-label={t("arcsPage.variants")}
                                         value={vi}
                                         onValueChange={setVi}
-                                        items={arc.variants.map((v, i) => ({ value: String(i), label: v.label ?? v.name?.text ?? v.asset }))}
+                                        items={variants.map((v, i) => ({ value: String(i), label: v.label ?? v.name?.text ?? v.asset }))}
                                     />
                                 )}
                                 {variant.parts.length === 0 ? (
                                     <p className="ar-wb-entry__prose">{t("arcsPage.noParts")}</p>
                                 ) : (
-                                    <dl className="ar-wb-stats">
-                                        {variant.parts.map((p, i) => (
-                                            <div key={i} className="ar-wb-stat ar-wb-stat--bar">
-                                                <dt>{p.label}</dt>
-                                                {p.indestructible ? (
-                                                    <dd className="ar-wb-stat__muted">{t("arcsPage.indestructible")}</dd>
-                                                ) : (
-                                                    <>
-                                                        <dd className="ar-wb-bar" aria-hidden="true"><i style={{ width: `${(p.hp / maxHp) * 100}%` }} /></dd>
-                                                        <dd>{fmtInt(p.hp)}</dd>
-                                                    </>
-                                                )}
-                                            </div>
-                                        ))}
-                                    </dl>
+                                    <>
+                                        <dl className="ar-wb-stats">
+                                            {main.map((p, i) => (
+                                                <div key={i} className="ar-wb-stat ar-wb-stat--bar">
+                                                    <dt>{p.label}</dt>
+                                                    <dd className="ar-wb-bar" aria-hidden="true"><i style={{ width: `${(p.hp / maxHp) * 100}%` }} /></dd>
+                                                    <dd>{fmtInt(p.hp)}</dd>
+                                                </div>
+                                            ))}
+                                        </dl>
+                                        {odd.length > 0 && (
+                                            <details className="ar-wb-odd">
+                                                <summary className="ar-wb-section__title">{t("arcsPage.oddParts", { count: odd.length })}</summary>
+                                                <p className="ar-wb-entry__prose">{t("arcsPage.oddNote")}</p>
+                                                <dl className="ar-wb-stats">
+                                                    {odd.map(({ part: p, why }, i) => (
+                                                        <div key={i} className="ar-wb-stat">
+                                                            <dt>{p.label}</dt>
+                                                            <dd className="ar-wb-stat__muted">{t(`arcsPage.odd.${why}`)}</dd>
+                                                            <dd>{fmtInt(p.hp)}</dd>
+                                                        </div>
+                                                    ))}
+                                                </dl>
+                                            </details>
+                                        )}
+                                    </>
                                 )}
                             </section>
 
