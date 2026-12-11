@@ -405,3 +405,17 @@
     white-space: nowrap;
     box-shadow: 0 0 0 1px rgb(249 238 223 / 0.4);
 }
+
+/* 地图输入调试面板（?debug=1，仅开发用） */
+.ar-map-debug {
+    position: absolute; z-index: 1000; left: calc(72px * var(--ar-scale)); top: calc(12px * var(--ar-scale));
+    width: min(440px, calc(100% - 96px)); padding: 8px; border-radius: var(--ar-radius-md);
+    background: rgb(9 12 25 / 0.85); color: #F9EEDF; font: 12px/1.4 var(--ar-font-mono);
+    display: flex; flex-direction: column; gap: 6px;
+}
+.ar-map-debug__head { display: flex; align-items: center; gap: 8px; }
+.ar-map-debug__head span { margin-right: auto; opacity: .7; }
+.ar-map-debug button { padding: 2px 10px; border-radius: 999px; background: #F9EEDF; color: #090C19; font-weight: 700; }
+.ar-map-debug input { padding: 4px 8px; border-radius: 6px; background: rgb(249 238 223 / .12); color: inherit; }
+.ar-map-debug pre { margin: 0; max-height: 120px; overflow: auto; white-space: pre-wrap; word-break: break-all; opacity: .85; }
+.ar-map-debug p { margin: 0; }

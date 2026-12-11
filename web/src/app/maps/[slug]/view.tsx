@@ -13,6 +13,7 @@ import type { MapInfo, MapItem, MapPoint, MapPoints, MapsData } from "@/lib/data
 import type { LocalizedText } from "@/lib/data/types";
 import { localizePathForBrowser } from "@/lib/localized-path";
 import "leaflet/dist/leaflet.css";
+import InputDebug from "./InputDebug";
 import "@/styles/arcs-maps.css";
 
 import { LocalizedName, MaskIcon, fmtInt } from "../../arcs/shared";
@@ -120,6 +121,10 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
     const host = useRef<HTMLDivElement>(null);
     const lf = useRef<LeafletState | null>(null);
     const [ready, setReady] = useState(false);
+    // ?debug=1：显示输入调试面板（采集滚轮 / 手势事件，用于触控板调优）
+    const [debug, setDebug] = useState(false);
+    useEffect(() => { setDebug(new URLSearchParams(window.location.search).get("debug") === "1"); }, []);
+    const getMap = useCallback(() => lf.current?.map ?? null, []);
 
     // Leaflet 只在浏览器里加载
     useEffect(() => {
@@ -273,6 +278,7 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
                 />
                 <div className="ar-map-shell">
                     <div ref={host} className="h-full" />
+                    {debug && ready && <InputDebug host={host} getMap={getMap} />}
 
                     {/* 缩放按钮与署名 */}
                     <div className="ar-map-corner">
