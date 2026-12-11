@@ -491,6 +491,7 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
                                     <p className="type-ar-details text-ar-fg-muted">{t("mapsPage.defaultNote")}</p>
                                     <p className="type-ar-details text-ar-fg-muted">{t("mapsPage.dataNote")}</p>
                                     {evCodes.length > 0 && <p className="type-ar-details text-ar-fg-muted">{t("mapsPage.eventNote")}</p>}
+                                    <p className="type-ar-details text-ar-fg-muted">{t("mapsPage.socketNote")}</p>
                                 </div>
                             </aside>
                         ) : (

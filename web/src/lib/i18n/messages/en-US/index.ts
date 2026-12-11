@@ -994,6 +994,7 @@ const enUS = {
         eventsCoded: "No in-game name (internal code)",
         eventOnly: "Only in",
         eventNote: "Event membership comes from the activity nodes in the game files (each lists the round configurations it is active in). When each event runs is scheduled by the server and is not in the client; it needs in-game collection.",
+        socketNote: "Building containers and Nature are the level's loot sockets (candidate spots for searchable furniture and gatherable plants); several drawers or lids on one object are merged into one point. Which ones spawn each raid, and what they drop, is decided by the server within limits; it needs in-game collection.",
     },
     leave: {
         title: "Leave ARCR.cc?",
