@@ -988,6 +988,12 @@ const jaJP = {
         cluster: "{name} ×{count}（クリックで拡大）",
         credit: "マップ素材 © Embark Studios",
         defaultNote: "初期表示はゲーム内マップが描くマーカーのみです。コンテナ・ARC・クエスト地点は凡例でオンにできます。縮小時は同種の地点がまとまります。",
+        event: "マップイベント",
+        eventStandard: "通常",
+        eventsNamed: "マップ条件",
+        eventsCoded: "ゲーム内名称なし（内部コード）",
+        eventOnly: "出現条件",
+        eventNote: "イベントの所属はゲームファイルのアクティビティノード（有効なラウンド構成を列挙）から取得。各イベントの開催スケジュールはサーバー側で、クライアントにはありません（ゲーム内での収集が必要）。",
     },
     leave: {
         title: "ARCR.cc を離れますか？",

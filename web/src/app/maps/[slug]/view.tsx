@@ -5,7 +5,7 @@ import type * as Leaflet from "leaflet";
 import { useRouter, useSearchParams } from "next/navigation";
 import LocalizedLink from "@/components/LocalizedLink";
 import MainLayout from "@/components/MainLayout";
-import { Button, Chip, IconButton, SegmentedButton, Tabs, TextField } from "@/components/md3";
+import { Button, Chip, IconButton, SegmentedButton, Select, Tabs, TextField } from "@/components/md3";
 import { mdAdd, mdClose, mdLayers, mdRemove, mdSearch } from "@/components/md3/icons";
 import { useBreadcrumb } from "@/contexts/BreadcrumbContext";
 import { useI18n } from "@/contexts/I18nContext";
@@ -90,11 +90,29 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
     const { setDetailName } = useBreadcrumb();
     const searchParams = useSearchParams();
     const items = useMemo(() => Object.fromEntries(data.items.map((i) => [i.id, i])), [data.items]);
+    // 地图事件（回合配置）：默认「常规」；只在某些回合配置出现的点位，只在选中对应事件时显示
+    const evCodes = useMemo(() => points.events ?? [], [points.events]);
+    const [event, setEvent] = useState<string>(() => {
+        const e = searchParams.get("event");
+        return e && evCodes.includes(e) ? e : "Standard";
+    });
+    const evIdx = evCodes.indexOf(event);
+    const inEvent = useCallback((p: MapPoint) => !p.ev || p.ev.includes(evIdx), [evIdx]);
+    const evName = useCallback((c: string) => c === "Standard" ? t("mapsPage.eventStandard") : data.events?.[c]?.name?.text ?? c, [data.events, t]);
+    const evOptions = useMemo(() => {
+        const named = evCodes.filter((c) => c !== "Standard" && data.events?.[c]?.name).sort((a, b) => evName(a).localeCompare(evName(b)));
+        const coded = evCodes.filter((c) => c !== "Standard" && !data.events?.[c]?.name).sort();
+        return [
+            { value: "Standard", label: t("mapsPage.eventStandard") },
+            ...named.map((c) => ({ value: c, label: evName(c), group: t("mapsPage.eventsNamed") })),
+            ...coded.map((c) => ({ value: c, label: c, group: t("mapsPage.eventsCoded") })),
+        ];
+    }, [evCodes, data.events, evName, t]);
     const present = useMemo(() => {
         const c: Record<string, number> = {};
-        for (const p of points.points) c[p.i] = (c[p.i] ?? 0) + 1;
+        for (const p of points.points) if (inEvent(p)) c[p.i] = (c[p.i] ?? 0) + 1;
         return c;
-    }, [points.points]);
+    }, [points.points, inEvent]);
     const defaults = useMemo(() => new Set(data.items.filter((i) => i.on && present[i.id]).map((i) => i.id)), [data.items, present]);
 
     const [enabled, setEnabled] = useState<Set<string>>(defaults);
@@ -233,8 +251,8 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
     }, [ready, layer, points.labels, data.labels, scale]);
 
     // 标记：缩小时同类点位合并
-    const visible = useMemo(() => points.points.filter((p) =>
-        focusArc ? pointArcs(p, items).includes(focusArc) : enabled.has(p.i)), [points.points, enabled, focusArc, items]);
+    const visible = useMemo(() => points.points.filter((p) => inEvent(p) &&
+        (focusArc ? pointArcs(p, items).includes(focusArc) : enabled.has(p.i))), [points.points, enabled, focusArc, items, inEvent]);
     useEffect(() => {
         const c = lf.current;
         if (!c || !ready) return;
@@ -335,6 +353,12 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
                                         )}
                                         <dt>{t("mapsPage.heightLabel")}</dt>
                                         <dd className="type-ar-mono">{t("mapsPage.height", { z: fmtInt(selected.z) })}</dd>
+                                        {selected.ev && (
+                                            <>
+                                                <dt>{t("mapsPage.eventOnly")}</dt>
+                                                <dd>{selected.ev.map((k) => evName(evCodes[k])).join("、")}</dd>
+                                            </>
+                                        )}
                                         {selected.sp && selected.sp.length > 0 && (
                                             <>
                                                 <dt>{t("mapsPage.spawns")}</dt>
@@ -402,6 +426,14 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
                                             </Chip>
                                         </div>
                                     )}
+                                    {evCodes.length > 0 && (
+                                        <Select
+                                            label={t("mapsPage.event")}
+                                            value={event}
+                                            onValueChange={(v) => { setEvent(v); setSelected(null); }}
+                                            options={evOptions}
+                                        />
+                                    )}
                                     <TextField
                                         variant="outlined"
                                         icon={mdSearch}
@@ -439,6 +471,7 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
                                     })}
                                     <p className="type-ar-details text-ar-fg-muted">{t("mapsPage.defaultNote")}</p>
                                     <p className="type-ar-details text-ar-fg-muted">{t("mapsPage.dataNote")}</p>
+                                    {evCodes.length > 0 && <p className="type-ar-details text-ar-fg-muted">{t("mapsPage.eventNote")}</p>}
                                 </div>
                             </aside>
                         ) : (

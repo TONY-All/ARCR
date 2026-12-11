@@ -988,6 +988,12 @@ const zhCN = {
         cluster: "{count} 个{name}，点击放大",
         credit: "地图素材 © Embark Studios",
         defaultNote: "默认只显示游戏地图本身会画的标记；容器、ARC、任务点等可在图例里打开，缩小时同类点位会合并。",
+        event: "地图事件",
+        eventStandard: "常规",
+        eventsNamed: "游戏里的地图条件",
+        eventsCoded: "无游戏内名称（内部代号）",
+        eventOnly: "仅在",
+        eventNote: "事件归属取自包体的活动节点（每个节点列出生效的回合配置）。哪个事件何时在哪张图出现由服务端排期，客户端里没有，需游戏内采集。",
     },
     leave: {
         title: "离开 ARCR.cc？",

@@ -100,6 +100,8 @@ export interface MapsData {
     items: MapItem[];
     labels: Record<string, LocalizedText | null>;
     conds: Record<string, MapCondition>;
+    /** 回合配置代号（游戏标签 RoundConfiguration.X）→ 游戏里的地图条件名；没有对应名称的为 null，Standard 由页面文案显示。 */
+    events: Record<string, { name: LocalizedText | null }>;
     strings: Record<"surface" | "underground" | "mapCondition" | "world" | "notAvailable", LocalizedText | null>;
 }
 
@@ -117,6 +119,8 @@ export interface MapPoint {
     q?: string;
     /** [标签下标, 米] */
     near?: [number, number];
+    /** 只在这些回合配置下出现（MapPoints.events 的下标）；没有 = 所有回合都在 */
+    ev?: number[];
 }
 
 export interface MapPoints {
@@ -124,6 +128,8 @@ export interface MapPoints {
     map: string;
     /** zl：游戏 POI 名称显示层级 0 远 / 1 近 / 2 很近；layer：0 地表 / 1 地下。 */
     labels: { k: string; u: number; v: number; zl: 0 | 1 | 2; layer: 0 | 1 }[];
+    /** 本图点位涉及的回合配置代号 */
+    events: string[];
     points: MapPoint[];
 }
 

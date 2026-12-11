@@ -988,6 +988,12 @@ const enUS = {
         cluster: "{count} × {name}, click to zoom in",
         credit: "Map assets © Embark Studios",
         defaultNote: "By default only the markers the in-game map draws are shown; turn on containers, ARC and quest points in the legend. Nearby points of one type merge when zoomed out.",
+        event: "Map event",
+        eventStandard: "Standard",
+        eventsNamed: "Map conditions",
+        eventsCoded: "No in-game name (internal code)",
+        eventOnly: "Only in",
+        eventNote: "Event membership comes from the activity nodes in the game files (each lists the round configurations it is active in). When each event runs is scheduled by the server and is not in the client; it needs in-game collection.",
     },
     leave: {
         title: "Leave ARCR.cc?",
