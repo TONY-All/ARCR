@@ -44,7 +44,6 @@
     background-position: center;
 }
 .ar-wb-card__title .type-ar-h4 { font-size: var(--ar-text-h6); }
-.ar-wb-card__img--contain { background-size: 92% auto; background-repeat: no-repeat; background-position: center 70%; }
 .ar-wb-card__title {
     position: absolute;
     inset: calc(6px * var(--ar-scale)) calc(6px * var(--ar-scale)) auto;
@@ -120,6 +119,7 @@
 .ar-wb-media img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--ar-radius-md); }
 
 .ar-wb-entry { min-width: 0; padding: calc(40px * var(--ar-scale)) 0; }
+.ar-wb-entry__back { margin-left: calc(-12px * var(--ar-scale)); }
 .ar-wb-entry__cat { padding: calc(8px * var(--ar-scale)) 0 0; color: var(--ar-c-fg-subtle); }
 .ar-wb-entry__title {
     display: flex;

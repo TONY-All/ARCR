@@ -32,7 +32,7 @@ export default function ArcsListView({ data }: { data: ArcsData }) {
                             <li key={a.slug}>
                                 <LocalizedLink href={`/arcs/${a.slug}`} className="ar-wb-card ar-glow focus-ring">
                                     <span
-                                        className={`ar-wb-card__img${a.tile ? "" : " ar-wb-card__img--contain"}`}
+                                        className="ar-wb-card__img"
                                         style={img ? { backgroundImage: `url("${img.url}")` } : undefined}
                                     />
                                     <span className="ar-wb-card__title">

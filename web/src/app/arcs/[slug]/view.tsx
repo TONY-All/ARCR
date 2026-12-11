@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from "react";
 import LocalizedLink from "@/components/LocalizedLink";
 import MainLayout from "@/components/MainLayout";
-import { Chip, PageContainer, Tabs } from "@/components/md3";
+import { Button, Chip, PageContainer, Tabs } from "@/components/md3";
+import { mdArrowBack } from "@/components/md3/icons";
 import { useBreadcrumb } from "@/contexts/BreadcrumbContext";
 import { useI18n } from "@/contexts/I18nContext";
 import type { Arc } from "@/lib/data/arcs-maps";
@@ -55,6 +56,9 @@ export default function ArcDetailView({ arc, list, mapNames }: { arc: Arc; list:
                     </nav>
 
                     <article className="ar-wb-entry">
+                        <div className="ar-wb-entry__back">
+                            <Button href="/arcs" variant="text" size="xs" icon={mdArrowBack}>{t("arcsPage.back")}</Button>
+                        </div>
                         <p className="ar-wb-entry__cat type-ar-h5">ARC</p>
                         <h1 className="ar-wb-entry__title type-ar-h3">
                             <MaskIcon url={arc.icon?.url} size={32} />
