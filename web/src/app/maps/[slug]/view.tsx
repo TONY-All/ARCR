@@ -13,6 +13,7 @@ import type { MapInfo, MapItem, MapPoint, MapPoints, MapsData } from "@/lib/data
 import type { LocalizedText } from "@/lib/data/types";
 import { localizePathForBrowser } from "@/lib/localized-path";
 import "leaflet/dist/leaflet.css";
+import { installWheelInput } from "./wheelInput";
 import InputDebug from "./InputDebug";
 import "@/styles/arcs-maps.css";
 
@@ -130,13 +131,14 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
     useEffect(() => {
         let disposed = false;
         let created: Leaflet.Map | null = null;
+        let uninstallWheel: (() => void) | null = null;
         void import("leaflet").then((mod) => {
             const L = (mod.default ?? mod) as typeof Leaflet;
             if (disposed || !host.current) return;
             const bounds = L.latLngBounds([-SIZE, 0], [0, SIZE]);
             const m = L.map(host.current, {
                 // 无级缩放：不吸附到整数档，滚轮按滚动量连续缩放；地名和合并阈值都按连续倍率算
-                crs: L.CRS.Simple, minZoom: 0, maxZoom: 6, zoomSnap: 0, zoomDelta: 0.5, wheelPxPerZoomLevel: 120, wheelDebounceTime: 20,
+                crs: L.CRS.Simple, minZoom: 0, maxZoom: 6, zoomSnap: 0, zoomDelta: 0.5, scrollWheelZoom: false,
                 maxBounds: bounds.pad(0.25), attributionControl: false, zoomControl: false,
             });
             created = m;
@@ -151,12 +153,19 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
             const markers = L.layerGroup().addTo(m);
             lf.current = { L, map: m, bounds, markers, labels, surface, under };
             m.on("click", () => setSelected(null));
-            m.on("zoomend", () => setZoom(m.getZoom()));
+            uninstallWheel = installWheelInput(m, L);
+            // 捏合时每帧都会 zoomend，点位合并等停下 120 ms 再重算
+            let zt = 0;
+            m.on("zoomend", () => {
+                window.clearTimeout(zt);
+                zt = window.setTimeout(() => setZoom(m.getZoom()), 120);
+            });
             setZoom(m.getZoom());
             setReady(true);
         });
         return () => {
             disposed = true;
+            uninstallWheel?.();
             created?.remove();
             lf.current = null;
         };
