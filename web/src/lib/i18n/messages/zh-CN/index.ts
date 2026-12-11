@@ -846,6 +846,8 @@ const zhCN = {
             timed: "限时上架",
             stock: "{count} 件",
             dailyRestock: "每日刷新",
+            restockEvery: "每 {hours} 小时刷新",
+            buyInGame: "网站无法购买，请在游戏内购买",
             noRestock: "不刷新",
             traderTier: "商人等级 {tier}",
             tierNote: "各级所需经验不在已采集数据中，需游戏内采集。",

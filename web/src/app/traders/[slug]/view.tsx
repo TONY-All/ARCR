@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react
 import LocalizedLink from "@/components/LocalizedLink";
 import MainLayout from "@/components/MainLayout";
 import { Icon, PageContainer, cn } from "@/components/md3";
-import { mdArrowBack, mdChevronRight } from "@/components/md3/icons";
+import { mdChevronLeft, mdChevronRight } from "@/components/md3/icons";
 import { useBreadcrumb } from "@/contexts/BreadcrumbContext";
 import { useI18n } from "@/contexts/I18nContext";
 import type { CatalogEntry } from "@/lib/data/catalog";
@@ -12,7 +12,7 @@ import type { TraderImage, TraderPageEntry, TraderPageOffer, TraderStrings } fro
 import type { EntityRef, LocalizedText } from "@/lib/data/types";
 import type { CatalogCategory, RarityTier } from "@/lib/sample-catalog";
 
-import { ItemTile, formatNumber } from "../../items/item-visuals";
+import { CATEGORY_ICONS, ItemTile, formatNumber } from "../../items/item-visuals";
 import { ItemTooltipLayer, itemTooltipProps } from "../../items/ItemTooltip";
 import { COIN_ID, LocalizedName, MaskIcon, UI_ICON } from "../shared";
 
@@ -48,178 +48,272 @@ function cst(s: string): number {
     return Date.parse(`${s.replace(" ", "T")}:00+08:00`);
 }
 
-/* ── WBP_OfferTile ─────────────────────────────────────────────────────────── */
+/** Tile cost text, as on the game's trade grid: 1920, 6000, then 1.5万 / 1.6万 from ten thousand on. */
+function tileCost(n: number, locale: string): string {
+    if (n < 10000) return String(n);
+    return new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }).format(n);
+}
+
+/** Time left as the game's HUD timers: "2d 03:12:09" / "03:12:09". */
+function countdown(ms: number): string {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    const hms = [h, m, sec].map((v) => String(v).padStart(2, "0")).join(":");
+    return d > 0 ? `${d}d ${hms}` : hms;
+}
+
+const UI_ICONS = {
+    neg: "/assets/ui/T_UI_Icon_System_Arrow_Negative.webp",
+    pos: "/assets/ui/T_UI_Icon_System_Arrow_Positive.webp",
+} as const;
+
+/* ── WBP_OfferTile: WBP_InventoryTileAndBorderWidget at the TileView entry size 152 × 96 ──────
+   ContentArea: item art; status icons top-right (padding top 4 right 4, 20 × 20, Primary):
+   LockIcon, TimerIcon (restocking offers). BottomBar: TypeIcon 20 · AmountTextBlock (Details,
+   stock left "n/max") · fill · CostSection (CurrencyIcon 16 + right 2, CostTextBlock Details). */
 
 function OfferTile({ offer, refs, expired }: { offer: TraderPageOffer; refs: Record<string, OfferRefInfo>; expired: boolean }) {
+    const { locale } = useI18n();
     const out = offer.items[0];
     const info = out ? refs[out.id] : undefined;
     const price = offer.price[0];
     const priceInfo = price ? refs[price.id] : undefined;
+    const tier = info?.tier ?? 0;
     return (
-        <span
-            className={cn(
-                "ar-item-tile ar-offer-tile",
-                `ar-rarity-${info?.tier ?? 0}`,
-                info?.category === "blueprint" && "ar-item-tile--grid",
-                expired && "opacity-45",
-            )}
-        >
+        <span className={cn("ar-offer-tile", `ar-offer-q${tier > 5 ? 5 : tier}`, info?.category === "blueprint" && "ar-offer-tile--grid", expired && "opacity-45")}>
             {info?.category === "blueprint" && <span className="ar-item-tile-grid" aria-hidden="true" />}
             {info?.iconUrl ? (
-                <img src={info.iconUrl} alt="" loading="lazy" decoding="async" draggable={false} />
+                <img className="ar-offer-art" src={info.iconUrl} alt="" loading="lazy" decoding="async" draggable={false} />
             ) : (
                 // Not in the item catalog (outfits, emotes…): the name stands in for the art.
-                <span className="absolute inset-x-2 top-2 bottom-[30%] flex items-center justify-center text-center type-ar-caption leading-tight text-[#CEC1B0]">
+                <span className="ar-offer-art ar-offer-art--text">
                     <span className="line-clamp-3">{out?.name?.text ?? `#${out?.id ?? offer.offerId}`}</span>
                 </span>
             )}
-            {offer.items.length > 1 && <span className="ar-offer-more ar-offer-text">+{offer.items.length - 1}</span>}
             <span className="ar-offer-status" aria-hidden="true">
                 {offer.tier !== null && <span style={{ ["--ar-mask" as string]: `url("${UI_ICON.lock}")` }} />}
-                {(offer.start || offer.end) && <span style={{ ["--ar-mask" as string]: `url("${UI_ICON.timer}")` }} />}
+                {offer.limit?.refreshS && <span style={{ ["--ar-mask" as string]: `url("${UI_ICON.timer}")` }} />}
             </span>
-            <span className="ar-item-tile-bar">
+            <span className="ar-offer-bar">
                 {info?.typeIconUrl ? (
-                    <span className="ar-item-tile-type" style={{ ["--ar-type-icon" as string]: `url("${info.typeIconUrl}")` }} />
-                ) : (
-                    <span className="ar-item-tile-type ar-item-tile-type--none" />
-                )}
-                {out?.qty !== undefined && out.qty > 1 && <span className="ar-offer-text">×{out.qty}</span>}
+                    <span className="ar-offer-type" style={{ ["--ar-mask" as string]: `url("${info.typeIconUrl}")` }} />
+                ) : info ? (
+                    <span className="ar-offer-type" style={{ ["--ar-mask" as string]: `url("${CATEGORY_ICONS[info.category]}")` }} />
+                ) : null}
+                {offer.limit ? (
+                    <span className="ar-offer-text">{`${offer.limit.max}/${offer.limit.max}`}</span>
+                ) : out?.qty !== undefined && out.qty > 1 ? (
+                    <span className="ar-offer-text">×{out.qty}</span>
+                ) : null}
                 {price && (
                     <span className="ar-offer-cost">
                         {price.id === COIN_ID ? (
                             <span className="ar-offer-cost-icon ar-offer-cost-icon--mask" style={{ ["--ar-mask" as string]: `url("${UI_ICON.coin}")` }} />
-                        ) : priceInfo?.iconUrl ? (
-                            <img className="ar-offer-cost-icon ar-offer-cost-icon--img" src={priceInfo.iconUrl} alt="" />
+                        ) : priceInfo ? (
+                            // Barter: the cost item's type icon stands in for the currency glyph.
+                            <span className="ar-offer-cost-icon ar-offer-cost-icon--mask" style={{ ["--ar-mask" as string]: `url("${priceInfo.typeIconUrl ?? CATEGORY_ICONS[priceInfo.category]}")` }} />
                         ) : null}
-                        <span className="ar-offer-text">{formatNumber(price.qty ?? 0)}</span>
+                        <span className="ar-offer-text">{tileCost(price.qty ?? 0, locale)}</span>
                     </span>
                 )}
             </span>
-            <span className="ar-item-tile-edge" aria-hidden="true" />
         </span>
     );
 }
 
-/* ── WBP_CostItems row: 48 tile + name + amount ───────────────────────────── */
+/* ── WBP_CostItem: 48 tile · left 16: NameText (Details) over AmountText (BodyEmphasis);
+      bottom 8, then a SecondaryLight divider across the row ─────────────────────────── */
 
-function CostRow({ item, refs }: { item: EntityRef; refs: Record<string, OfferRefInfo> }) {
+function CostRow({ item, refs, times }: { item: EntityRef; refs: Record<string, OfferRefInfo>; times: number }) {
     const info = refs[item.id];
     const body = (
         <>
             {info ? (
-                <ItemTile
-                    entry={{ category: info.category, tier: info.tier, stackSize: 1, iconUrl: info.iconUrl, typeIconUrl: info.typeIconUrl }}
-                    bar={false}
-                    className="!size-12"
-                />
+                <ItemTile entry={{ category: info.category, tier: info.tier, stackSize: 1, iconUrl: info.iconUrl, typeIconUrl: info.typeIconUrl }} bar={false} className="!size-12" />
             ) : (
-                <span className="size-12 shrink-0 rounded-[6px] bg-[#090C19]" />
+                <span className="size-12 shrink-0 rounded-[4px] bg-[#090C19]" />
             )}
-            <span className="min-w-0 flex-1 type-ar-body font-bold"><LocalizedName value={item.name} fallback={`#${item.id}`} /></span>
-            <span className="font-mono type-ar-body font-bold tabular-nums">{formatNumber(item.qty ?? 0)}</span>
+            <span className="flex min-w-0 flex-1 flex-col pl-4">
+                <span className="ar-purchase-cost-name"><LocalizedName value={item.name} fallback={`#${item.id}`} /></span>
+                <span className="ar-purchase-cost-amount">{formatNumber((item.qty ?? 0) * times)}</span>
+            </span>
         </>
     );
-    const cls = "flex items-center gap-3 rounded-[6px] p-1 -mx-1";
-    if (!info) return <li className={cls}>{body}</li>;
     return (
-        <li>
-            <LocalizedLink href={`/items/${item.id}`} className={cn(cls, "hover:bg-[#CEC1B0]/60 focus-visible:outline-2 focus-visible:outline-[#090C19]")} {...itemTooltipProps(Number(item.id))}>
-                {body}
-            </LocalizedLink>
+        <li className="ar-purchase-cost">
+            {info ? (
+                <LocalizedLink href={`/items/${item.id}`} className="flex items-center pb-2 focus-visible:outline-2 focus-visible:outline-[#090C19]" {...itemTooltipProps(Number(item.id))}>
+                    {body}
+                </LocalizedLink>
+            ) : (
+                <div className="flex items-center pb-2">{body}</div>
+            )}
         </li>
     );
 }
 
-/* ── WBP_ItemPurchasePreview + WBP_PurchaseBase ───────────────────────────── */
+/* ── WBP_ItemPurchasePreview (468, min 756, Primary) + ActionSlot WBP_PurchaseBase ───────── */
 
-function PurchasePreview({ offer, refs, strings }: { offer: TraderPageOffer; refs: Record<string, OfferRefInfo>; strings: TraderStrings }) {
-    const { t } = useI18n();
+function PurchasePreview({ offer, refs, entry, strings }: { offer: TraderPageOffer; refs: Record<string, OfferRefInfo>; entry: CatalogEntry | undefined; strings: TraderStrings }) {
+    const { t, locale } = useI18n();
     const out = offer.items[0];
     const info = out ? refs[out.id] : undefined;
+    const tip = entry?.tooltips?.[locale] ?? null;
+    const max = Math.max(1, offer.limit?.max ?? info?.stackSize ?? 1);
+    const [amount, setAmount] = useState(1);
+    const n = Math.min(amount, max);
+    const coinOnly = offer.price.length > 0 && offer.price.every((p) => p.id === COIN_ID);
+    const lightText = !info || info.tier <= 1 || info.tier > 5 || info.tier === 4;
+
     return (
         <div className="ar-purchase">
             {offer.limit && (
                 <div className="ar-purchase-stock">
-                    <span className="type-ar-body font-bold">{strings.limitedStock}</span>
-                    <span className="type-ar-body font-bold">{t("traders.page.stock", { count: offer.limit.max })}</span>
-                    <span className="ml-auto inline-flex items-center gap-1.5 type-ar-caption">
-                        <MaskIcon src={UI_ICON.timer} size={20} />
-                        {offer.limit.refreshS === 86400 ? t("traders.page.dailyRestock") : t("traders.page.noRestock")}
-                    </span>
+                    <span className="ar-purchase-emph">{strings.limitedStock}</span>
+                    <span className="ar-purchase-emph pl-2">{`${offer.limit.max}/${offer.limit.max}`}</span>
+                    {offer.limit.refreshS && (
+                        <span className="ml-auto inline-flex items-center">
+                            <MaskIcon src={UI_ICON.timer} size={20} className="mr-1.5" />
+                            <span className="ar-purchase-hud">{offer.limit.refreshS === 86400 ? t("traders.page.dailyRestock") : t("traders.page.restockEvery", { hours: Math.round(offer.limit.refreshS / 3600) })}</span>
+                        </span>
+                    )}
                 </div>
             )}
+
             <div className="ar-purchase-body">
+                {/* CategoryWidget (bottom 8): icon segment, display tag, quality */}
                 {info?.tagLabel && (
-                    <span className="mb-2 inline-flex h-5 items-center rounded-[2px] bg-[#090C19] px-1.5 type-ar-caption uppercase text-[#F9EEDF]">
-                        {info.tagLabel}
-                    </span>
-                )}
-                <h2 className="mb-2 type-ar-h4">
-                    <LocalizedName value={out?.name} fallback={`#${out?.id}`} />
-                    {out?.qty !== undefined && out.qty > 1 && <span className="ml-2 font-mono">×{out.qty}</span>}
-                </h2>
-                {info?.description && <p className="mb-3 type-ar-body opacity-70">{info.description.text}</p>}
-                {offer.items.length > 1 && (
-                    <div className="mt-2">
-                        <p className="mb-1 type-ar-h6 text-[#606676]">{t("traders.page.bundle", { count: offer.items.length })}</p>
-                        <ul className="space-y-0.5 type-ar-details">
-                            {offer.items.map((it) => (
-                                <li key={it.id}><LocalizedName value={it.name} fallback={`#${it.id}`} />{it.qty && it.qty > 1 ? ` ×${it.qty}` : ""}</li>
-                            ))}
-                        </ul>
+                    <div className={cn("ar-tooltip__tags mb-2", lightText ? "ar-tt-tags--light" : "ar-tt-tags--dark")}>
+                        <span className={cn("ar-tt-chip ar-tt-chip--icon", `ar-rarity-${info.tier}`)} aria-hidden="true">
+                            {info.typeIconUrl ? (
+                                <span className="ar-tt-chip__glyph" style={{ ["--ar-type-icon" as string]: `url("${info.typeIconUrl}")` }} />
+                            ) : (
+                                <Icon path={CATEGORY_ICONS[info.category]} size={20} />
+                            )}
+                        </span>
+                        <span className={cn("ar-tt-chip", `ar-rarity-${info.tier}`)}>{info.tagLabel}</span>
+                        {info.tier >= 1 && info.tier <= 5 && <span className={cn("ar-tt-chip", `ar-rarity-${info.tier}`)}>{t(`items.tiers.t${info.tier}`)}</span>}
                     </div>
                 )}
-                {info && out && (
-                    <LocalizedLink href={`/items/${out.id}`} className="mt-3 inline-flex items-center gap-1 type-ar-details font-bold underline-offset-2 hover:underline">
-                        <LocalizedName value={out.name} />
-                        <Icon path={mdChevronRight} size={16} />
-                    </LocalizedLink>
-                )}
-            </div>
-            <div className="ar-purchase-section">
-                <p className="type-ar-h6">{strings.requiredResources}</p>
-                <div className="ar-purchase-divider" />
-                {offer.price.length > 0 ? (
-                    <ul className="space-y-2">
-                        {offer.price.map((p) => <CostRow key={p.id} item={p} refs={refs} />)}
+                {/* ItemNameText H4 (bottom 8) */}
+                <h2 className="ar-purchase-name">
+                    {info ? (
+                        <LocalizedLink href={`/items/${out!.id}`} className="hover:underline">
+                            <LocalizedName value={out?.name} fallback={`#${out?.id}`} />
+                        </LocalizedLink>
+                    ) : (
+                        <LocalizedName value={out?.name} fallback={`#${out?.id}`} />
+                    )}
+                    {out?.qty !== undefined && out.qty > 1 && <span className="ml-2">×{out.qty}</span>}
+                </h2>
+                {/* ItemDescriptionText Body, Opacity2, wrap 420 (bottom 12) */}
+                {info?.description && <p className="ar-purchase-desc">{info.description.text}</p>}
+                {offer.items.length > 1 && (
+                    <ul className="ar-purchase-desc">
+                        {offer.items.map((it) => (
+                            <li key={it.id}><LocalizedName value={it.name} fallback={`#${it.id}`} />{it.qty && it.qty > 1 ? ` ×${it.qty}` : ""}</li>
+                        ))}
                     </ul>
-                ) : (
-                    <p className="type-ar-details text-[#606676]">{t("traders.page.noPrice")}</p>
                 )}
-            </div>
-            {(offer.tier !== null || offer.requires.length > 0 || offer.start || offer.end) && (
-                <div className="ar-purchase-section space-y-2">
-                    <p className="type-ar-h6">{t("traders.page.requires")}</p>
-                    <div className="ar-purchase-divider" />
-                    {offer.tier !== null && (
-                        <div>
-                            <p className="flex items-center gap-2 type-ar-body font-bold">
+                {/* ItemEffectsList (top 8, bottom 16; entries 4 apart): the tooltip's effect rows */}
+                {tip?.effects?.length ? (
+                    <div className="ar-purchase-effects ar-tooltip--item">
+                        {tip.effects.map((row, i) => (
+                            <div key={i} className="ar-tt-stat ar-tt-stat--effect">
+                                <span>{row.l}</span>
+                                {row.r && <span>{row.r}</span>}
+                                {row.t !== "text" && (
+                                    <span
+                                        aria-hidden="true"
+                                        className={cn("ar-tt-uiicon", row.t === "pos" ? "text-ar-positive" : "text-ar-negative")}
+                                        style={{ ["--ar-ui-icon" as string]: `url("${UI_ICONS[row.t]}")` }}
+                                    />
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                ) : null}
+                {(offer.tier !== null || offer.requires.length > 0 || offer.start || offer.end) && (
+                    <ul className="ar-purchase-reqs">
+                        {offer.tier !== null && (
+                            <li title={t("traders.page.tierNote")}>
                                 <MaskIcon src={UI_ICON.lock} size={20} />
                                 {t("traders.page.traderTier", { tier: offer.tier })}
-                            </p>
-                            <p className="mt-0.5 pl-7 type-ar-caption text-[#606676]">{t("traders.page.tierNote")}</p>
-                        </div>
-                    )}
-                    {offer.requires.map((r) => (
-                        <p key={r.id} className="flex items-center gap-2 type-ar-body font-bold">
-                            <MaskIcon src={UI_ICON.lock} size={20} />
-                            <LocalizedName value={r.name} fallback={r.tag ?? `#${r.id}`} />
-                        </p>
-                    ))}
-                    {(offer.start || offer.end) && (
-                        <p className="flex items-center gap-2 type-ar-details">
-                            <MaskIcon src={UI_ICON.timer} size={20} />
-                            {t("traders.page.window", { start: offer.start ?? "…", end: offer.end ?? "…" })}
-                        </p>
+                            </li>
+                        )}
+                        {offer.requires.map((r) => (
+                            <li key={r.id}>
+                                <MaskIcon src={UI_ICON.lock} size={20} />
+                                <LocalizedName value={r.name} fallback={r.tag ?? `#${r.id}`} />
+                            </li>
+                        ))}
+                        {(offer.start || offer.end) && (
+                            <li>
+                                <MaskIcon src={UI_ICON.timer} size={20} />
+                                {t("traders.page.window", { start: offer.start ?? "…", end: offer.end ?? "…" })}
+                            </li>
+                        )}
+                    </ul>
+                )}
+            </div>
+
+            {/* ActionSlot: WBP_PurchaseBase */}
+            <div className="ar-purchase-action">
+                {/* ItemAmountsSection: SecondaryPale, padding 0 24; header H6 (12 / 12), SecondaryLight divider (bottom 8), CostItems (bottom 12) */}
+                <div className="ar-purchase-section">
+                    <p className="ar-purchase-head">{coinOnly ? strings.price : strings.requiredResources}</p>
+                    <div className="ar-purchase-divider" />
+                    {offer.price.length > 0 ? (
+                        <ul className="space-y-2 pb-3">
+                            {offer.price.map((p) => <CostRow key={p.id} item={p} refs={refs} times={n} />)}
+                        </ul>
+                    ) : (
+                        <p className="pb-3 type-ar-details text-[#606676]">{t("traders.page.noPrice")}</p>
                     )}
                 </div>
-            )}
+                {/* SecondaryPale, padding 24 18 24 24: WBP_AmountSelector (54 high; 40 buttons, 128 value box, 32 apart; bottom 16) + PurchaseButton */}
+                <div className="ar-purchase-buy">
+                    <div className="ar-amount">
+                        <button type="button" className="ar-amount-btn" disabled={n <= 1} aria-label="−" onClick={() => setAmount(Math.max(1, n - 1))}>
+                            <span className="ar-amount-glyph" aria-hidden="true" />
+                        </button>
+                        <output className="ar-amount-value" aria-live="polite">×{n}</output>
+                        <button type="button" className="ar-amount-btn" disabled={n >= max} aria-label="+" onClick={() => setAmount(Math.min(max, n + 1))}>
+                            <span className="ar-amount-glyph ar-amount-glyph--plus" aria-hidden="true" />
+                        </button>
+                    </div>
+                    {/* The site cannot buy: the button keeps the game's disabled look (SecondaryLight, Secondary × 0.4). */}
+                    <button type="button" disabled className="ar-purchase-btn" title={t("traders.page.buyInGame")}>
+                        {strings.purchase}
+                    </button>
+                </div>
+            </div>
         </div>
     );
 }
 
-/* ── Page ─────────────────────────────────────────────────────────────────── */
+/* ── WBP_InventoryFilterListEntry in WBP_NPCQuickNavigationList: 46 Tertiary circle, 38 image ── */
+
+function QuickNav({ others, current }: { others: Props["others"]; current: string }) {
+    const { t } = useI18n();
+    return (
+        <nav aria-label={t("traders.page.others")} className="ar-npc-quicknav">
+            {others.map((o) => (
+                <LocalizedLink
+                    key={o.slug}
+                    href={`/traders/${o.slug}`}
+                    aria-current={o.slug === current ? "page" : undefined}
+                    title={o.name?.text}
+                    className="ar-npc-quicknav-entry"
+                >
+                    <span className="ar-npc-quicknav-img">{o.portrait && <img src={o.portrait.url} alt={o.name?.text ?? o.slug} />}</span>
+                </LocalizedLink>
+            ))}
+        </nav>
+    );
+}
+
+/* ── Page: WBP_NPCScreenBase + WBP_TopBarTitle + WBP_NPCTradeScreen ─────────────────────── */
 
 export default function TraderDetailView({ trader, strings, refs, tooltipItems, others, dataVersion }: Props) {
     const { t } = useI18n();
@@ -231,175 +325,128 @@ export default function TraderDetailView({ trader, strings, refs, tooltipItems, 
     }, [name, setDetailName]);
 
     const [tab, setTab] = useState<Tab>("trade");
-    // "Now" only after mount: the server and the first client render agree on nothing being expired.
+    // "Now" only after mount: the server and the first client render agree on every offer showing.
     const now = useSyncExternalStore(noopSubscribe, () => PAGE_LOADED_AT, () => null);
 
-    // Sections as in WBP_NPCTradeScreen (a labelled header, then a tile view). The data has no
-    // section field: daily-restocking offers go under "Daily Offers", timed ones under a
-    // limited-time header, the rest under "Trade".
-    const sections = useMemo(() => {
-        const timed: TraderPageOffer[] = [], daily: TraderPageOffer[] = [], rest: TraderPageOffer[] = [];
-        for (const o of trader.offers) {
-            if (o.start || o.end) timed.push(o);
-            else if (o.limit?.refreshS === 86400) daily.push(o);
-            else rest.push(o);
+    // One OfferTileView, as in the game: offers outside their sale window are not on the shelf.
+    const offers = useMemo(
+        () => trader.offers.filter((o) => now === null || ((!o.end || cst(o.end) >= now) && (!o.start || cst(o.start) <= now))),
+        [trader.offers, now],
+    );
+    // UNPCTradeViewModel: an offer whose sale window is at most a week (EndDate − StartDate ≤ 604800 s)
+    // sets WeeklyOffersRefreshTimestampUnix to its end; then WeeklyTimerSection shows "Weekly Offers"
+    // with the time left.
+    const weeklyEnd = useMemo(() => {
+        let end: number | null = null;
+        for (const o of offers) {
+            if (o.start && o.end && cst(o.end) - cst(o.start) <= 604800_000) end = Math.max(end ?? 0, cst(o.end));
         }
-        // Timed: running and upcoming first, then by start, latest first.
-        timed.sort((a, b) => (b.start ?? "").localeCompare(a.start ?? ""));
-        return [
-            { key: "rest", label: strings.trade, offers: rest },
-            { key: "daily", label: strings.dailyOffers, offers: daily },
-            { key: "timed", label: t("traders.page.timed"), offers: timed },
-        ].filter((s) => s.offers.length > 0);
-    }, [trader.offers, strings, t]);
+        return end;
+    }, [offers]);
+    const entries = useMemo(() => new Map(tooltipItems.map((c) => [String(c.id), c])), [tooltipItems]);
 
-    const [selected, setSelected] = useState<string | null>(() => sections[0]?.offers[0]?.offerId ?? null);
-    const current = trader.offers.find((o) => o.offerId === selected) ?? null;
-    const isExpired = (o: TraderPageOffer) => now !== null && !!o.end && cst(o.end) < now;
+    const [selected, setSelected] = useState<string | null>(() => trader.offers[0]?.offerId ?? null);
+    const current = offers.find((o) => o.offerId === selected) ?? offers[0] ?? null;
 
     return (
         <MainLayout>
             <ItemTooltipLayer items={tooltipItems} />
             <PageContainer>
-                <div className="mx-auto max-w-[1600px]">
-                    {/* WBP_TopBarTitle: back button, separator, Title (H5) – Subtitle (H6), tab list */}
-                    <div className="mb-6 flex min-h-16 flex-wrap items-center gap-y-3">
-                        <LocalizedLink
-                            href="/traders"
-                            aria-label={t("traders.page.back")}
-                            className="grid size-12 shrink-0 place-items-center rounded-full bg-[#2E3241] text-[#CEC1B0] transition-colors hover:bg-[#3a3f51] focus-visible:outline-2 focus-visible:outline-ar-fg"
-                        >
-                            <Icon path={mdArrowBack} size={28} />
+                <div className="mx-auto max-w-[1824px]">
+                    {/* WBP_TopBarTitle: back button · divider · Title – Subtitle · WBP_TabList */}
+                    <div className="ar-npc-topbar">
+                        <LocalizedLink href="/traders" aria-label={t("traders.page.back")} className="ar-npc-back">
+                            <Icon path={mdChevronLeft} size={22} />
                         </LocalizedLink>
-                        <span className="mx-4 h-6 w-px bg-[#606676]" aria-hidden="true" />
-                        <h1 className="type-ar-h5 text-ar-fg"><LocalizedName value={trader.name} /></h1>
+                        <span className="ar-npc-topbar-sep" aria-hidden="true" />
+                        <h1 className="ar-npc-topbar-title"><LocalizedName value={trader.name} /></h1>
                         {trader.location && (
                             <>
-                                <span className="mx-2 h-px w-4 bg-[#606676]" aria-hidden="true" />
-                                <span className="type-ar-h6 text-ar-fg-muted">{trader.location}</span>
+                                <span className="ar-npc-topbar-dash" aria-hidden="true" />
+                                <span className="ar-npc-topbar-title">{trader.location}</span>
                             </>
                         )}
-                        <div role="tablist" className="flex gap-1 sm:ml-8">
-                            {([["trade", strings.trade, trader.offers.length], ["quests", t("traders.page.tabQuests"), trader.quests.length]] as const).map(([key, label, count]) => (
-                                <button
-                                    key={key}
-                                    role="tab"
-                                    type="button"
-                                    aria-selected={tab === key}
-                                    onClick={() => setTab(key)}
-                                    className={cn(
-                                        "h-10 rounded-[4px] px-4 type-ar-button transition-colors",
-                                        tab === key ? "bg-[#F9EEDF] text-[#090C19]" : "text-ar-fg-muted hover:bg-ar-layer-2 hover:text-ar-fg",
-                                    )}
-                                >
+                        <div role="tablist" className="ar-npc-tabs">
+                            {([["trade", strings.trade], ["quests", t("traders.page.tabQuests")]] as const).map(([key, label]) => (
+                                <button key={key} role="tab" type="button" aria-selected={tab === key} onClick={() => setTab(key)} className="ar-npc-tab">
                                     {label}
-                                    <span className="ml-2 font-mono text-[0.85em] opacity-70">{count}</span>
                                 </button>
                             ))}
                         </div>
                     </div>
 
-                    <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
-                        {/* WBP_NPCQuickNavigationList + the trader (the game shows the 3D character here) */}
-                        <aside className="flex shrink-0 gap-4 xl:w-[360px] xl:flex-col">
-                            <div className="ar-npc-card pointer-events-none !w-[200px] shrink-0 sm:!w-[280px] xl:!w-[360px]">
-                                <span className="ar-npc-card-image !h-[220px] sm:!h-[300px] xl:!h-[360px]">
-                                    {trader.preview && <img src={trader.preview.url} alt="" />}
-                                </span>
-                                <span className="ar-npc-card-info">
-                                    {trader.location && <span className="type-ar-details opacity-80">{trader.location}</span>}
-                                    <span className="mt-1 type-ar-h4"><LocalizedName value={trader.name} /></span>
-                                </span>
-                                {trader.description && <span className="ar-npc-card-desc hidden type-ar-body sm:block">{trader.description}</span>}
-                            </div>
-                            <nav aria-label={t("traders.page.others")} className="flex flex-col gap-1 xl:flex-row xl:flex-wrap">
-                                {others.map((o) => (
-                                    <LocalizedLink
-                                        key={o.slug}
-                                        href={`/traders/${o.slug}`}
-                                        aria-current={o.slug === trader.slug ? "page" : undefined}
-                                        title={o.name?.text}
-                                        className={cn(
-                                            "ar-npc-portrait size-12 ring-offset-2 ring-offset-ar-bg transition-[box-shadow,opacity]",
-                                            o.slug === trader.slug ? "ring-2 ring-[#F9EEDF]" : "opacity-60 hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ar-fg",
-                                        )}
-                                    >
-                                        {o.portrait && <img src={o.portrait.url} alt={o.name?.text ?? o.slug} />}
-                                    </LocalizedLink>
-                                ))}
-                            </nav>
-                        </aside>
+                    <div className="ar-npc-stage-wrap"><div className="ar-npc-stage">
+                        {/* x < 784: the game shows the 3D trader here; the site shows the trader's dock art */}
+                        <div className="ar-npc-art">
+                            {trader.preview && <img src={trader.preview.url} alt="" />}
+                            <QuickNav others={others} current={trader.slug} />
+                        </div>
 
                         {tab === "trade" ? (
-                            trader.offers.length === 0 ? (
-                                <p className="flex-1 py-16 text-center type-ar-h4 text-ar-fg-muted">{strings.noTrades}</p>
+                            offers.length === 0 ? (
+                                <p className="ar-npc-empty">{strings.noTrades}</p>
                             ) : (
-                                <div className="flex min-w-0 flex-1 flex-col gap-6 lg:flex-row lg:items-start">
-                                    <div className="min-w-0 flex-1 space-y-6 lg:max-w-[calc(510px*var(--ar-scale))]">
-                                        {sections.map((s) => (
-                                            <section key={s.key} aria-label={s.label}>
-                                                <div className="ar-trade-section-head type-ar-body text-ar-fg">
-                                                    <div className="flex items-center">
-                                                        {s.label}
-                                                        <span className="ml-auto font-mono type-ar-caption text-ar-fg-muted">{s.offers.length}</span>
-                                                    </div>
-                                                </div>
-                                                <ul className="ar-offer-grid">
-                                                    {s.offers.map((o) => {
-                                                        const out = o.items[0];
-                                                        return (
-                                                            <li key={o.offerId}>
-                                                                <button
-                                                                    type="button"
-                                                                    className="ar-offer-btn"
-                                                                    aria-pressed={selected === o.offerId}
-                                                                    aria-label={out?.name?.text ?? `#${o.offerId}`}
-                                                                    onClick={() => {
-                                                                        setSelected(o.offerId);
-                                                                        // Narrow screens stack the preview under the grid: bring it into view.
-                                                                        if (window.innerWidth < 1024) document.getElementById("trader-purchase")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                                                                    }}
-                                                                    {...(out && refs[out.id] ? itemTooltipProps(Number(out.id)) : {})}
-                                                                >
-                                                                    <OfferTile offer={o} refs={refs} expired={isExpired(o)} />
-                                                                </button>
-                                                            </li>
-                                                        );
-                                                    })}
-                                                </ul>
-                                            </section>
-                                        ))}
+                                <div className="ar-npc-trade">
+                                    <div className="ar-npc-offers">
+                                    {weeklyEnd !== null && now !== null && (
+                                        <div className="ar-trade-section-head">
+                                            <div className="flex items-center pb-2">
+                                                <span>{strings.weeklyOffers}</span>
+                                                <span className="ml-auto inline-flex items-center text-[#A4A5AA]">
+                                                    <MaskIcon src={UI_ICON.timer} size={20} className="mr-1.5" />
+                                                    <span className="ar-purchase-hud">{countdown(weeklyEnd - now)}</span>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    )}
+                                    <ul className="ar-offer-grid" aria-label={strings.trade}>
+                                        {offers.map((o) => {
+                                            const out = o.items[0];
+                                            return (
+                                                <li key={o.offerId}>
+                                                    <button
+                                                        type="button"
+                                                        className="ar-offer-btn"
+                                                        aria-pressed={current?.offerId === o.offerId}
+                                                        aria-label={out?.name?.text ?? `#${o.offerId}`}
+                                                        onClick={() => {
+                                                            setSelected(o.offerId);
+                                                            if (window.innerWidth < 1280) document.getElementById("trader-purchase")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                                                        }}
+                                                        {...(out && refs[out.id] ? itemTooltipProps(Number(out.id)) : {})}
+                                                    >
+                                                        <OfferTile offer={o} refs={refs} expired={false} />
+                                                    </button>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
                                     </div>
-                                    <div id="trader-purchase" className="w-full shrink-0 scroll-mt-20 lg:sticky lg:top-24 lg:w-[calc(468px*var(--ar-scale))]">
-                                        {current ? (
-                                            <PurchasePreview offer={current} refs={refs} strings={strings} />
-                                        ) : (
-                                            <p className="type-ar-body text-ar-fg-muted">{t("traders.page.selectHint")}</p>
+                                    <div id="trader-purchase" className="ar-npc-preview">
+                                        {current && (
+                                            <PurchasePreview key={current.offerId} offer={current} refs={refs} entry={entries.get(current.items[0]?.id ?? "")} strings={strings} />
                                         )}
                                     </div>
                                 </div>
                             )
                         ) : (
-                            <div className="min-w-0 flex-1">
+                            <div className="ar-npc-quests">
                                 {trader.quests.length === 0 ? (
-                                    <p className="py-16 text-center type-ar-h4 text-ar-fg-muted">{t("traders.page.noQuests")}</p>
+                                    <p className="ar-npc-empty">{t("traders.page.noQuests")}</p>
                                 ) : (
-                                    <ul className="grid gap-2 md:grid-cols-2">
+                                    <ul className="space-y-2">
                                         {trader.quests.map((q) => (
                                             <li key={q.id}>
-                                                <LocalizedLink
-                                                    href={`/quests/${q.id}`}
-                                                    className="flex items-center gap-3 rounded-[8px] border border-ar-line-faint bg-ar-layer-1 px-4 py-3 text-ar-fg transition-colors hover:bg-ar-layer-2 focus-visible:outline-2 focus-visible:outline-ar-fg"
-                                                >
-                                                    <MaskIcon src={UI_ICON.quest} size={24} className="text-[#FFBC13]" />
+                                                <LocalizedLink href={`/quests/${q.id}`} className="ar-npc-quest">
+                                                    <MaskIcon src={UI_ICON.quest} size={24} />
                                                     <span className="min-w-0 flex-1">
                                                         <span className="block truncate type-ar-body font-bold"><LocalizedName value={q.title} fallback={`#${q.id}`} /></span>
-                                                        <span className="type-ar-caption text-ar-fg-muted">
+                                                        <span className="type-ar-details opacity-70">
                                                             {t("traders.page.objectives", { count: q.objectives })}
                                                             {q.after.length > 0 && ` · ${t("traders.page.questAfter", { count: q.after.length })}`}
                                                         </span>
                                                     </span>
-                                                    <Icon path={mdChevronRight} size={20} className="text-ar-fg-muted" />
+                                                    <Icon path={mdChevronRight} size={20} className="opacity-60" />
                                                 </LocalizedLink>
                                             </li>
                                         ))}
@@ -408,8 +455,9 @@ export default function TraderDetailView({ trader, strings, refs, tooltipItems, 
                             </div>
                         )}
                     </div>
+                    </div>
 
-                    <p className="mt-8 type-ar-caption text-ar-fg-subtle">
+                    <p className="mt-6 type-ar-caption text-ar-fg-subtle">
                         {t("traders.page.sources", { version: dataVersion, date: trader.src.offers.startsWith("server@") ? trader.src.offers.slice(7) : "—" })}
                     </p>
                 </div>
@@ -417,4 +465,3 @@ export default function TraderDetailView({ trader, strings, refs, tooltipItems, 
         </MainLayout>
     );
 }
-

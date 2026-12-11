@@ -846,6 +846,8 @@ const enUS = {
             timed: "Limited time",
             stock: "{count} in stock",
             dailyRestock: "Restocks daily",
+            restockEvery: "Restocks every {hours} h",
+            buyInGame: "Buy in game: the site cannot purchase",
             noRestock: "No restock",
             traderTier: "Trader level {tier}",
             tierNote: "The XP each trader level needs is not in the captured data; to be collected in game.",

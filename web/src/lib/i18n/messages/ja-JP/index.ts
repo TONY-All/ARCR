@@ -846,6 +846,8 @@ const jaJP = {
             timed: "期間限定",
             stock: "在庫 {count}",
             dailyRestock: "毎日補充",
+            restockEvery: "{hours} 時間ごとに補充",
+            buyInGame: "購入はゲーム内で行ってください",
             noRestock: "補充なし",
             traderTier: "トレーダーレベル {tier}",
             tierNote: "各レベルに必要な経験値は収集済みデータにないため、ゲーム内で収集が必要です。",
