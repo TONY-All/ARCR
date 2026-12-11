@@ -122,7 +122,8 @@ export interface MapPoint {
 export interface MapPoints {
     version: string;
     map: string;
-    labels: { k: string; u: number; v: number; main: boolean }[];
+    /** zl：游戏 POI 名称显示层级 0 远 / 1 近 / 2 很近；layer：0 地表 / 1 地下。 */
+    labels: { k: string; u: number; v: number; zl: 0 | 1 | 2; layer: 0 | 1 }[];
     points: MapPoint[];
 }
 

@@ -27,3 +27,8 @@ export function MaskIcon({ url, size = 24, className }: { url: string | null | u
         />
     );
 }
+
+/** 千位固定用逗号（DESIGN.md：不按浏览器语言格式化，避免 "3.000"）。 */
+export function fmtInt(n: number): string {
+    return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}

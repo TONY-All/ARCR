@@ -1,18 +1,21 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import LocalizedLink from "@/components/LocalizedLink";
 import MainLayout from "@/components/MainLayout";
+import { Button, Chip, IconButton, SegmentedButton, Tabs, TextField } from "@/components/md3";
+import { mdAdd, mdClose, mdLayers, mdRemove, mdSearch } from "@/components/md3/icons";
 import { useBreadcrumb } from "@/contexts/BreadcrumbContext";
 import { useI18n } from "@/contexts/I18nContext";
 import type { MapInfo, MapItem, MapPoint, MapPoints, MapsData } from "@/lib/data/arcs-maps";
 import type { LocalizedText } from "@/lib/data/types";
+import { localizePathForBrowser } from "@/lib/localized-path";
 import "leaflet/dist/leaflet.css";
 import "@/styles/arcs-maps.css";
 
-import { LocalizedName, MaskIcon } from "../../arcs/shared";
+import { LocalizedName, MaskIcon, fmtInt } from "../../arcs/shared";
 
 type ArcInfo = { name: LocalizedText | null; icon: string | null; image: string | null };
 
@@ -26,15 +29,37 @@ interface MapViewProps {
 /** 底图 4096 像素 = z4；CRS.Simple 下 z0 一个单位一像素，整图 256×256。 */
 const SIZE = 256;
 const toLatLng = (p: { u: number; v: number }): [number, number] => [-p.v * SIZE, p.u * SIZE];
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
-function markerHtml(item: MapItem | undefined, p: MapPoint): string {
-    const icon = item?.icon ? `<span class="ar-mask" style="--ar-mask:url('${item.icon}')"></span>` : "";
-    const cn = p.cn ? " ar-map-marker--cn" : "";
-    if (item?.id.startsWith("ex_") || item?.id === "hatch") {
-        return `<div class="ar-map-marker ar-map-marker--ex${cn}"><span class="ar-map-marker__plate">${icon}</span></div>`;
-    }
-    const kind = !item?.icon ? " ar-map-marker--dot" : item.g === "arc" ? " ar-map-marker--arc" : "";
-    return `<div class="ar-map-marker${kind}${cn}">${icon}</div>`;
+/* ── 游戏的缩放可见度（Pioneer/UI/Ingame/Map/MapWidgetUtils.as）──────────────
+   地图缩放倍率 ZoomScale = 1 + ZoomLevel（0–2 共三档，MaxZoomLevel = 2）。
+   GetSmoothZoomVisibility(L, s) = clamp(Sigmoid(10 × (s − (1 + L) + 0.5)))。
+   POI 名称（UPOIMapMarkerWidget::UpdateVisibility）：
+     远 Far(0)         不透明度 = 1 − Vis(1, s)   只在整图视角显示
+     近 Close(1)       不透明度 = Vis(1, s)       放大一档后显示
+     很近 VeryClose(2) 不透明度 = Vis(2, s)       放大两档后显示
+   再乘 1 − |当前图层 − 名称所在图层|。其他标记的 UpdateVisibility 恒为 1。
+   网页里把 Leaflet 的缩放换算成倍率：s = 2^(z − 整图适配缩放)。 */
+const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
+const zoomVis = (level: number, s: number) => Math.min(1, Math.max(0, sigmoid(10 * (s - (1 + level) + 0.5))));
+function labelOpacity(zl: number, s: number): number {
+    return zl === 0 ? 1 - zoomVis(1, s) : zoomVis(zl, s);
+}
+
+/** 游戏地图本身的标记样式（WBP_*MapMarker）。 */
+function markerKind(item: MapItem | undefined): "ex" | "entrance" | "arc" | "icon" | "dot" {
+    if (!item?.icon) return "dot";
+    if (item.id.startsWith("ex_")) return "ex";
+    if (item.id === "hatch") return "entrance";
+    if (item.g === "arc" || item.arc) return "arc";
+    return "icon";
+}
+
+function markerHtml(item: MapItem | undefined, cn: boolean, count: number): string {
+    const kind = markerKind(item);
+    const icon = item?.icon ? `<span class="ar-mask" style="--ar-mask:url('${esc(item.icon)}')"></span>` : "";
+    const badge = count > 1 ? `<span class="ar-map-marker__count">×${fmtInt(count)}</span>` : "";
+    return `<div class="ar-map-marker ar-map-marker--${kind}${cn ? " is-cn" : ""}">${icon}${badge}</div>`;
 }
 
 function pointArcs(p: MapPoint, items: Record<string, MapItem>): string[] {
@@ -44,8 +69,22 @@ function pointArcs(p: MapPoint, items: Record<string, MapItem>): string[] {
     return [...out];
 }
 
+/** 同类点位在屏幕上不到这么近就合并成一个（像素）。 */
+const CLUSTER_PX = 28;
+
+type LeafletState = {
+    L: typeof Leaflet;
+    map: Leaflet.Map;
+    bounds: Leaflet.LatLngBounds;
+    markers: Leaflet.LayerGroup;
+    labels: Leaflet.LayerGroup;
+    under?: Leaflet.TileLayer;
+    surface?: Leaflet.TileLayer;
+};
+
 export default function MapView({ data, map, points, arcs }: MapViewProps) {
     const { t } = useI18n();
+    const router = useRouter();
     const { setDetailName } = useBreadcrumb();
     const searchParams = useSearchParams();
     const items = useMemo(() => Object.fromEntries(data.items.map((i) => [i.id, i])), [data.items]);
@@ -65,6 +104,12 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
     const [selected, setSelected] = useState<MapPoint | null>(null);
     const [query, setQuery] = useState("");
     const [legendOpen, setLegendOpen] = useState(true);
+    const [zoom, setZoom] = useState(0);
+
+    // 窄屏（< 768）图例会盖住整张地图，默认收起
+    useEffect(() => {
+        if (window.matchMedia("(max-width: 767px)").matches) setLegendOpen(false);
+    }, []);
 
     const mapName = map.name?.text ?? map.slug;
     useEffect(() => {
@@ -73,7 +118,7 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
     }, [mapName, setDetailName]);
 
     const host = useRef<HTMLDivElement>(null);
-    const lf = useRef<{ L: typeof Leaflet; map: Leaflet.Map; markers: Leaflet.LayerGroup; labels: Leaflet.LayerGroup; under?: Leaflet.TileLayer; surface?: Leaflet.TileLayer } | null>(null);
+    const lf = useRef<LeafletState | null>(null);
     const [ready, setReady] = useState(false);
 
     // Leaflet 只在浏览器里加载
@@ -86,17 +131,22 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
             const bounds = L.latLngBounds([-SIZE, 0], [0, SIZE]);
             const m = L.map(host.current, {
                 crs: L.CRS.Simple, minZoom: 0, maxZoom: 6, zoomSnap: 0.25, zoomDelta: 0.5,
-                maxBounds: bounds.pad(0.25), attributionControl: false, zoomControl: true,
+                maxBounds: bounds.pad(0.25), attributionControl: false, zoomControl: false,
             });
             created = m;
             const opts = { tileSize: 256, minZoom: 0, maxZoom: 6, maxNativeZoom: 4, noWrap: true, bounds };
             const surface = map.tiles ? L.tileLayer(map.tiles, opts).addTo(m) : undefined;
             const under = map.tilesUnder ? L.tileLayer(map.tilesUnder, { ...opts, opacity: 0.85 }) : undefined;
             m.fitBounds(bounds);
+            // ?scale=2 打开时直接放大到游戏的第二档（倍率 = 相对整图视角），便于分享链接
+            const s0 = Number(new URLSearchParams(window.location.search).get("scale"));
+            if (s0 > 1 && s0 <= 16) m.setZoom(m.getZoom() + Math.log2(s0), { animate: false });
             const labels = L.layerGroup().addTo(m);
             const markers = L.layerGroup().addTo(m);
-            lf.current = { L, map: m, markers, labels, surface, under };
+            lf.current = { L, map: m, bounds, markers, labels, surface, under };
             m.on("click", () => setSelected(null));
+            m.on("zoomend", () => setZoom(m.getZoom()));
+            setZoom(m.getZoom());
             setReady(true);
         });
         return () => {
@@ -119,47 +169,76 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
         }
     }, [layer, ready]);
 
-    // 地点标签（地区常显，地标放大后显示）
+    /** 当前缩放相对整图视角的倍率（对应游戏的 ZoomScale）。 */
+    const scale = useCallback(() => {
+        const c = lf.current;
+        if (!c) return 1;
+        return 2 ** (c.map.getZoom() - c.map.getBoundsZoom(c.bounds));
+    }, []);
+
+    // 地点名称：按游戏的远 / 近 / 很近三级显示
     useEffect(() => {
         const c = lf.current;
         if (!c || !ready) return;
-        const { L, map: m, labels } = c;
-        const draw = () => {
-            labels.clearLayers();
-            const z = m.getZoom();
-            for (const l of points.labels) {
-                if (!l.main && z < 2.5) continue;
-                const text = data.labels[l.k]?.text ?? l.k;
-                L.marker(toLatLng(l), {
-                    interactive: false, keyboard: false,
-                    icon: L.divIcon({ className: "", iconSize: [0, 0], html: `<div class="ar-map-label ${l.main ? "ar-map-label--main" : "ar-map-label--sub"}">${text.replace(/</g, "&lt;")}</div>` }),
-                }).addTo(labels);
-            }
-        };
-        draw();
-        m.on("zoomend", draw);
-        return () => { m.off("zoomend", draw); };
-    }, [ready, points.labels, data.labels]);
+        const { L, labels } = c;
+        labels.clearLayers();
+        const s = scale();
+        const cur = layer === "under" ? 1 : 0;
+        for (const l of points.labels) {
+            const op = labelOpacity(l.zl, s) * (1 - Math.abs(cur - l.layer));
+            if (op < 0.05) continue;
+            const text = data.labels[l.k]?.text ?? l.k;
+            L.marker(toLatLng(l), {
+                interactive: false, keyboard: false, opacity: op,
+                icon: L.divIcon({ className: "", iconSize: [0, 0], html: `<div class="ar-map-label">${esc(text)}</div>` }),
+            }).addTo(labels);
+        }
+    }, [ready, zoom, layer, points.labels, data.labels, scale]);
 
-    // 标记
+    // 标记：缩小时同类点位合并
     const visible = useMemo(() => points.points.filter((p) =>
         focusArc ? pointArcs(p, items).includes(focusArc) : enabled.has(p.i)), [points.points, enabled, focusArc, items]);
     useEffect(() => {
         const c = lf.current;
         if (!c || !ready) return;
-        const { L, markers } = c;
+        const { L, map: m, markers } = c;
         markers.clearLayers();
+        const z = m.getZoom();
+        type Cl = { p: MapPoint; x: number; y: number; members: MapPoint[] };
+        const byItem = new Map<string, Cl[]>();
         for (const p of visible) {
-            const item = items[p.i];
-            const mk = L.marker(toLatLng(p), {
-                icon: L.divIcon({ className: "", iconSize: [26, 26], iconAnchor: [13, 13], html: markerHtml(item, p) }),
-                title: item?.name?.text ?? p.i,
-                riseOnHover: true,
-            });
-            mk.on("click", (e) => { L.DomEvent.stopPropagation(e); setSelected(p); });
-            mk.addTo(markers);
+            const pt = m.project(toLatLng(p), z);
+            const key = p.i + (p.cn ? "#cn" : "");
+            const list = byItem.get(key) ?? [];
+            const hit = list.find((k) => Math.abs(k.x - pt.x) < CLUSTER_PX && Math.abs(k.y - pt.y) < CLUSTER_PX);
+            if (hit) hit.members.push(p);
+            else list.push({ p, x: pt.x, y: pt.y, members: [p] });
+            byItem.set(key, list);
         }
-    }, [visible, ready, items]);
+        for (const list of byItem.values()) {
+            for (const k of list) {
+                const n = k.members.length;
+                const item = items[k.p.i];
+                const name = item?.name?.text ?? k.p.i;
+                const pos: [number, number] = n > 1
+                    ? [k.members.reduce((a, q) => a + toLatLng(q)[0], 0) / n, k.members.reduce((a, q) => a + toLatLng(q)[1], 0) / n]
+                    : toLatLng(k.p);
+                const kind = markerKind(item);
+                const size: [number, number] = kind === "dot" ? [12, 12] : [24, 24];
+                const mk = L.marker(pos, {
+                    icon: L.divIcon({ className: "", iconSize: size, iconAnchor: [size[0] / 2, size[1] / 2], html: markerHtml(item, Boolean(k.p.cn), n) }),
+                    title: n > 1 ? t("mapsPage.cluster", { count: n, name }) : name,
+                    riseOnHover: true,
+                });
+                mk.on("click", (e) => {
+                    L.DomEvent.stopPropagation(e);
+                    if (n > 1) m.setView(pos, Math.min(m.getMaxZoom(), z + 1.5));
+                    else setSelected(k.p);
+                });
+                mk.addTo(markers);
+            }
+        }
+    }, [visible, ready, items, zoom, t]);
 
     const toggle = (id: string) => {
         setFocusArc(null);
@@ -169,51 +248,64 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
     const shownItems = data.items.filter((i) => present[i.id] && (!q || (i.name?.text ?? i.id).toLowerCase().includes(q)));
     const sel = selected ? items[selected.i] : null;
     const selArcs = selected ? pointArcs(selected, items) : [];
+    const nearLabel = selected?.near ? points.labels[selected.near[0]] : undefined;
 
     return (
         <MainLayout>
             <div className="space-y-3 px-3 pb-3 sm:px-4">
-                <nav className="ar-map-tabs pt-2" aria-label={t("mapsPage.maps")}>
-                    {data.maps.map((m) => (
-                        <LocalizedLink key={m.slug} href={`/maps/${m.slug}`} className="ar-map-tab" aria-current={m.slug === map.slug ? "page" : undefined}>
-                            <LocalizedName value={m.name} fallback={m.slug} />
-                        </LocalizedLink>
-                    ))}
-                </nav>
+                <Tabs
+                    scrollable
+                    className="pt-2"
+                    aria-label={t("mapsPage.maps")}
+                    value={map.slug}
+                    onValueChange={(slug) => router.push(localizePathForBrowser(`/maps/${slug}`))}
+                    items={data.maps.map((m) => ({ value: m.slug, label: <LocalizedName value={m.name} fallback={m.slug} /> }))}
+                />
                 <div className="ar-map-shell">
                     <div ref={host} className="h-full" />
+
+                    {/* 缩放按钮与署名 */}
+                    <div className="ar-map-corner">
+                        <div className="flex flex-col gap-2">
+                            <IconButton icon={mdAdd} label={t("mapsPage.zoomIn")} variant="filled" size="s" tooltip={false} onClick={() => lf.current?.map.zoomIn()} />
+                            <IconButton icon={mdRemove} label={t("mapsPage.zoomOut")} variant="filled" size="s" tooltip={false} onClick={() => lf.current?.map.zoomOut()} />
+                        </div>
+                        <p className="ar-map-credit">{t("mapsPage.credit")}</p>
+                    </div>
+
                     <div className="ar-map-overlay">
-                        {/* 左侧：标记提示框（WBP_MapMarkerTooltip） */}
+                        {/* 左：标记提示框（WBP_MapMarkerTooltip） */}
                         {selected && sel ? (
-                            <div className="ar-map-tip self-start">
+                            <div className="ar-map-tip" role="dialog" aria-label={sel.name?.text ?? sel.id}>
                                 {selArcs.length === 1 && arcs[selArcs[0]]?.image && (
-                                    <img className="ar-map-tip__img" src={arcs[selArcs[0]]!.image!} alt="" />
+                                    <div className="ar-map-tip__img">
+                                        <img src={arcs[selArcs[0]]!.image!} alt="" />
+                                    </div>
                                 )}
                                 <div className="ar-map-tip__body">
                                     <div className="flex items-start gap-2">
-                                        <MaskIcon url={sel.icon} size={24} />
-                                        <h2 className="type-ar-h5 flex-1"><LocalizedName value={sel.name} fallback={sel.id} /></h2>
-                                        <button type="button" className="opacity-70 hover:opacity-100" onClick={() => setSelected(null)} aria-label={t("mapsPage.close")}>✕</button>
+                                        <h2 className="min-w-0 flex-1 type-ar-h5"><LocalizedName value={sel.name} fallback={sel.id} /></h2>
+                                        <IconButton icon={mdClose} label={t("mapsPage.close")} size="xs" tooltip={false} onClick={() => setSelected(null)} className="-mr-2 -mt-1" />
                                     </div>
-                                    {sel.site && <p className="mt-1 type-ar-caption opacity-60">{t("mapsPage.siteName")}</p>}
-                                    <dl>
-                                        {selected.near && points.labels[selected.near[0]] && (
+                                    {sel.site && <p className="type-ar-caption text-ar-fg-muted">{t("mapsPage.siteName")}</p>}
+                                    <dl className="ar-map-tip__rows">
+                                        {nearLabel && selected.near && (
                                             <>
-                                                <dt>📍</dt>
-                                                <dd>{t("mapsPage.near", { name: data.labels[points.labels[selected.near[0]].k]?.text ?? "", m: selected.near[1] })}</dd>
+                                                <dt>{t("mapsPage.nearLabel")}</dt>
+                                                <dd>{t("mapsPage.near", { name: data.labels[nearLabel.k]?.text ?? "", m: fmtInt(selected.near[1]) })}</dd>
                                             </>
                                         )}
-                                        <dt>Z</dt>
-                                        <dd>{t("mapsPage.height", { z: Math.round(selected.z) })}</dd>
+                                        <dt>{t("mapsPage.heightLabel")}</dt>
+                                        <dd className="type-ar-mono">{t("mapsPage.height", { z: fmtInt(selected.z) })}</dd>
                                         {selected.sp && selected.sp.length > 0 && (
                                             <>
                                                 <dt>{t("mapsPage.spawns")}</dt>
                                                 <dd className="space-y-1">
                                                     {selected.sp.map(([slug, a, b]) => (
-                                                        <LocalizedLink key={slug} href={`/arcs/${slug}`} className="flex items-center gap-1 font-bold underline-offset-2 hover:underline">
+                                                        <LocalizedLink key={slug} href={`/arcs/${slug}`} className="flex items-center gap-2 hover:underline">
                                                             <MaskIcon url={arcs[slug]?.icon} size={16} />
                                                             <LocalizedName value={arcs[slug]?.name} fallback={slug} />
-                                                            <span className="font-mono text-xs opacity-70">{a === b ? `×${a}` : `×${a}–${b}`}</span>
+                                                            <span className="type-ar-mono text-ar-fg-muted">{a === b ? `×${a}` : `×${a}–${b}`}</span>
                                                         </LocalizedLink>
                                                     ))}
                                                 </dd>
@@ -222,57 +314,69 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
                                         {!selected.sp && selArcs.length > 0 && (
                                             <>
                                                 <dt>ARC</dt>
-                                                <dd>
+                                                <dd className="flex flex-wrap gap-x-3">
                                                     {selArcs.map((slug) => (
-                                                        <LocalizedLink key={slug} href={`/arcs/${slug}`} className="mr-2 font-bold hover:underline">
+                                                        <LocalizedLink key={slug} href={`/arcs/${slug}`} className="hover:underline">
                                                             <LocalizedName value={arcs[slug]?.name} fallback={slug} />
                                                         </LocalizedLink>
                                                     ))}
                                                 </dd>
                                             </>
                                         )}
-                                        {selected.egt && (<><dt>{t("mapsPage.enemyGroup")}</dt><dd className="break-all font-mono text-xs">{selected.egt}</dd></>)}
-                                        {selected.q && (<><dt>{t("mapsPage.questCode")}</dt><dd className="font-mono text-xs">{selected.q}</dd></>)}
+                                        {selected.egt && (<><dt>{t("mapsPage.enemyGroup")}</dt><dd className="break-all type-ar-mono">{selected.egt}</dd></>)}
+                                        {selected.q && (<><dt>{t("mapsPage.questCode")}</dt><dd className="type-ar-mono">{selected.q}</dd></>)}
                                     </dl>
-                                    {sel.id.startsWith("arc_dyn_") && <p className="mt-3 type-ar-caption opacity-75">{t("mapsPage.runtime")}</p>}
-                                    {selected.cn && <p className="mt-3"><span className="ar-tag">{t("mapsPage.cnOnly")}</span></p>}
+                                    {sel.id.startsWith("arc_dyn_") && <p className="mt-2 type-ar-details text-ar-fg-muted">{t("mapsPage.runtime")}</p>}
+                                    {selected.cn && <div className="mt-3"><Chip>{t("mapsPage.cnOnly")}</Chip></div>}
                                 </div>
                             </div>
                         ) : <span />}
 
-                        {/* 右侧：图例（WBP_MapLegend） */}
+                        {/* 右：图例（WBP_MapLegend） */}
                         {legendOpen ? (
                             <aside className="ar-map-legend" aria-label={t("mapsPage.legend")}>
                                 <div className="ar-map-legend__head">
                                     <div className="ar-map-legend__line">
                                         <h1 className="type-ar-h5"><LocalizedName value={map.name} fallback={map.slug} /></h1>
-                                        <button type="button" className="ml-auto order-last opacity-70 hover:opacity-100" onClick={() => setLegendOpen(false)} aria-label={t("mapsPage.close")}>✕</button>
+                                        <IconButton icon={mdClose} label={t("mapsPage.close")} size="xs" tooltip={false} onClick={() => setLegendOpen(false)} className="order-last -mr-2" />
                                     </div>
-                                    <p className="mt-1 font-mono text-xs opacity-70">{t("mapsPage.points", { count: visible.length })} / {points.points.length}</p>
+                                    <p className="type-ar-mono text-ar-fg-muted">
+                                        {fmtInt(visible.length)} / {fmtInt(points.points.length)}
+                                    </p>
+                                </div>
+                                <div className="ar-map-legend__tools">
                                     {map.tilesUnder && (
-                                        <div className="mt-3 flex gap-2">
-                                            {(["surface", "under"] as const).map((l) => (
-                                                <button key={l} type="button" className="ar-map-tab" aria-current={layer === l ? "page" : undefined} onClick={() => setLayer(l)}>
-                                                    {(l === "surface" ? data.strings.surface : data.strings.underground)?.text ?? l}
-                                                </button>
-                                            ))}
-                                        </div>
+                                        <SegmentedButton
+                                            aria-label={t("mapsPage.layer")}
+                                            value={layer}
+                                            onValueChange={setLayer}
+                                            density={-1}
+                                            options={(["surface", "under"] as const).map((l) => ({
+                                                value: l,
+                                                label: (l === "surface" ? data.strings.surface : data.strings.underground)?.text ?? l,
+                                            }))}
+                                        />
                                     )}
                                     {focusArc && (
-                                        <button type="button" className="ar-tag mt-3 gap-1" onClick={() => setFocusArc(null)}>
-                                            <LocalizedName value={arcs[focusArc]?.name} fallback={focusArc} /> ✕
-                                        </button>
+                                        <div>
+                                            <Chip variant="input" selected onRemove={() => setFocusArc(null)} removeLabel={t("mapsPage.close")}>
+                                                <LocalizedName value={arcs[focusArc]?.name} fallback={focusArc} />
+                                            </Chip>
+                                        </div>
                                     )}
-                                    <input
-                                        type="search"
+                                    <TextField
+                                        variant="outlined"
+                                        icon={mdSearch}
                                         value={query}
-                                        onChange={(e) => setQuery(e.target.value)}
+                                        onValueChange={setQuery}
+                                        clearable
+                                        clearLabel={t("mapsPage.close")}
                                         placeholder={t("mapsPage.search")}
-                                        className="mt-3 w-full rounded-ar-sm border border-[color-mix(in_srgb,var(--ar-primary)_30%,transparent)] bg-transparent px-2 py-1 text-sm"
+                                        aria-label={t("mapsPage.search")}
                                     />
-                                    <div className="mt-2 flex gap-3 text-xs">
-                                        <button type="button" className="underline-offset-2 hover:underline" onClick={() => { setFocusArc(null); setEnabled(new Set(Object.keys(present))); }}>{t("mapsPage.showAll")}</button>
-                                        <button type="button" className="underline-offset-2 hover:underline" onClick={() => { setFocusArc(null); setEnabled(new Set(defaults)); }}>{t("mapsPage.hideDefault")}</button>
+                                    <div className="flex flex-wrap gap-2">
+                                        <Button variant="text" size="xs" onClick={() => { setFocusArc(null); setEnabled(new Set(Object.keys(present))); }}>{t("mapsPage.showAll")}</Button>
+                                        <Button variant="text" size="xs" onClick={() => { setFocusArc(null); setEnabled(new Set(defaults)); }}>{t("mapsPage.hideDefault")}</Button>
                                     </div>
                                 </div>
                                 <div className="ar-map-legend__scroll">
@@ -280,24 +384,29 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
                                         const its = shownItems.filter((i) => i.g === g.id);
                                         if (!its.length) return null;
                                         return (
-                                            <div key={g.id} className="ar-map-legend__group">
-                                                <h2 className="mb-1 type-ar-h6 opacity-70"><LocalizedName value={g.name} fallback={g.id} /></h2>
+                                            <section key={g.id} className="ar-map-legend__group">
+                                                <h2 className="type-ar-h6 text-ar-fg-muted"><LocalizedName value={g.name} fallback={g.id} /></h2>
                                                 {its.map((i) => (
-                                                    <button key={i.id} type="button" className="ar-map-legend__entry" aria-pressed={!focusArc && enabled.has(i.id)} onClick={() => toggle(i.id)}
-                                                        title={i.site ? t("mapsPage.siteName") : undefined}>
+                                                    <button key={i.id} type="button" className="ar-map-legend__entry" aria-pressed={!focusArc && enabled.has(i.id)} onClick={() => toggle(i.id)}>
                                                         {i.icon ? <MaskIcon url={i.icon} size={24} /> : <span className="inline-block size-6" />}
-                                                        <span className="min-w-0 truncate"><LocalizedName value={i.name} fallback={i.id} /></span>
-                                                        <span className="count">{present[i.id]}</span>
+                                                        <span className="min-w-0 flex-1 truncate">
+                                                            <LocalizedName value={i.name} fallback={i.id} />
+                                                            {i.site && <span className="sr-only"> · {t("mapsPage.siteName")}</span>}
+                                                        </span>
+                                                        <span className="type-ar-mono text-ar-fg-muted">{fmtInt(present[i.id])}</span>
                                                     </button>
                                                 ))}
-                                            </div>
+                                            </section>
                                         );
                                     })}
-                                    <p className="mt-4 type-ar-caption opacity-60">{t("mapsPage.dataNote")}</p>
+                                    <p className="type-ar-details text-ar-fg-muted">{t("mapsPage.defaultNote")}</p>
+                                    <p className="type-ar-details text-ar-fg-muted">{t("mapsPage.dataNote")}</p>
                                 </div>
                             </aside>
                         ) : (
-                            <button type="button" className="ar-map-tab self-start" onClick={() => setLegendOpen(true)}>{t("mapsPage.legend")}</button>
+                            <div className="self-start">
+                                <IconButton icon={mdLayers} label={t("mapsPage.openLegend")} variant="filled" tooltip={false} onClick={() => setLegendOpen(true)} />
+                            </div>
                         )}
                     </div>
                 </div>
