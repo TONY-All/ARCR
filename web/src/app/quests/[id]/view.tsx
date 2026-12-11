@@ -3,7 +3,7 @@
 import React, { useEffect } from "react";
 import LocalizedLink from "@/components/LocalizedLink";
 import MainLayout from "@/components/MainLayout";
-import { Icon, PageContainer, PageHeader, cn } from "@/components/md3";
+import { Icon, PageContainer, cn } from "@/components/md3";
 import { mdChevronLeft, mdChevronRight } from "@/components/md3/icons";
 import { useBreadcrumb } from "@/contexts/BreadcrumbContext";
 import { useI18n } from "@/contexts/I18nContext";
@@ -152,25 +152,32 @@ export default function QuestDetailView({ quest, strings, refs, tooltipItems, si
         <MainLayout>
             <ItemTooltipLayer items={tooltipItems} />
             <PageContainer>
-                {/* WBP_TopBarTitle: back · divider · "Quests" — source; prev / next on the right */}
-                <PageHeader
-                    backHref="/quests"
-                    title={strings.quests}
-                    eyebrow={source ? (typeof source === "string" ? source : <LocalizedName value={source} />) : undefined}
-                    actions={
-                        <span className="flex gap-1">
-                            {([[prev, mdChevronLeft, "quests.page.prev"], [next, mdChevronRight, "quests.page.next"]] as const).map(([link, icon, key]) =>
-                                link ? (
-                                    <LocalizedLink key={key} href={`/quests/${link.id}`} title={link.title?.text} aria-label={t(key)} className="ar-quest-step">
-                                        <Icon path={icon} size={24} />
-                                    </LocalizedLink>
-                                ) : (
-                                    <span key={key} className="ar-quest-step is-disabled" aria-hidden="true"><Icon path={icon} size={24} /></span>
-                                ),
-                            )}
-                        </span>
-                    }
-                />
+                <div className="mx-auto max-w-[1100px]">
+                {/* WBP_TopBarTitle: back (32 circle) · divider · "Quests" — source; prev / next on the right */}
+                <div className="ar-npc-topbar">
+                    <LocalizedLink href="/quests" aria-label={t("quests.page.back")} className="ar-npc-back">
+                        <Icon path={mdChevronLeft} size={22} />
+                    </LocalizedLink>
+                    <span className="ar-npc-topbar-sep" aria-hidden="true" />
+                    <span className="ar-npc-topbar-title">{strings.quests}</span>
+                    {source && (
+                        <>
+                            <span className="ar-npc-topbar-dash" aria-hidden="true" />
+                            <span className="ar-npc-topbar-title">{typeof source === "string" ? source : <LocalizedName value={source} />}</span>
+                        </>
+                    )}
+                    <span className="ml-auto flex gap-1">
+                        {([[prev, mdChevronLeft, "quests.page.prev"], [next, mdChevronRight, "quests.page.next"]] as const).map(([link, icon, key]) =>
+                            link ? (
+                                <LocalizedLink key={key} href={`/quests/${link.id}`} title={link.title?.text} aria-label={t(key)} className="ar-quest-step">
+                                    <Icon path={icon} size={24} />
+                                </LocalizedLink>
+                            ) : (
+                                <span key={key} className="ar-quest-step is-disabled" aria-hidden="true"><Icon path={icon} size={24} /></span>
+                            ),
+                        )}
+                    </span>
+                </div>
 
                 {/* WBP_EG_QuestDescription_Entrophy: left SizeBox 512 (padding right 50) · right SizeBox 468, aligned right */}
                 <div className="ar-quest-layout">
@@ -229,6 +236,7 @@ export default function QuestDetailView({ quest, strings, refs, tooltipItems, si
                 </div>
 
                 <p className="mt-8 type-ar-caption text-ar-fg-subtle">{t("quests.page.sources", { version: dataVersion })}</p>
+                </div>
             </PageContainer>
         </MainLayout>
     );

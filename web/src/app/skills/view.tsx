@@ -92,7 +92,7 @@ export default function SkillTreeView({ trees, strings, dataVersion }: SkillPage
     return (
         <MainLayout>
             <PageContainer>
-                <div className="space-y-6">
+                <div className="mx-auto max-w-[1600px] space-y-6">
                     <PageHeader
                         title={strings.title || t("navigation.items.skills.label")}
                         description={t("skills.subtitle")}

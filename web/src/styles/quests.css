@@ -6,7 +6,36 @@
 /* ── Quest list: database template; entries after WBP_EG_Quest_RecordsEntryPreviewWidget ──
    SizeBox 288 × 288; HoverBorder (padding 12); image RoundedBoxTextured filling a 16-padded
    overlay; Title H6 bottom-aligned, padding 20 / 10. */
-.ar-quest-tab { display: inline-flex; align-items: center; gap: 8px; }
+/* Section tabs: the game's WBP_TabList pill (selected = 2 px Primary outline, unselected dimmed) */
+.ar-quest-tools { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
+.ar-quest-tabs { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.ar-quest-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 9999px;
+    color: rgb(249 238 223 / 0.6);
+    font-weight: 700;
+    transition: color 120ms ease-out;
+}
+.ar-quest-tab:hover { color: #F9EEDF; }
+.ar-quest-tab[aria-selected="true"] { color: #F9EEDF; box-shadow: inset 0 0 0 2px #F9EEDF; }
+.ar-quest-tab:focus-visible { outline: 2px solid #F9EEDF; outline-offset: 2px; }
+.ar-quest-field {
+    width: 280px;
+    max-width: 100%;
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 9999px;
+    background: rgb(249 238 223 / 0.06);
+    box-shadow: inset 0 0 0 1px rgb(164 165 170 / 0.4);
+    color: #F9EEDF;
+    outline: none;
+}
+.ar-quest-field::placeholder { color: #A4A5AA; }
+.ar-quest-field:focus-visible { box-shadow: inset 0 0 0 2px #F9EEDF; }
 .ar-quest-records {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(calc(256px * var(--ar-scale)), 1fr));

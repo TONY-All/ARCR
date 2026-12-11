@@ -56,14 +56,15 @@ export default function QuestsListView({
     return (
         <MainLayout>
             <PageContainer>
+                <div className="mx-auto max-w-[1440px] space-y-6">
                 <PageHeader
                     eyebrow={`${shown.length} / ${Object.keys(cards).length}`}
                     title={t("navigation.items.quests.label")}
                     description={t("quests.list.subtitle", { count: Object.keys(cards).length })}
                 />
                 {/* Database template: section tabs (the NPC quick-navigation order: traders, then the other quest kinds) + search */}
-                <div className="ar-db-tools">
-                    <div className="ar-tabs" role="tablist" aria-label={t("quests.list.sections")}>
+                <div className="ar-quest-tools">
+                    <div className="ar-quest-tabs" role="tablist" aria-label={t("quests.list.sections")}>
                         {sections.map((s) => {
                             const key = sectionKey(s);
                             const owner = s.owner ? owners[s.owner] : undefined;
@@ -77,7 +78,7 @@ export default function QuestsListView({
                                         setActive(key);
                                         setQuery("");
                                     }}
-                                    className="ar-tab ar-quest-tab"
+                                    className="ar-quest-tab"
                                 >
                                     {owner?.portrait && <span className="ar-npc-portrait size-6"><img src={owner.portrait.url} alt="" /></span>}
                                     {label(s)}
@@ -85,9 +86,9 @@ export default function QuestsListView({
                             );
                         })}
                     </div>
-                    <div className="ar-db-tools__search">
+                    <div>
                         <input
-                            className="ar-field"
+                            className="ar-quest-field"
                             type="search"
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
@@ -122,6 +123,7 @@ export default function QuestsListView({
                         })}
                     </ul>
                 )}
+                </div>
             </PageContainer>
         </MainLayout>
     );
