@@ -955,6 +955,8 @@ const jaJP = {
         back: "図鑑に戻る",
         openMap: "マップで見る",
         noParts: "このバージョンには部位体力データがありません。",
+        heightValue: "高さ {h} m",
+        mapsShort: "{count} 枚",
     },
     mapsPage: {
         intro: "7 マップの 2D ポイント：脱出地点、コンテナ、ARC スポナー、マップイベント、インタラクト。",

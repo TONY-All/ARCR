@@ -955,6 +955,8 @@ const enUS = {
         back: "Back to bestiary",
         openMap: "View on map",
         noParts: "This variant has no part health data.",
+        heightValue: "{h} m tall",
+        mapsShort: "{count}",
     },
     mapsPage: {
         intro: "2D points for seven maps: extractions, containers, ARC spawners, map events and interactables.",

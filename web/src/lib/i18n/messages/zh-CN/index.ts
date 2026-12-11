@@ -955,6 +955,8 @@ const zhCN = {
         back: "返回图鉴",
         openMap: "在地图上查看",
         noParts: "这个版本没有部位生命值数据。",
+        heightValue: "高 {h} 米",
+        mapsShort: "{count} 张",
     },
     mapsPage: {
         intro: "七张地图的 2D 点位：撤离点、容器、ARC 刷怪器、地图事件与可交互物体。",
