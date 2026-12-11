@@ -130,7 +130,8 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
             if (disposed || !host.current) return;
             const bounds = L.latLngBounds([-SIZE, 0], [0, SIZE]);
             const m = L.map(host.current, {
-                crs: L.CRS.Simple, minZoom: 0, maxZoom: 6, zoomSnap: 0.25, zoomDelta: 0.5,
+                // 无级缩放：不吸附到整数档，滚轮按滚动量连续缩放；地名和合并阈值都按连续倍率算
+                crs: L.CRS.Simple, minZoom: 0, maxZoom: 6, zoomSnap: 0, zoomDelta: 0.5, wheelPxPerZoomLevel: 120, wheelDebounceTime: 20,
                 maxBounds: bounds.pad(0.25), attributionControl: false, zoomControl: false,
             });
             created = m;
@@ -176,24 +177,33 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
         return 2 ** (c.map.getZoom() - c.map.getBoundsZoom(c.bounds));
     }, []);
 
-    // 地点名称：按游戏的远 / 近 / 很近三级显示
+    // 地点名称：按游戏的远 / 近 / 很近三级显示。标记只建一次，缩放过程中（zoom 事件，每一帧）只改透明度，
+    // 与游戏 UpdateVisibility 每帧按 CurrentMapScale 平滑过渡一致
     useEffect(() => {
         const c = lf.current;
         if (!c || !ready) return;
-        const { L, labels } = c;
+        const { L, map: m, labels } = c;
         labels.clearLayers();
-        const s = scale();
         const cur = layer === "under" ? 1 : 0;
-        for (const l of points.labels) {
-            const op = labelOpacity(l.zl, s) * (1 - Math.abs(cur - l.layer));
-            if (op < 0.05) continue;
+        const built = points.labels.map((l) => {
             const text = data.labels[l.k]?.text ?? l.k;
-            L.marker(toLatLng(l), {
-                interactive: false, keyboard: false, opacity: op,
+            const mk = L.marker(toLatLng(l), {
+                interactive: false, keyboard: false, opacity: 0,
                 icon: L.divIcon({ className: "", iconSize: [0, 0], html: `<div class="ar-map-label">${esc(text)}</div>` }),
             }).addTo(labels);
-        }
-    }, [ready, zoom, layer, points.labels, data.labels, scale]);
+            return { l, mk };
+        });
+        const apply = () => {
+            const s = scale();
+            for (const { l, mk } of built) {
+                const op = labelOpacity(l.zl, s) * (1 - Math.abs(cur - l.layer));
+                mk.setOpacity(op < 0.05 ? 0 : op);
+            }
+        };
+        apply();
+        m.on("zoom", apply);
+        return () => { m.off("zoom", apply); };
+    }, [ready, layer, points.labels, data.labels, scale]);
 
     // 标记：缩小时同类点位合并
     const visible = useMemo(() => points.points.filter((p) =>
