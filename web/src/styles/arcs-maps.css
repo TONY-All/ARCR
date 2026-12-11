@@ -11,7 +11,8 @@
                      地图名 H5 + 横线；条目 24 图标 + 8 + BodyEmphasis，行距 8。
    - .ar-map-tip     WBP_MapMarkerTooltip：Secondary 圆角盒；配图 300×150；内容内边距 24；标题 H5。
    - .ar-map-label   WBP_POIMapMarker.TitleBox：Secondary × Backplate 直角底 + BodyEmphasis，内边距 4/2。
-   - .ar-map-marker  WBP_WorldActivityMapMarker（24 图标，无底）、WBP_ExtractionPointMapMarker（高 24，
+   - .ar-map-marker  普通点位按用户要求加底板，取 WBP_EntranceMarker 的 Primary 圆角底 + 20 Secondary 图标；
+                     WBP_ExtractionPointMapMarker（高 24，
                      Secondary 背板 + Primary 图标底）、WBP_EntranceMarker（圆角底 + 20 Secondary 图标）。
    页面上的块只用角色色（--ar-c-*）；地图画面内的标记、地名、遮罩压在游戏底图上，与站点主题无关，
    按局内 HUD 规则（README 16）用固定色，和 design-system 的 .ar-place 一样两种主题一致。 */
@@ -369,10 +370,25 @@
     color: var(--ar-primary);
     cursor: pointer;
 }
+/* 普通点位与 ARC：照 WBP_EntranceMarker / WBP_MetroEntranceMarker——Primary 圆角底板 + 20 的 Secondary 图标，
+   在底图上一眼能找到；外加 1px 深色描边和投影，压在亮色地表上也不糊。ARC 图标用 Negative 红区分，国服独有用 Complementary。 */
+.ar-map-marker--icon,
+.ar-map-marker--arc {
+    border-radius: var(--ar-radius-sm);
+    background: var(--ar-primary);
+    color: var(--ar-secondary);
+    box-shadow: 0 0 0 1px rgb(9 12 25 / 0.85), 0 1px 3px rgb(0 0 0 / 0.6);
+    transition: transform var(--ar-dur-micro);
+}
 .ar-map-marker--icon .ar-mask,
-.ar-map-marker--arc .ar-mask { filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
+.ar-map-marker--arc .ar-mask { --ar-mask-size: 20px; }
 .ar-map-marker--arc { color: var(--ar-negative); }
-.ar-map-marker.is-cn { color: var(--ar-complementary); }
+.ar-map-marker--icon.is-cn,
+.ar-map-marker--arc.is-cn { color: var(--ar-secondary); background: var(--ar-complementary); }
+.ar-map-marker--icon:hover,
+.ar-map-marker--arc:hover,
+.ar-map-marker--entrance:hover,
+.ar-map-marker--ex:hover { transform: scale(1.15); }
 .ar-map-marker--ex {
     border-radius: var(--ar-radius-sm);
     background: rgb(9 12 25 / 0.6);
