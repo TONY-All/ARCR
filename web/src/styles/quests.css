@@ -325,3 +325,18 @@
     -webkit-mask: var(--ar-mask) center / contain no-repeat;
     mask: var(--ar-mask) center / contain no-repeat;
 }
+
+/* WBP_EG_SkillTreeMapScreen info sections: Subheader2 header + H3 number, centred */
+.ar-skill-info {
+    position: absolute;
+    z-index: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: #F9EEDF;
+    text-align: center;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+.ar-skill-info-head { font: 700 calc(20 / 1660 * 100cqw) / 1.2 var(--ar-font-heading, inherit); color: #A4A5AA; }
+.ar-skill-info-num { font: 700 calc(40 / 1660 * 100cqw) / 1.1 var(--ar-font-heading, inherit); font-variant-numeric: tabular-nums; }

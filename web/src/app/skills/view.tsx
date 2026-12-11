@@ -5,17 +5,16 @@ import MainLayout from "@/components/MainLayout";
 import { PageContainer, PageHeader, cn } from "@/components/md3";
 import { useI18n } from "@/contexts/I18nContext";
 import type { SkillNode, SkillPageData, SkillTree } from "@/lib/data/quests";
-import { NAV_GROUP_LABEL_KEYS, findNavInfo } from "@/lib/navigation";
 
 import { LocalizedName, MaskIcon, UI_ICON } from "../traders/shared";
-
-const GROUP_LABEL_KEY: string | undefined = NAV_GROUP_LABEL_KEYS[findNavInfo("/skills")?.group.href ?? ""];
 
 /* Map space = the game's MapCanvas, origin at its centre (nodes anchored at 0.5, 0.5).
    Bounds cover every node of the three trees plus the large node radius. */
 const VIEW = { x: -820, y: -460, w: 1660, h: 800 };
 const SECONDARY_DARK = "#606676";   // EUIColorState 17: unavailable connections and nodes
-const LINK_WIDTH = 3;               // SkillTreeMapWidgetUtils::GetConnectionThickness(false)
+const LINK_WIDTH = 3;
+/** Centre of each info section in canvas space: slot padding / 2 from the canvas centre. */
+const INFO_OFFSET: Record<string, [number, number]> = { Conditioning: [-125, 165], Mobility: [0, 20], Survival: [140, 165] };               // SkillTreeMapWidgetUtils::GetConnectionThickness(false)
 
 /** Hermite (Slate DrawSpline: start, start dir, end, end dir) → cubic Bézier. */
 function hermite(p0: [number, number], t0: [number, number], p1: [number, number], t1: [number, number]): string {
@@ -93,23 +92,11 @@ export default function SkillTreeView({ trees, strings, dataVersion }: SkillPage
     return (
         <MainLayout>
             <PageContainer>
-                <div className="mx-auto max-w-[1600px] space-y-6">
+                <div className="space-y-6">
                     <PageHeader
-                        eyebrow={GROUP_LABEL_KEY ? t(GROUP_LABEL_KEY) : undefined}
                         title={strings.title || t("navigation.items.skills.label")}
                         description={t("skills.subtitle")}
                     />
-
-                    {/* Category info sections (WBP_EG_SkillTreeMapScreen: header Subheader2 + number H3) */}
-                    <ul className="grid grid-cols-3 gap-3">
-                        {trees.map((tr) => (
-                            <li key={tr.category} className="ar-skill-cat" style={{ ["--ar-skill-color" as string]: tr.color }}>
-                                <span className="type-ar-h6">{tr.name}</span>
-                                <span className="type-ar-h3 font-mono">{tr.nodes.length}</span>
-                                <span className="type-ar-caption text-ar-fg-muted">{t("skills.cat", { nodes: tr.nodes.length, points: totals[tr.category] })}</span>
-                            </li>
-                        ))}
-                    </ul>
 
                     <div className="ar-skill-map-scroll">
                         <div className="ar-skill-map" style={{ aspectRatio: `${VIEW.w} / ${VIEW.h}` }}>
@@ -135,6 +122,18 @@ export default function SkillTreeView({ trees, strings, dataVersion }: SkillPage
                                     </g>
                                 ))}
                             </svg>
+                            {/* Category info sections of WBP_EG_SkillTreeMapScreen, centred on the canvas and offset by their
+                                slot padding: Conditioning (T330 R250), Mobility (T40), Survival (L280 T330). Subheader2 header + H3 number;
+                                the game's number is the points spent, the site shows 0 / the tree's total levels. */}
+                            {trees.map((tr) => {
+                                const off = INFO_OFFSET[tr.category] ?? [0, 0];
+                                return (
+                                    <div key={tr.category} className="ar-skill-info" style={{ left: pct(off[0], VIEW.x, VIEW.w), top: pct(off[1], VIEW.y, VIEW.h) }}>
+                                        <span className="ar-skill-info-head">{tr.name}</span>
+                                        <span className="ar-skill-info-num">0/{totals[tr.category]}</span>
+                                    </div>
+                                );
+                            })}
                             {trees.map((tr) =>
                                 tr.nodes.map((n) => (
                                     <NodeButton key={n.id} tree={tr} node={n} active={sel.node.id === n.id} onSelect={() => setSel({ tree: tr, node: n })} />
