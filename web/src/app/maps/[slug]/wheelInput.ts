@@ -26,13 +26,38 @@ export function installWheelInput(m: Leaflet.Map, L: typeof Leaflet): () => void
     let lastT = -Infinity;
     let lastMouse = false;
 
+    // setZoom / setZoomAround({ animate: false }) 会走 _resetView → viewprereset，瓦片层收到后清空全部瓦片，
+    // 新一级没加载完之前就是空白。改用 Leaflet 自己捏合缩放用的 _move：只发 zoom / move，
+    // 瓦片层保留旧一级的瓦片拉伸显示，新一级加载好才替换；停下 150 ms 后再 _moveEnd 收尾。
+    type Internal = Leaflet.Map & {
+        _move(center: Leaflet.LatLng, zoom: number): Leaflet.Map;
+        _moveEnd(zoomChanged: boolean): Leaflet.Map;
+        _limitZoom(z: number): number;
+        _stop(): void;
+    };
+    const im = m as Internal;
+    let endTimer = 0;
+    let zoomChanged = false;
+    const zoomAround = (target: number, p: Leaflet.Point | null) => {
+        const z = im._limitZoom(target);
+        if (z === m.getZoom()) return;
+        const size = m.getSize();
+        const at = p ?? size.divideBy(2);
+        const ll = m.containerPointToLatLng(at);
+        const centerPx = m.project(ll, z).subtract(at.subtract(size.divideBy(2)));
+        im._stop();
+        im._move(m.unproject(centerPx, z), z);
+        zoomChanged = true;
+        window.clearTimeout(endTimer);
+        endTimer = window.setTimeout(() => { im._moveEnd(zoomChanged); zoomChanged = false; }, 150);
+    };
+
     const flush = () => {
         raf = 0;
         if (pendZoom) {
             const target = m.getZoom() + pendZoom;
             pendZoom = 0;
-            if (anchor) m.setZoomAround(anchor, target, { animate: false });
-            else m.setZoom(target, { animate: false });
+            zoomAround(target, anchor);
         }
         if (pendPan[0] || pendPan[1]) {
             m.panBy(L.point(pendPan[0], pendPan[1]), { animate: false });
@@ -101,6 +126,7 @@ export function installWheelInput(m: Leaflet.Map, L: typeof Leaflet): () => void
     el.addEventListener("gestureend", onGestureEnd);
     return () => {
         if (raf) cancelAnimationFrame(raf);
+        window.clearTimeout(endTimer);
         el.removeEventListener("wheel", onWheel);
         el.removeEventListener("gesturestart", onGestureStart);
         el.removeEventListener("gesturechange", onGestureChange);
