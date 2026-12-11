@@ -101,7 +101,9 @@ export interface MapsData {
     labels: Record<string, LocalizedText | null>;
     conds: Record<string, MapCondition>;
     /** 回合配置代号（游戏标签 RoundConfiguration.X）→ 游戏里的地图条件名；没有对应名称的为 null，Standard 由页面文案显示。 */
-    events: Record<string, { name: LocalizedText | null }>;
+    events: Record<string, { name: LocalizedText | null; image: ImageRef | null }>;
+    /** WBP_MapLegend.MapConditionIcon 默认图标 */
+    eventIcon: string | null;
     strings: Record<"surface" | "underground" | "mapCondition" | "world" | "notAvailable", LocalizedText | null>;
 }
 

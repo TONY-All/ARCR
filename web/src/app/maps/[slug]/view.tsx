@@ -5,8 +5,8 @@ import type * as Leaflet from "leaflet";
 import { useRouter, useSearchParams } from "next/navigation";
 import LocalizedLink from "@/components/LocalizedLink";
 import MainLayout from "@/components/MainLayout";
-import { Button, Chip, IconButton, SegmentedButton, Select, Tabs, TextField } from "@/components/md3";
-import { mdAdd, mdClose, mdLayers, mdRemove, mdSearch } from "@/components/md3/icons";
+import { Button, Chip, Icon, IconButton, SegmentedButton, Tabs, TextField } from "@/components/md3";
+import { mdAdd, mdCheck, mdClose, mdKeyboardArrowDown, mdLayers, mdRemove, mdSearch } from "@/components/md3/icons";
 import { useBreadcrumb } from "@/contexts/BreadcrumbContext";
 import { useI18n } from "@/contexts/I18nContext";
 import type { MapInfo, MapItem, MapPoint, MapPoints, MapsData } from "@/lib/data/arcs-maps";
@@ -102,12 +102,10 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
     const evOptions = useMemo(() => {
         const named = evCodes.filter((c) => c !== "Standard" && data.events?.[c]?.name).sort((a, b) => evName(a).localeCompare(evName(b)));
         const coded = evCodes.filter((c) => c !== "Standard" && !data.events?.[c]?.name).sort();
-        return [
-            { value: "Standard", label: t("mapsPage.eventStandard") },
-            ...named.map((c) => ({ value: c, label: evName(c), group: t("mapsPage.eventsNamed") })),
-            ...coded.map((c) => ({ value: c, label: c, group: t("mapsPage.eventsCoded") })),
-        ];
-    }, [evCodes, data.events, evName, t]);
+        return { named: ["Standard", ...named], coded };
+    }, [evCodes, data.events, evName]);
+    const [evOpen, setEvOpen] = useState(false);
+    const pickEvent = (c: string) => { setEvent(c); setSelected(null); setEvOpen(false); };
     const present = useMemo(() => {
         const c: Record<string, number> = {};
         for (const p of points.points) if (inEvent(p)) c[p.i] = (c[p.i] ?? 0) + 1;
@@ -405,6 +403,35 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
                                     <p className="type-ar-mono text-ar-fg-muted">
                                         {fmtInt(visible.length)} / {fmtInt(points.points.length)}
                                     </p>
+                                    {/* WBP_MapLegend.MapConditionSection：24 Primary 图标 + 8 + BodyEmphasis 条件名，紧跟地图名；这里可点开切换 */}
+                                    {evCodes.length > 0 && (
+                                        <div className="ar-map-cond">
+                                            <button type="button" className="ar-map-cond__current" aria-expanded={evOpen} aria-label={`${t("mapsPage.event")}：${evName(event)}`} onClick={() => setEvOpen((o) => !o)}>
+                                                {data.eventIcon ? <MaskIcon url={data.eventIcon} size={24} /> : null}
+                                                <span className="min-w-0 flex-1 truncate text-left">{evName(event)}</span>
+                                                <Icon path={mdKeyboardArrowDown} size={20} className={evOpen ? "rotate-180" : undefined} />
+                                            </button>
+                                            {evOpen && (
+                                                <div className="ar-map-cond__list" role="listbox" aria-label={t("mapsPage.event")}>
+                                                    {([["named", t("mapsPage.eventsNamed")], ["coded", t("mapsPage.eventsCoded")]] as const).map(([k, title]) => evOptions[k].length > 0 && (
+                                                        <div key={k} role="group" aria-label={title}>
+                                                            {k === "coded" && <p className="ar-map-cond__group type-ar-caption text-ar-fg-muted">{title}</p>}
+                                                            {evOptions[k].map((c) => {
+                                                                const img = data.events?.[c]?.image;
+                                                                return (
+                                                                    <button key={c} type="button" role="option" aria-selected={c === event} className="ar-map-cond__opt" onClick={() => pickEvent(c)}>
+                                                                        <span className="ar-map-cond__thumb">{img && <img src={img.url} alt="" loading="lazy" />}</span>
+                                                                        <span className="min-w-0 flex-1 truncate text-left">{evName(c)}</span>
+                                                                        {c === event && <Icon path={mdCheck} size={18} />}
+                                                                    </button>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
                                 </div>
                                 <div className="ar-map-legend__tools">
                                     {map.tilesUnder && (
@@ -425,14 +452,6 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
                                                 <LocalizedName value={arcs[focusArc]?.name} fallback={focusArc} />
                                             </Chip>
                                         </div>
-                                    )}
-                                    {evCodes.length > 0 && (
-                                        <Select
-                                            label={t("mapsPage.event")}
-                                            value={event}
-                                            onValueChange={(v) => { setEvent(v); setSelected(null); }}
-                                            options={evOptions}
-                                        />
                                     )}
                                     <TextField
                                         variant="outlined"

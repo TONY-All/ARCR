@@ -280,6 +280,65 @@
 }
 .ar-map-legend__line { display: flex; align-items: center; gap: 12px; }
 .ar-map-legend__line::after { content: ""; flex: 1; height: 1px; background: var(--ar-c-line); }
+/* WBP_MapLegend.MapConditionSection：表头里地图名下方，24 Primary 图标 + 右 8 + BodyEmphasis */
+.ar-map-cond { margin-top: 8px; }
+.ar-map-cond__current {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: calc(100% + 16px);
+    margin: 0 -8px;
+    padding: 4px 8px;
+    border-radius: var(--ar-radius-sm);
+    color: var(--ar-c-fg);
+    font-family: var(--ar-font-body);
+    font-size: var(--ar-text-body);
+    font-weight: 700; /* BodyEmphasis */
+    cursor: pointer;
+    transition: background-color var(--ar-dur-micro);
+}
+.ar-map-cond__current .ar-mask { color: var(--ar-primary); }
+.ar-map-cond__current:hover,
+.ar-map-cond__current[aria-expanded="true"] { background: var(--ar-c-layer-2); }
+.ar-map-cond__current:focus-visible,
+.ar-map-cond__opt:focus-visible { outline: 2px solid var(--ar-c-fg); outline-offset: -2px; }
+.ar-map-cond__list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: min(50vh, 420px);
+    margin: 8px -8px 0;
+    padding: 4px;
+    overflow-y: auto;
+    border-radius: var(--ar-radius-sm);
+    background: var(--ar-c-layer-1);
+}
+.ar-map-cond__group { padding: 8px 8px 4px; }
+.ar-map-cond__opt {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 36px;
+    padding: 4px 8px 4px 4px;
+    border-radius: var(--ar-radius-xs);
+    color: var(--ar-c-fg);
+    font-family: var(--ar-font-body);
+    font-size: var(--ar-text-details);
+    cursor: pointer;
+    text-align: left;
+}
+.ar-map-cond__opt:hover { background: var(--ar-c-layer-2); }
+.ar-map-cond__opt[aria-selected="true"] { background: var(--ar-primary); color: var(--ar-secondary); }
+.ar-map-cond__thumb {
+    flex: none;
+    width: 42px;
+    height: 28px;
+    overflow: hidden;
+    border-radius: var(--ar-radius-xs);
+    background: var(--ar-c-layer-2);
+}
+.ar-map-cond__thumb img { width: 100%; height: 100%; object-fit: cover; }
 .ar-map-legend__tools { display: flex; flex-direction: column; gap: 12px; padding: 16px 16px 0; }
 .ar-map-legend__scroll {
     display: flex;
