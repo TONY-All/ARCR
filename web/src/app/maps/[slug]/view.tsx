@@ -139,14 +139,27 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
             const m = L.map(host.current, {
                 // 无级缩放：不吸附到整数档，滚轮按滚动量连续缩放；地名和合并阈值都按连续倍率算
                 crs: L.CRS.Simple, minZoom: 0, maxZoom: 6, zoomSnap: 0, zoomDelta: 0.5, scrollWheelZoom: false,
-                maxBounds: bounds.pad(0.25), attributionControl: false, zoomControl: false,
+                // 不许拖出地图：边界就是地图本身，拖到边缘硬停（viscosity 1）
+                maxBounds: bounds, maxBoundsViscosity: 1, attributionControl: false, zoomControl: false,
             });
             created = m;
             const opts = { tileSize: 256, minZoom: 0, maxZoom: 6, maxNativeZoom: 4, noWrap: true, bounds };
             const surface = map.tiles ? L.tileLayer(map.tiles, opts).addTo(m) : undefined;
             const under = map.tilesUnder ? L.tileLayer(map.tilesUnder, { ...opts, opacity: 0.85 }) : undefined;
-            m.fitBounds(bounds);
-            // ?scale=2 打开时直接放大到游戏的第二档（倍率 = 相对整图视角），便于分享链接
+            // 最小缩放 = 地图正好铺满视口长边（cover）：缩到最小也不露出地图外的空白；窗口变化时重算
+            const coverZoom = () => {
+                const sz = m.getSize();
+                return Math.log2(Math.max(sz.x, sz.y, 1) / SIZE);
+            };
+            const applyMin = () => {
+                const z = coverZoom();
+                m.setMinZoom(z);
+                if (m.getZoom() < z) m.setZoom(z, { animate: false });
+            };
+            m.setView(bounds.getCenter(), coverZoom(), { animate: false });
+            applyMin();
+            m.on("resize", applyMin);
+            // ?scale=2 打开时直接放大到游戏的第二档（倍率 = 相对最小缩放），便于分享链接
             const s0 = Number(new URLSearchParams(window.location.search).get("scale"));
             if (s0 > 1 && s0 <= 16) m.setZoom(m.getZoom() + Math.log2(s0), { animate: false });
             const labels = L.layerGroup().addTo(m);
@@ -184,11 +197,11 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
         }
     }, [layer, ready]);
 
-    /** 当前缩放相对整图视角的倍率（对应游戏的 ZoomScale）。 */
+    /** 当前缩放相对最小缩放（地图铺满视口）的倍率，对应游戏的 ZoomScale（1 = 缩到最小）。 */
     const scale = useCallback(() => {
         const c = lf.current;
         if (!c) return 1;
-        return 2 ** (c.map.getZoom() - c.map.getBoundsZoom(c.bounds));
+        return 2 ** (c.map.getZoom() - c.map.getMinZoom());
     }, []);
 
     // 地点名称：按游戏的远 / 近 / 很近三级显示。标记只建一次，缩放过程中（zoom 事件，每一帧）只改透明度，

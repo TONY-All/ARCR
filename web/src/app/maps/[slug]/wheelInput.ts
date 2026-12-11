@@ -62,6 +62,9 @@ export function installWheelInput(m: Leaflet.Map, L: typeof Leaflet): () => void
         if (pendPan[0] || pendPan[1]) {
             m.panBy(L.point(pendPan[0], pendPan[1]), { animate: false });
             pendPan = [0, 0];
+            // 触控板平移不经过拖拽，maxBoundsViscosity 管不到，这里手动夹回地图范围内
+            const mb = m.options.maxBounds;
+            if (mb) m.panInsideBounds(mb, { animate: false });
         }
     };
     const schedule = () => { if (!raf) raf = requestAnimationFrame(flush); };
