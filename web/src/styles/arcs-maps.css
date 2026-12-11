@@ -19,59 +19,56 @@
 /* ---------- 图鉴分类页 ---------- */
 .ar-wb-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(calc(200px * var(--ar-scale)), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(calc(208px * var(--ar-scale)), 1fr));
     gap: calc(12px * var(--ar-scale));
 }
 
 .ar-wb-card {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    padding: calc(6px * var(--ar-scale));
+    display: block;
+    aspect-ratio: 336 / 528;
     border-radius: var(--ar-radius-md);
     background: var(--ar-c-layer-1);
     box-shadow: inset 0 0 0 1px var(--ar-c-line-faint);
     color: var(--ar-c-fg);
     isolation: isolate;
+    --wb-k: calc(0.62 * var(--ar-scale));
 }
 /* 图片自己带圆角，不用 overflow: hidden（会裁掉流光） */
 .ar-wb-card__img {
-    position: relative;
-    display: block;
-    aspect-ratio: 4 / 3;
+    position: absolute;
+    inset: calc(6px * var(--ar-scale));
     border-radius: var(--ar-radius-sm);
     background-color: var(--ar-c-layer-2);
     background-size: cover;
-    background-position: center 35%;
+    background-position: center;
 }
-.ar-wb-card__img--contain { background-size: 80% auto; background-repeat: no-repeat; background-position: center; }
-.ar-wb-card__flag { position: absolute; left: calc(6px * var(--ar-scale)); top: calc(6px * var(--ar-scale)); }
+.ar-wb-card__title .type-ar-h4 { font-size: var(--ar-text-h6); }
+.ar-wb-card__img--contain { background-size: 92% auto; background-repeat: no-repeat; background-position: center 70%; }
 .ar-wb-card__title {
+    position: absolute;
+    inset: calc(6px * var(--ar-scale)) calc(6px * var(--ar-scale)) auto;
+    height: calc(320px * var(--wb-k));
     display: flex;
-    align-items: center;
+    flex-direction: column;
     gap: calc(8px * var(--ar-scale));
-    min-height: calc(36px * var(--ar-scale));
-    padding: calc(8px * var(--ar-scale)) calc(6px * var(--ar-scale)) calc(4px * var(--ar-scale));
-    font-family: var(--ar-font-ui);
-    font-size: var(--ar-text-h6);
-    font-weight: 700;
-    line-height: var(--ar-lh-ui);
-    text-transform: uppercase;
+    padding: calc(40px * var(--wb-k)) calc(24px * var(--wb-k)) 0;
+    border-radius: var(--ar-radius-sm) var(--ar-radius-sm) 0 0;
+    background: linear-gradient(to bottom, rgb(var(--ar-c-bg-rgb) / var(--ar-op-backplate-emphasis)), rgb(var(--ar-c-bg-rgb) / 0));
+    overflow-wrap: anywhere;
 }
-.ar-wb-card__stats { display: flex; flex-direction: column; padding: 0 calc(6px * var(--ar-scale)) calc(2px * var(--ar-scale)); }
-.ar-wb-card__stats > div {
+.ar-wb-card__meta {
+    position: absolute;
+    left: calc(6px * var(--ar-scale));
+    right: calc(6px * var(--ar-scale));
+    bottom: calc(6px * var(--ar-scale));
     display: flex;
-    justify-content: space-between;
-    gap: calc(8px * var(--ar-scale));
-    padding: calc(4px * var(--ar-scale)) 0;
-    border-top: 1px solid var(--ar-c-line-faint);
-    font-family: var(--ar-font-body);
-    font-size: var(--ar-text-details);
-    line-height: 1.15;
+    flex-wrap: wrap;
+    gap: calc(4px * var(--ar-scale));
+    padding: calc(24px * var(--wb-k)) calc(24px * var(--wb-k)) calc(16px * var(--wb-k));
+    border-radius: 0 0 var(--ar-radius-sm) var(--ar-radius-sm);
+    background: linear-gradient(to top, rgb(var(--ar-c-bg-rgb) / var(--ar-op-backplate-emphasis)), rgb(var(--ar-c-bg-rgb) / 0));
 }
-.ar-wb-card__stats dt { color: var(--ar-c-fg-subtle); }
-.ar-wb-card__stats dd { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ---------- 图鉴条目页 ---------- */
 .ar-wb-screen {

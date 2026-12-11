@@ -13,11 +13,7 @@ import { LocalizedName, MaskIcon, fmtInt } from "./shared";
 
 const GROUP_LABEL_KEY: string | undefined = NAV_GROUP_LABEL_KEYS[findNavInfo("/arcs")?.group.href ?? ""];
 
-/**
- * 图鉴分类页。卡片取 WBP_WorldBookPreviewEntryWidget 的结构（Secondary 底 + 1px 边 + 配图 + 标题），
- * 按用户要求缩小（游戏 336 × 528 一屏只放 4 张）：配图 4:3，标题 H6，下面三行
- * WBP_InventoryTooltipStat 式数据行（Details，左名右值）。
- */
+/** 图鉴分类页：条目卡片 = WBP_WorldBookPreviewEntryWidget（336 × 528，可点击，悬停流光）。 */
 export default function ArcsListView({ data }: { data: ArcsData }) {
     const { t } = useI18n();
     return (
@@ -32,25 +28,22 @@ export default function ArcsListView({ data }: { data: ArcsData }) {
                 <ul className="ar-wb-grid">
                     {data.arcs.map((a) => {
                         const img = a.tile ?? a.image;
-                        const nMaps = Object.keys(a.maps).length;
                         return (
                             <li key={a.slug}>
                                 <LocalizedLink href={`/arcs/${a.slug}`} className="ar-wb-card ar-glow focus-ring">
                                     <span
                                         className={`ar-wb-card__img${a.tile ? "" : " ar-wb-card__img--contain"}`}
                                         style={img ? { backgroundImage: `url("${img.url}")` } : undefined}
-                                    >
-                                        {a.cnOnly && <span className="ar-wb-card__flag"><Chip>{t("arcsPage.cnOnly")}</Chip></span>}
-                                    </span>
+                                    />
                                     <span className="ar-wb-card__title">
                                         <MaskIcon url={a.icon?.url} size={20} />
-                                        <span className="min-w-0 truncate"><LocalizedName value={a.name} fallback={a.key} /></span>
+                                        <span className="type-ar-h4"><LocalizedName value={a.name} fallback={a.key} /></span>
                                     </span>
-                                    <dl className="ar-wb-card__stats">
-                                        <div><dt>{t("arcsPage.movement")}</dt><dd>{a.fly ? t("arcsPage.flying") : t("arcsPage.ground")}</dd></div>
-                                        <div><dt>{t("arcsPage.size")}</dt><dd>{a.heightM !== null ? t("arcsPage.heightValue", { h: a.heightM }) : "—"}</dd></div>
-                                        <div><dt>{t("arcsPage.maps")}</dt><dd>{nMaps ? t("arcsPage.mapsShort", { count: fmtInt(nMaps) }) : "—"}</dd></div>
-                                    </dl>
+                                    <span className="ar-wb-card__meta">
+                                        {a.cnOnly && <Chip>{t("arcsPage.cnOnly")}</Chip>}
+                                        <Chip>{a.fly ? t("arcsPage.flying") : t("arcsPage.ground")}</Chip>
+                                        {a.variants.length > 1 && <Chip>{t("arcsPage.variants")} ×{a.variants.length}</Chip>}
+                                    </span>
                                     <span className="ar-glow-fx" aria-hidden="true" />
                                 </LocalizedLink>
                             </li>
