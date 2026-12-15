@@ -17,9 +17,24 @@ export interface TraderImage {
     h: number;
 }
 
+/** 不在物品图鉴里的货架商品（头像、表情、外观等）：包体 UI 元数据的图标与品质 */
+export interface OfferArt {
+    iconUrl: string;
+    tier: number;
+}
+
+/** 「物品价值」价格（服务端 cost.itemScrapValue）：交出符合条件的物品，物品价值合计达到 value */
+export interface OfferValueCost {
+    value: number;
+    items: EntityRef[];
+    /** 按物品分类标签限定（name 为游戏显示名） */
+    tags: { tag: string; name: string | null }[];
+}
+
 export interface TraderPageOffer {
     offerId: string;
-    items: EntityRef[];
+    items: (EntityRef & { art?: OfferArt })[];
+    valueCost: OfferValueCost | null;
     price: EntityRef[];
     /** 限购：max 件；refreshS = 86400 为每日刷新，null 为总量限购 */
     limit: { max: number; refreshS: number | null } | null;
@@ -58,6 +73,8 @@ export interface TraderStrings {
     limitedStock: string;
     requiredResources: string;
     price: string;
+    requiredItemValue: string;
+    eligibleItems: string;
     dailyOffers: string;
     weeklyOffers: string;
     trade: string;
@@ -81,7 +98,7 @@ export const loadTraderPage = cache(async (locale: UiLocale): Promise<TraderPage
 export function offerRefIds(offers: TraderPageOffer[]): Set<string> {
     const ids = new Set<string>();
     for (const o of offers) {
-        [...o.items, ...o.price, ...o.requires].forEach((r) => ids.add(r.id));
+        [...o.items, ...o.price, ...o.requires, ...(o.valueCost?.items ?? [])].forEach((r) => ids.add(r.id));
     }
     return ids;
 }

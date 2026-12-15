@@ -8,7 +8,7 @@ import { mdChevronLeft, mdChevronRight } from "@/components/md3/icons";
 import { useBreadcrumb } from "@/contexts/BreadcrumbContext";
 import { useI18n } from "@/contexts/I18nContext";
 import type { CatalogEntry } from "@/lib/data/catalog";
-import type { TraderImage, TraderPageEntry, TraderPageOffer, TraderStrings } from "@/lib/data/traders";
+import type { OfferValueCost, TraderImage, TraderPageEntry, TraderPageOffer, TraderStrings } from "@/lib/data/traders";
 import type { EntityRef, LocalizedText } from "@/lib/data/types";
 import type { CatalogCategory, RarityTier } from "@/lib/sample-catalog";
 
@@ -66,12 +66,13 @@ function OfferTile({ offer, refs, expired, isNew = false }: { offer: TraderPageO
     const info = out ? refs[out.id] : undefined;
     const price = offer.price[0];
     const priceInfo = price ? refs[price.id] : undefined;
-    const tier = info?.tier ?? 0;
+    const value = offer.valueCost;
+    const tier = info?.tier ?? out?.art?.tier ?? 0;
+    const iconUrl = info?.iconUrl ?? out?.art?.iconUrl;
     return (
         <span className={cn("ar-offer-tile", `ar-offer-q${tier > 5 ? 5 : tier}`, info?.category === "blueprint" && "ar-offer-tile--grid", expired && "opacity-45")}>
-            {info?.category === "blueprint" && <span className="ar-item-tile-grid" aria-hidden="true" />}
-            {info?.iconUrl ? (
-                <img className="ar-offer-art" src={info.iconUrl} alt="" loading="lazy" decoding="async" draggable={false} />
+            {iconUrl ? (
+                <img className="ar-offer-art" src={iconUrl} alt="" loading="lazy" decoding="async" draggable={false} />
             ) : (
                 // Not in the item catalog (outfits, emotes…): the name stands in for the art.
                 <span className="ar-offer-art ar-offer-art--text">
@@ -95,6 +96,13 @@ function OfferTile({ offer, refs, expired, isNew = false }: { offer: TraderPageO
                 ) : out?.qty !== undefined && out.qty > 1 ? (
                     <span className="ar-offer-text">×{out.qty}</span>
                 ) : null}
+                {!price && value && (
+                    // Item-value price: WBP_PurchaseBase shows it as a WBP_CurrencyAmount, so the coin glyph.
+                    <span className="ar-offer-cost">
+                        <span className="ar-offer-cost-icon ar-offer-cost-icon--mask" style={{ ["--ar-mask" as string]: `url("${UI_ICON.coin}")` }} />
+                        <span className="ar-offer-text">{tileCost(value.value, locale)}</span>
+                    </span>
+                )}
                 {price && (
                     <span className="ar-offer-cost">
                         {price.id === COIN_ID ? (
@@ -139,6 +147,49 @@ function CostRow({ item, refs, times }: { item: EntityRef; refs: Record<string, 
                 <div className="flex items-center pb-2">{body}</div>
             )}
         </li>
+    );
+}
+
+/* ── WBP_PurchaseBase ItemValueSection: ItemValueHeader1 "Required Item Value" over
+      RequiredItemsValueWidget (WBP_CurrencyAmount), ItemValueHeader2 "Eligible Items" over
+      CostItemsEntryBox. Item value = the item's sell value in coins. ───────────────────── */
+
+function ValueCost({ cost, refs, strings, times }: { cost: OfferValueCost; refs: Record<string, OfferRefInfo>; strings: TraderStrings; times: number }) {
+    return (
+        <div className="pb-3">
+            <p className="ar-purchase-value">
+                <span>{strings.requiredItemValue}</span>
+                <span className="ar-purchase-value-amount">
+                    <MaskIcon src={UI_ICON.coin} size={20} />
+                    {formatNumber(cost.value * times)}
+                </span>
+            </p>
+            <p className="ar-purchase-head">{strings.eligibleItems}</p>
+            <div className="ar-purchase-divider" />
+            {cost.tags.length > 0 && (
+                <p className="ar-purchase-value-tags">
+                    {cost.tags.map((g) => <span key={g.tag}>{g.name ?? g.tag}</span>)}
+                </p>
+            )}
+            {cost.items.length > 0 && (
+                <ul className="ar-purchase-eligible">
+                    {cost.items.map((it) => {
+                        const info = refs[it.id];
+                        return (
+                            <li key={it.id}>
+                                <LocalizedLink href={`/items/${it.id}`} title={it.name?.text ?? undefined} aria-label={it.name?.text ?? `#${it.id}`} {...itemTooltipProps(Number(it.id))}>
+                                    {info ? (
+                                        <ItemTile entry={{ category: info.category, tier: info.tier, stackSize: 1, iconUrl: info.iconUrl, typeIconUrl: info.typeIconUrl }} bar={false} className="!size-12" />
+                                    ) : (
+                                        <span className="block size-12 rounded-[4px] bg-[#090C19]" />
+                                    )}
+                                </LocalizedLink>
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
+        </div>
     );
 }
 
@@ -251,12 +302,19 @@ function PurchasePreview({ offer, refs, entry, strings }: { offer: TraderPageOff
             <div className="ar-purchase-action">
                 {/* ItemAmountsSection: SecondaryPale, padding 0 24; header H6 (12 / 12), SecondaryLight divider (bottom 8), CostItems (bottom 12) */}
                 <div className="ar-purchase-section">
-                    <p className="ar-purchase-head">{coinOnly ? strings.price : strings.requiredResources}</p>
-                    <div className="ar-purchase-divider" />
+                    {/* An item-value price swaps ItemAmountsSection for ItemValueSection, which has its own headers. */}
+                    {!(offer.price.length === 0 && offer.valueCost) && (
+                        <>
+                            <p className="ar-purchase-head">{coinOnly ? strings.price : strings.requiredResources}</p>
+                            <div className="ar-purchase-divider" />
+                        </>
+                    )}
                     {offer.price.length > 0 ? (
                         <ul className="space-y-2 pb-3">
                             {offer.price.map((p) => <CostRow key={p.id} item={p} refs={refs} times={n} />)}
                         </ul>
+                    ) : offer.valueCost ? (
+                        <ValueCost cost={offer.valueCost} refs={refs} strings={strings} times={n} />
                     ) : (
                         <p className="pb-3 type-ar-details text-[#606676]">{t("traders.page.noPrice")}</p>
                     )}

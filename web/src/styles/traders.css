@@ -251,8 +251,13 @@
 .ar-offer-q3 { background-image: url("/assets/ui/tiles/offer-q3.png"); }
 .ar-offer-q4 { background-image: url("/assets/ui/tiles/offer-q4.png"); }
 .ar-offer-q5 { background-image: url("/assets/ui/tiles/offer-q5.png"); }
-.ar-offer-tile--grid { background-color: #0B2056; }
-.ar-offer-tile > .ar-item-tile-grid { inset: 0 0 25% 0; }
+/* Blueprints: ShowBackgroundGrid baked per quality (blueprint-blue well + grid in the tile's 152 × 96 UV). */
+.ar-offer-tile--grid { background-image: url("/assets/ui/tiles/offer-q0-grid.png"); }
+.ar-offer-tile--grid.ar-offer-q1 { background-image: url("/assets/ui/tiles/offer-q1-grid.png"); }
+.ar-offer-tile--grid.ar-offer-q2 { background-image: url("/assets/ui/tiles/offer-q2-grid.png"); }
+.ar-offer-tile--grid.ar-offer-q3 { background-image: url("/assets/ui/tiles/offer-q3-grid.png"); }
+.ar-offer-tile--grid.ar-offer-q4 { background-image: url("/assets/ui/tiles/offer-q4-grid.png"); }
+.ar-offer-tile--grid.ar-offer-q5 { background-image: url("/assets/ui/tiles/offer-q5-grid.png"); }
 /* Item art: the 72-high content area, art 72 high centred (as the inventory tile). */
 .ar-offer-art {
     position: absolute;
@@ -315,7 +320,6 @@
     box-shadow: inset 0 0 0 max(1px, calc(1px * var(--ar-scale))) #76787F;
 }
 [aria-pressed="true"] > .ar-offer-tile > .ar-offer-status { color: #090C19; }
-[aria-pressed="true"] > .ar-offer-tile > .ar-item-tile-grid { display: none; }
 
 .ar-offer-grid {            /* EmbarkTileView: entries 152 × 96, spacing 8 */
     display: grid;
@@ -430,3 +434,11 @@
     -webkit-mask: var(--ar-mask) center / contain no-repeat;
     mask: var(--ar-mask) center / contain no-repeat;
 }
+
+/* WBP_PurchaseBase ItemValueSection: ItemValueHeader1 (Secondary, centred) over the
+   WBP_CurrencyAmount; then ItemValueHeader2 "Eligible Items" and the eligible item tiles. */
+.ar-purchase-value { display: grid; justify-items: center; gap: calc(4px * var(--ar-scale)); padding: calc(12px * var(--ar-scale)) 0; color: #090C19; font-size: calc(17px * var(--ar-scale)); font-weight: 700; text-align: center; }
+.ar-purchase-value-amount { display: inline-flex; align-items: center; gap: calc(6px * var(--ar-scale)); font-size: calc(24px * var(--ar-scale)); font-variant-numeric: tabular-nums; }
+.ar-purchase-value-tags { display: flex; flex-wrap: wrap; gap: calc(6px * var(--ar-scale)); padding-bottom: calc(8px * var(--ar-scale)); }
+.ar-purchase-value-tags > span { padding: 0 calc(8px * var(--ar-scale)); border-radius: 999px; background: #090C19; color: #F9EEDF; font-size: calc(14px * var(--ar-scale)); line-height: 1.6; }
+.ar-purchase-eligible { display: flex; flex-wrap: wrap; gap: calc(6px * var(--ar-scale)); }
