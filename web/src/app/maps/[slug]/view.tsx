@@ -137,6 +137,10 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
 
     const host = useRef<HTMLDivElement>(null);
     const lf = useRef<LeafletState | null>(null);
+    /** 地名避让：当前地名（含屏幕尺寸）、当前图标位置与半径，declutter 在缩放/平移结束和重建后重排。 */
+    const labelRef = useRef<{ l: MapPoints["labels"][number]; mk: import("leaflet").Marker; el: HTMLElement | null; hidden: boolean }[]>([]);
+    const iconRef = useRef<{ ll: [number, number]; r: number }[]>([]);
+    const declutterRef = useRef<() => void>(() => {});
     const [ready, setReady] = useState(false);
     // ?debug=1：显示输入调试面板（采集滚轮 / 手势事件，用于触控板调优）
     const [debug, setDebug] = useState(false);
@@ -234,18 +238,57 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
                 interactive: false, keyboard: false, opacity: 0,
                 icon: L.divIcon({ className: "", iconSize: [0, 0], html: `<div class="ar-map-label">${esc(text)}</div>` }),
             }).addTo(labels);
-            return { l, mk };
+            return { l, mk, el: (mk.getElement()?.firstElementChild as HTMLElement | null) ?? null, hidden: false };
         });
+        labelRef.current = built;
+        const baseOp = (l: MapPoints["labels"][number], s: number) => labelOpacity(l.zl, s) * (1 - Math.abs(cur - l.layer));
         const apply = () => {
             const s = scale();
-            for (const { l, mk } of built) {
-                const op = labelOpacity(l.zl, s) * (1 - Math.abs(cur - l.layer));
-                mk.setOpacity(op < 0.05 ? 0 : op);
+            for (const b of built) {
+                const op = b.hidden ? 0 : baseOp(b.l, s);
+                b.mk.setOpacity(op < 0.05 ? 0 : op);
             }
         };
-        apply();
+        /* 碰撞避让（做法同 Mapbox/MapGenie 的文字碰撞）：按游戏层级排优先级——远景大区名先放，近 / 很近的
+           小地名后放；可见图标算障碍。每个地名先放在原位，不行就依次试图标上、下、右、左，
+           都和已放下的地名或图标重叠就隐藏。只在缩放 / 平移结束时重排，缩放过程中沿用上一次结果。 */
+        const PAD = 2;
+        const declutter = () => {
+            const s = scale();
+            const boxes: [number, number, number, number][] = [];
+            const hit = (b: [number, number, number, number]) => boxes.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+            for (const ic of iconRef.current) {
+                const pt = m.latLngToContainerPoint(ic.ll);
+                boxes.push([pt.x - ic.r, pt.y - ic.r, pt.x + ic.r, pt.y + ic.r]);
+            }
+            const size = m.getSize();
+            const order = built.map((b, i) => ({ b, i })).filter(({ b }) => baseOp(b.l, s) >= 0.05)
+                .sort((a, z) => a.b.l.zl - z.b.l.zl || a.i - z.i);
+            for (const b of built) b.hidden = true;
+            for (const { b } of order) {
+                const el = b.el;
+                if (!el) continue;
+                const pt = m.latLngToContainerPoint(toLatLng(b.l));
+                if (pt.x < -400 || pt.y < -200 || pt.x > size.x + 400 || pt.y > size.y + 200) continue; // 远离视口的不显示，平移结束会重排
+                const w = el.offsetWidth / 2 + PAD, h = el.offsetHeight / 2 + PAD;
+                const gapY = h + 14, gapX = w + 14;
+                const tries: [number, number][] = [[0, 0], [0, -gapY], [0, gapY], [gapX, 0], [-gapX, 0]];
+                for (const [dx, dy] of tries) {
+                    const box: [number, number, number, number] = [pt.x + dx - w, pt.y + dy - h, pt.x + dx + w, pt.y + dy + h];
+                    if (hit(box)) continue;
+                    boxes.push(box);
+                    b.hidden = false;
+                    el.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+                    break;
+                }
+            }
+            apply();
+        };
+        declutterRef.current = declutter;
+        declutter();
         m.on("zoom", apply);
-        return () => { m.off("zoom", apply); };
+        m.on("zoomend moveend", declutter);
+        return () => { m.off("zoom", apply); m.off("zoomend moveend", declutter); declutterRef.current = () => {}; };
     }, [ready, layer, points.labels, data.labels, scale]);
 
     // 标记：缩小时同类点位合并
@@ -256,6 +299,7 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
         if (!c || !ready) return;
         const { L, map: m, markers } = c;
         markers.clearLayers();
+        const icons: { ll: [number, number]; r: number }[] = [];
         const z = m.getZoom();
         type Cl = { p: MapPoint; x: number; y: number; members: MapPoint[] };
         const byItem = new Map<string, Cl[]>();
@@ -289,8 +333,11 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
                     else setSelected(k.p);
                 });
                 mk.addTo(markers);
+                icons.push({ ll: pos, r: size[0] / 2 + 2 });
             }
         }
+        iconRef.current = icons;
+        declutterRef.current();
     }, [visible, ready, items, zoom, t]);
 
     const toggle = (id: string) => {
