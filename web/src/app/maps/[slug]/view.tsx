@@ -140,6 +140,7 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
     /** 地名避让：当前地名（含屏幕尺寸）、当前图标位置与半径，declutter 在缩放/平移结束和重建后重排。 */
     const labelRef = useRef<{ l: MapPoints["labels"][number]; mk: import("leaflet").Marker; el: HTMLElement | null; hidden: boolean }[]>([]);
     const iconRef = useRef<{ ll: [number, number]; r: number }[]>([]);
+    const markerCache = useRef<{ map: Map<string, Leaflet.Marker>; deps: { items: unknown; t: unknown; group: unknown } }>({ map: new Map(), deps: { items: null, t: null, group: null } });
     const declutterRef = useRef<() => void>(() => {});
     const [ready, setReady] = useState(false);
     // ?debug=1：显示输入调试面板（采集滚轮 / 手势事件，用于触控板调优）
@@ -298,7 +299,14 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
         const c = lf.current;
         if (!c || !ready) return;
         const { L, map: m, markers } = c;
-        markers.clearLayers();
+        // 缩放停下后只增删变了的标记：合并结果没变的沿用原来的 DOM，避免整批重建时闪一下
+        const cache = markerCache.current;
+        if (cache.deps.items !== items || cache.deps.t !== t || cache.deps.group !== markers) {
+            markers.clearLayers();
+            cache.map.clear();
+            cache.deps = { items, t, group: markers };
+        }
+        const keep = new Set<string>();
         const icons: { ll: [number, number]; r: number }[] = [];
         const z = m.getZoom();
         type Cl = { p: MapPoint; x: number; y: number; members: MapPoint[] };
@@ -322,6 +330,10 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
                     : toLatLng(k.p);
                 const kind = markerKind(item);
                 const size: [number, number] = kind === "dot" ? [12, 12] : [24, 24];
+                const sig = `${k.p.i}${k.p.cn ? "#cn" : ""}|${k.members.map((q) => `${q.u},${q.v},${q.z}`).join(";")}`;
+                keep.add(sig);
+                icons.push({ ll: pos, r: size[0] / 2 + 2 });
+                if (cache.map.has(sig)) continue;
                 const mk = L.marker(pos, {
                     icon: L.divIcon({ className: "", iconSize: size, iconAnchor: [size[0] / 2, size[1] / 2], html: markerHtml(item, Boolean(k.p.cn), n) }),
                     title: n > 1 ? t("mapsPage.cluster", { count: n, name }) : name,
@@ -329,12 +341,15 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
                 });
                 mk.on("click", (e) => {
                     L.DomEvent.stopPropagation(e);
-                    if (n > 1) m.setView(pos, Math.min(m.getMaxZoom(), z + 1.5));
+                    if (n > 1) m.setView(pos, Math.min(m.getMaxZoom(), m.getZoom() + 1.5));
                     else setSelected(k.p);
                 });
                 mk.addTo(markers);
-                icons.push({ ll: pos, r: size[0] / 2 + 2 });
+                cache.map.set(sig, mk);
             }
+        }
+        for (const [sig, mk] of cache.map) {
+            if (!keep.has(sig)) { markers.removeLayer(mk); cache.map.delete(sig); }
         }
         iconRef.current = icons;
         declutterRef.current();

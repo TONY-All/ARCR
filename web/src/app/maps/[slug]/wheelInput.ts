@@ -46,15 +46,33 @@ export function installWheelInput(m: Leaflet.Map, L: typeof Leaflet): () => void
     const im = m as Internal;
     let endTimer = 0;
     let zoomChanged = false;
+    /**
+     * 以屏幕点 p 为锚缩放到 target。锚点每帧按「当前实际显示的视图」反推：Leaflet 把像素原点取整，
+     * 用显示出来的状态反推能让下一帧的取整和这一帧对上（实测比整串滚轮固定锚点少一半以上的 1 像素来回跳）。
+     * 新中心每帧都夹在 maxBounds 内，缩小到边缘时过程中就贴边，收尾时没有 moveend 的回弹。
+     * 不用 Leaflet 的 _limitCenter：它对 1 像素以内的偏差不处理、偏移量还会取整，逐帧调用时会来回跳。
+     */
     const zoomAround = (target: number, p: Leaflet.Point | null) => {
         const z = im._limitZoom(target);
         if (z === m.getZoom()) return;
         const size = m.getSize();
-        const at = p ?? size.divideBy(2);
+        const half = size.divideBy(2);
+        const at = p ?? half;
         const ll = m.containerPointToLatLng(at);
-        const centerPx = m.project(ll, z).subtract(at.subtract(size.divideBy(2)));
+        let centerPx = m.project(ll, z).subtract(at.subtract(half));
+        const mb = m.options.maxBounds;
+        if (mb) {
+            // 不取整的夹边：地图比视口小的那一维居中，否则把中心夹在 [边 + 半屏, 边 − 半屏]
+            const llb = L.latLngBounds(mb as Leaflet.LatLngBoundsLiteral);
+            const a = m.project(llb.getNorthWest(), z), b = m.project(llb.getSouthEast(), z);
+            const fit = (c: number, lo: number, hi: number, h: number) =>
+                hi - lo <= 2 * h ? (lo + hi) / 2 : Math.min(hi - h, Math.max(lo + h, c));
+            centerPx = L.point(fit(centerPx.x, Math.min(a.x, b.x), Math.max(a.x, b.x), half.x),
+                fit(centerPx.y, Math.min(a.y, b.y), Math.max(a.y, b.y), half.y));
+        }
+        const center = m.unproject(centerPx, z);
         im._stop();
-        im._move(m.unproject(centerPx, z), z);
+        im._move(center, z);
         zoomChanged = true;
         window.clearTimeout(endTimer);
         endTimer = window.setTimeout(() => { im._moveEnd(zoomChanged); zoomChanged = false; }, 150);
