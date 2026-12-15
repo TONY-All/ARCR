@@ -73,6 +73,8 @@ function pointArcs(p: MapPoint, items: Record<string, MapItem>): string[] {
 
 /** 同类点位在屏幕上不到这么近就合并成一个（像素）。 */
 const CLUSTER_PX = 28;
+/** 游戏 UMapWidget::LayerBlendSpeed：切换地表 / 地下时层值每秒逼近目标的速率。 */
+const LAYER_BLEND_SPEED = 12;
 
 type LeafletState = {
     L: typeof Leaflet;
@@ -142,6 +144,9 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
     const iconRef = useRef<{ ll: [number, number]; r: number }[]>([]);
     const markerCache = useRef<{ map: Map<string, Leaflet.Marker>; deps: { items: unknown; t: unknown; group: unknown } }>({ map: new Map(), deps: { items: null, t: null, group: null } });
     const declutterRef = useRef<() => void>(() => {});
+    /** 平滑后的层值（游戏 SmoothMapLayer，0 地表 … 1 地下）与地名透明度刷新函数。 */
+    const layerS = useRef(0);
+    const labelApplyRef = useRef<() => void>(() => {});
     const [ready, setReady] = useState(false);
     // ?debug=1：显示输入调试面板（采集滚轮 / 手势事件，用于触控板调优）
     const [debug, setDebug] = useState(false);
@@ -166,7 +171,7 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
             created = m;
             const opts = { tileSize: 256, minZoom: 0, maxZoom: 6, maxNativeZoom: 4, noWrap: true, bounds };
             const surface = map.tiles ? L.tileLayer(map.tiles, opts).addTo(m) : undefined;
-            const under = map.tilesUnder ? L.tileLayer(map.tilesUnder, { ...opts, opacity: 0.85 }) : undefined;
+            const under = map.tilesUnder ? L.tileLayer(map.tilesUnder, { ...opts, opacity: 0 }) : undefined;
             // 最小缩放 = 地图正好铺满视口长边（cover）：缩到最小也不露出地图外的空白；窗口变化时重算
             const coverZoom = () => {
                 const sz = m.getSize();
@@ -186,6 +191,8 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
             const labels = L.layerGroup().addTo(m);
             const markers = L.layerGroup().addTo(m);
             lf.current = { L, map: m, bounds, markers, labels, surface, under };
+            layerS.current = 0;
+            setLayer("surface");
             m.on("click", () => setSelected(null));
             uninstallWheel = installWheelInput(m, L);
             // 捏合时每帧都会 zoomend，点位合并等停下 120 ms 再重算
@@ -205,17 +212,33 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
         };
     }, [map.tiles, map.tilesUnder]);
 
-    // 地表 / 地下
+    // 地表 / 地下：同游戏 UMapWidget——层值每帧按 LayerBlendSpeed 12 平滑逼近目标层，地图材质的 Layer 参数
+    // 与地名的层淡出都跟着这个平滑值走。两套瓦片已按材质公式烘好（各含另一层 6% 的叠影），这里交叉淡入淡出。
     useEffect(() => {
         const c = lf.current;
         if (!c || !ready) return;
-        if (layer === "under" && c.under) {
-            c.under.addTo(c.map);
-            c.surface?.setOpacity(0.3);
-        } else {
-            c.under?.remove();
-            c.surface?.setOpacity(1);
-        }
+        const target = layer === "under" && c.under ? 1 : 0;
+        if (target === layerS.current) return;
+        if (c.under && !c.map.hasLayer(c.under)) c.under.setOpacity(layerS.current).addTo(c.map);
+        // 地下层盖在地表上淡入淡出；完全切到地下后藏起地表，免得两层的透明外圈叠在一起比游戏更不透明
+        c.surface?.setOpacity(1);
+        let raf = 0, last = 0;
+        const step = (now: number) => {
+            const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
+            last = now;
+            let v = layerS.current + (target - layerS.current) * Math.min(1, dt * LAYER_BLEND_SPEED);
+            if (Math.abs(target - v) < 0.002) v = target;
+            layerS.current = v;
+            c.under?.setOpacity(v);
+            labelApplyRef.current();
+            if (v !== target) { raf = requestAnimationFrame(step); return; }
+            raf = 0;
+            if (v === 0) c.under?.remove();
+            else c.surface?.setOpacity(0);
+            declutterRef.current();
+        };
+        raf = requestAnimationFrame(step);
+        return () => { if (raf) cancelAnimationFrame(raf); };
     }, [layer, ready]);
 
     /** 当前缩放相对最小缩放（地图铺满视口）的倍率，对应游戏的 ZoomScale（1 = 缩到最小）。 */
@@ -232,7 +255,6 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
         if (!c || !ready) return;
         const { L, map: m, labels } = c;
         labels.clearLayers();
-        const cur = layer === "under" ? 1 : 0;
         const built = points.labels.map((l) => {
             const text = data.labels[l.k]?.text ?? l.k;
             const mk = L.marker(toLatLng(l), {
@@ -242,7 +264,7 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
             return { l, mk, el: (mk.getElement()?.firstElementChild as HTMLElement | null) ?? null, hidden: false };
         });
         labelRef.current = built;
-        const baseOp = (l: MapPoints["labels"][number], s: number) => labelOpacity(l.zl, s) * (1 - Math.abs(cur - l.layer));
+        const baseOp = (l: MapPoints["labels"][number], s: number) => labelOpacity(l.zl, s) * (1 - Math.abs(layerS.current - l.layer));
         const apply = () => {
             const s = scale();
             for (const b of built) {
@@ -286,11 +308,12 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
             apply();
         };
         declutterRef.current = declutter;
+        labelApplyRef.current = apply;
         declutter();
         m.on("zoom", apply);
         m.on("zoomend moveend", declutter);
-        return () => { m.off("zoom", apply); m.off("zoomend moveend", declutter); declutterRef.current = () => {}; };
-    }, [ready, layer, points.labels, data.labels, scale]);
+        return () => { m.off("zoom", apply); m.off("zoomend moveend", declutter); declutterRef.current = () => {}; labelApplyRef.current = () => {}; };
+    }, [ready, points.labels, data.labels, scale]);
 
     // 标记：缩小时同类点位合并
     const visible = useMemo(() => points.points.filter((p) => inEvent(p) &&
