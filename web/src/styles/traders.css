@@ -214,6 +214,23 @@
     .ar-npc-trade { flex: 0 1 auto; }
 }
 
+/* Rotation tabs above the shelf (site addition, drawn with the NPC screen's tab pills). */
+.ar-rotation { display: grid; gap: calc(8px * var(--ar-scale)); width: calc(472px * var(--ar-scale)); max-width: 100%; margin-bottom: calc(16px * var(--ar-scale)); }
+.ar-rotation-tabs { display: flex; flex-wrap: wrap; gap: calc(4px * var(--ar-scale)) calc(6px * var(--ar-scale)); }
+.ar-rotation-tabs > .ar-npc-tab { padding: 0 calc(10px * var(--ar-scale)); font-size: calc(17px * var(--ar-scale)); font-variant-numeric: tabular-nums; }
+.ar-rotation-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: #F9EEDF;
+    font-size: calc(17px * var(--ar-scale));
+    font-weight: 700;
+}
+.ar-rotation-note { color: #A4A5AA; font-size: calc(14px * var(--ar-scale)); margin-bottom: calc(12px * var(--ar-scale)); }
+.ar-rotation .ar-rotation-note { margin-bottom: 0; }
+
 /* ── WBP_OfferTile: WBP_InventoryTileAndBorderWidget at the TileView entry size 152 × 96 ──
    Background (well, quality badge, outline, bar) is one image per quality, baked from the
    offer tiles in B2.png (ArcSite/research/site_export/item_tile_bake/offer/bake_offer.py): the
@@ -260,14 +277,16 @@
 }
 /* Status icons top-right (HorizontalBox padding top 4 right 4; each 20 × 20, Primary). */
 .ar-offer-status { position: absolute; top: 4.1667cqh; right: 4.1667cqh; z-index: 1; display: flex; }
-.ar-offer-status > span,
+.ar-offer-status > span:not(.ar-new),
 .ar-offer-type,
 .ar-offer-cost-icon--mask {
     background-color: currentColor;
     -webkit-mask: var(--ar-mask) center / contain no-repeat;
     mask: var(--ar-mask) center / contain no-repeat;
 }
-.ar-offer-status > span { width: 20.833cqh; height: 20.833cqh; }
+.ar-offer-status > span:not(.ar-new) { width: 20.833cqh; height: 20.833cqh; }
+.ar-offer-status > .ar-new { --ar-new-color: #F9EEDF; width: 16.667cqh; height: 16.667cqh; margin: 2.083cqh 0 0 2.083cqh; }  /* NewIcon 16, Primary */
+[aria-pressed="true"] > .ar-offer-tile .ar-new { --ar-new-color: #090C19; }
 /* BottomBar (24 high): TypeIcon 20 · AmountTextBlock · fill · CurrencyIcon 16 (+2) · CostTextBlock */
 .ar-offer-bar {
     position: absolute;

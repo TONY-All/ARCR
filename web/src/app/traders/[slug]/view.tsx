@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import LocalizedLink from "@/components/LocalizedLink";
 import MainLayout from "@/components/MainLayout";
 import { Icon, PageContainer, cn } from "@/components/md3";
@@ -14,6 +14,8 @@ import type { CatalogCategory, RarityTier } from "@/lib/sample-catalog";
 
 import { CATEGORY_ICONS, ItemTile, formatNumber } from "../../items/item-visuals";
 import { ItemTooltipLayer, itemTooltipProps } from "../../items/ItemTooltip";
+import { RotationControls, TradeCountdown, useTradeMinute } from "../rotation";
+import { tradeSchedule } from "../schedule";
 import { COIN_ID, LocalizedName, MaskIcon, UI_ICON } from "../shared";
 
 /** An offered or priced item that is in the item catalog. */
@@ -36,30 +38,16 @@ interface Props {
     tooltipItems: readonly CatalogEntry[];
     others: { slug: string; name: LocalizedText | null; portrait: TraderImage | null }[];
     dataVersion: string;
+    /** Server render time: the shelf the first render shows, until the browser clock takes over. */
+    renderedAt: number;
 }
 
 type Tab = "trade" | "quests";
-
-const PAGE_LOADED_AT = typeof window === "undefined" ? null : Date.now();
-const noopSubscribe = () => () => {};
-
-/** Beijing time "YYYY-MM-DD HH:mm" → epoch ms. */
-function cst(s: string): number {
-    return Date.parse(`${s.replace(" ", "T")}:00+08:00`);
-}
 
 /** Tile cost text, as on the game's trade grid: 1920, 6000, then 1.5万 / 1.6万 from ten thousand on. */
 function tileCost(n: number, locale: string): string {
     if (n < 10000) return String(n);
     return new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 }).format(n);
-}
-
-/** Time left as the game's HUD timers: "2d 03:12:09" / "03:12:09". */
-function countdown(ms: number): string {
-    const s = Math.max(0, Math.floor(ms / 1000));
-    const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-    const hms = [h, m, sec].map((v) => String(v).padStart(2, "0")).join(":");
-    return d > 0 ? `${d}d ${hms}` : hms;
 }
 
 const UI_ICONS = {
@@ -72,7 +60,7 @@ const UI_ICONS = {
    LockIcon, TimerIcon (restocking offers). BottomBar: TypeIcon 20 · AmountTextBlock (Details,
    stock left "n/max") · fill · CostSection (CurrencyIcon 16 + right 2, CostTextBlock Details). */
 
-function OfferTile({ offer, refs, expired }: { offer: TraderPageOffer; refs: Record<string, OfferRefInfo>; expired: boolean }) {
+function OfferTile({ offer, refs, expired, isNew = false }: { offer: TraderPageOffer; refs: Record<string, OfferRefInfo>; expired: boolean; isNew?: boolean }) {
     const { locale } = useI18n();
     const out = offer.items[0];
     const info = out ? refs[out.id] : undefined;
@@ -93,6 +81,8 @@ function OfferTile({ offer, refs, expired }: { offer: TraderPageOffer; refs: Rec
             <span className="ar-offer-status" aria-hidden="true">
                 {offer.tier !== null && <span style={{ ["--ar-mask" as string]: `url("${UI_ICON.lock}")` }} />}
                 {offer.limit?.refreshS && <span style={{ ["--ar-mask" as string]: `url("${UI_ICON.timer}")` }} />}
+                {/* NewIcon: M_NewThingMarker 16 × 16, Primary — here it marks offers that open with the chosen rotation */}
+                {isNew && <span className="ar-new" />}
             </span>
             <span className="ar-offer-bar">
                 {info?.typeIconUrl ? (
@@ -315,7 +305,7 @@ function QuickNav({ others, current }: { others: Props["others"]; current: strin
 
 /* ── Page: WBP_NPCScreenBase + WBP_TopBarTitle + WBP_NPCTradeScreen ─────────────────────── */
 
-export default function TraderDetailView({ trader, strings, refs, tooltipItems, others, dataVersion }: Props) {
+export default function TraderDetailView({ trader, strings, refs, tooltipItems, others, dataVersion, renderedAt }: Props) {
     const { t } = useI18n();
     const { setDetailName } = useBreadcrumb();
     const name = trader.name?.text ?? trader.slug;
@@ -325,28 +315,30 @@ export default function TraderDetailView({ trader, strings, refs, tooltipItems, 
     }, [name, setDetailName]);
 
     const [tab, setTab] = useState<Tab>("trade");
-    // "Now" only after mount: the server and the first client render agree on every offer showing.
-    const now = useSyncExternalStore(noopSubscribe, () => PAGE_LOADED_AT, () => null);
-
-    // One OfferTileView, as in the game: offers outside their sale window are not on the shelf.
-    const offers = useMemo(
-        () => trader.offers.filter((o) => now === null || ((!o.end || cst(o.end) >= now) && (!o.start || cst(o.start) <= now))),
-        [trader.offers, now],
+    // Only the nomad trader has dated offers in the snapshot; the rotation tabs appear wherever there are any.
+    const hasRotations = trader.offers.some((offer) => offer.start);
+    const [requestedStart, setRequestedStart] = useState<string | null>(null);
+    const timed = trader.offers.some((offer) => offer.start || offer.end);
+    const now = useTradeMinute(timed);
+    // Until the browser clock is read, use the server's render time so the first paint has a shelf.
+    const clock = now ?? (timed ? renderedAt : null);
+    const schedule = useMemo(
+        () => tradeSchedule(trader.offers, clock, hasRotations ? requestedStart : null),
+        [trader.offers, clock, hasRotations, requestedStart],
     );
-    // UNPCTradeViewModel: an offer whose sale window is at most a week (EndDate − StartDate ≤ 604800 s)
-    // sets WeeklyOffersRefreshTimestampUnix to its end; then WeeklyTimerSection shows "Weekly Offers"
-    // with the time left.
-    const weeklyEnd = useMemo(() => {
-        let end: number | null = null;
-        for (const o of offers) {
-            if (o.start && o.end && cst(o.end) - cst(o.start) <= 604800_000) end = Math.max(end ?? 0, cst(o.end));
-        }
-        return end;
-    }, [offers]);
+    const { shelf: offers, previewStart, weeklyEnd } = schedule;
     const entries = useMemo(() => new Map(tooltipItems.map((c) => [String(c.id), c])), [tooltipItems]);
 
-    const [selected, setSelected] = useState<string | null>(() => trader.offers[0]?.offerId ?? null);
-    const current = offers.find((o) => o.offerId === selected) ?? offers[0] ?? null;
+    const [selected, setSelected] = useState<string | null>(null);
+    const current = offers.find((o) => o.offerId === selected)
+        ?? (previewStart ? offers.find((o) => o.start === previewStart) : null)
+        ?? offers[0];
+
+    function changeRotation(start: string | null) {
+        if (start === previewStart) return;
+        setRequestedStart(start);
+        setSelected(null);
+    }
 
     return (
         <MainLayout>
@@ -383,52 +375,55 @@ export default function TraderDetailView({ trader, strings, refs, tooltipItems, 
                         </div>
 
                         {tab === "trade" ? (
-                            offers.length === 0 ? (
-                                <p className="ar-npc-empty">{strings.noTrades}</p>
-                            ) : (
-                                <div className="ar-npc-trade">
-                                    <div className="ar-npc-offers">
-                                    {weeklyEnd !== null && now !== null && (
+                            <div className="ar-npc-trade">
+                                <div className="ar-npc-offers">
+                                    {hasRotations && (
+                                        <RotationControls schedule={schedule} onChange={changeRotation} />
+                                    )}
+                                    {weeklyEnd !== null && (
                                         <div className="ar-trade-section-head">
-                                            <div className="flex items-center pb-2">
+                                            <div className="flex items-center justify-between pb-2">
                                                 <span>{strings.weeklyOffers}</span>
-                                                <span className="ml-auto inline-flex items-center text-[#A4A5AA]">
-                                                    <MaskIcon src={UI_ICON.timer} size={20} className="mr-1.5" />
-                                                    <span className="ar-purchase-hud">{countdown(weeklyEnd - now)}</span>
-                                                </span>
+                                                <span className="text-ar-fg-muted"><TradeCountdown deadline={weeklyEnd} /></span>
                                             </div>
                                         </div>
                                     )}
-                                    <ul className="ar-offer-grid" aria-label={strings.trade}>
-                                        {offers.map((o) => {
-                                            const out = o.items[0];
-                                            return (
-                                                <li key={o.offerId}>
-                                                    <button
-                                                        type="button"
-                                                        className="ar-offer-btn"
-                                                        aria-pressed={current?.offerId === o.offerId}
-                                                        aria-label={out?.name?.text ?? `#${o.offerId}`}
-                                                        onClick={() => {
-                                                            setSelected(o.offerId);
-                                                            if (window.innerWidth < 1280) document.getElementById("trader-purchase")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                                                        }}
-                                                        {...(out && refs[out.id] ? itemTooltipProps(Number(out.id)) : {})}
-                                                    >
-                                                        <OfferTile offer={o} refs={refs} expired={false} />
-                                                    </button>
-                                                </li>
-                                            );
-                                        })}
-                                    </ul>
-                                    </div>
-                                    <div id="trader-purchase" className="ar-npc-preview">
-                                        {current && (
-                                            <PurchasePreview key={current.offerId} offer={current} refs={refs} entry={entries.get(current.items[0]?.id ?? "")} strings={strings} />
-                                        )}
-                                    </div>
+                                    {!offers.length ? (
+                                        <p className="ar-npc-empty" role="status">{strings.noTrades}</p>
+                                    ) : (
+                                        <ul key={previewStart ?? "current"} className="ar-offer-grid" aria-label={strings.trade}>
+                                            {offers.map((o) => {
+                                                const out = o.items[0];
+                                                const label = out?.name?.text ?? `#${o.offerId}`;
+                                                const added = o.start === previewStart;
+                                                const phase = previewStart ? t(added ? "traders.page.added" : "traders.page.kept") : null;  // for screen readers only
+                                                return (
+                                                    <li key={o.offerId}>
+                                                        <button
+                                                            type="button"
+                                                            className="ar-offer-btn"
+                                                            aria-pressed={current?.offerId === o.offerId}
+                                                            aria-label={phase ? `${label} · ${phase}` : label}
+                                                            onClick={() => {
+                                                                setSelected(o.offerId);
+                                                                if (window.innerWidth < 1280) document.getElementById("trader-purchase")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                                                            }}
+                                                            {...(out && refs[out.id] ? itemTooltipProps(Number(out.id)) : {})}
+                                                        >
+                                                            <OfferTile offer={o} refs={refs} expired={false} isNew={added} />
+                                                        </button>
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
+                                    )}
                                 </div>
-                            )
+                                {current && (
+                                    <div id="trader-purchase" className="ar-npc-preview">
+                                        <PurchasePreview key={`${previewStart}:${current.offerId}`} offer={current} refs={refs} entry={entries.get(current.items[0]?.id ?? "")} strings={strings} />
+                                    </div>
+                                )}
+                            </div>
                         ) : (
                             <div className="ar-npc-quests">
                                 {trader.quests.length === 0 ? (

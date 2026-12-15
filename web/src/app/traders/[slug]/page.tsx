@@ -12,6 +12,11 @@ import TraderDetailView, { type OfferRefInfo } from "./view";
 
 type Params = { params: Promise<{ slug: string }> };
 
+/** Request time on the server; the client view shows the shelf as of this moment until it reads its own clock. */
+function renderTime(): number {
+    return Date.now();
+}
+
 function parseSlug(raw: string): string | null {
     return /^[a-z0-9-]{1,40}$/.test(raw) ? raw : null;
 }
@@ -68,6 +73,7 @@ export default async function TraderDetailPage({ params }: Params) {
             tooltipItems={tooltipItems}
             others={data.traders.map((t) => ({ slug: t.slug, name: t.name, portrait: t.portrait }))}
             dataVersion={version}
+            renderedAt={renderTime()}
         />
     );
 }
