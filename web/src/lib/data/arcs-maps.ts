@@ -110,6 +110,8 @@ export interface MapPoint {
     u: number;
     v: number;
     z: number;
+    /** 1 = 在游戏的地下层体积（APioneerMapLayerVolume）里；缺省为地表。只有分层地图有。 */
+    ly?: number;
     i: string;
     ii?: string[];
     /** [图鉴 slug, 最少, 最多] */

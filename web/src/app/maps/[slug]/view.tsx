@@ -75,6 +75,8 @@ function pointArcs(p: MapPoint, items: Record<string, MapItem>): string[] {
 const CLUSTER_PX = 28;
 /** 游戏 UMapWidget::LayerBlendSpeed：切换地表 / 地下时层值每秒逼近目标的速率。 */
 const LAYER_BLEND_SPEED = 12;
+/** 不在当前层的图标最低透明度（游戏不按层区分图标，这是网站自加的）。 */
+const OFF_LAYER_OPACITY = 0.3;
 
 type LeafletState = {
     L: typeof Leaflet;
@@ -142,11 +144,15 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
     /** 地名避让：当前地名（含屏幕尺寸）、当前图标位置与半径，declutter 在缩放/平移结束和重建后重排。 */
     const labelRef = useRef<{ l: MapPoints["labels"][number]; mk: import("leaflet").Marker; el: HTMLElement | null; hidden: boolean }[]>([]);
     const iconRef = useRef<{ ll: [number, number]; r: number }[]>([]);
-    const markerCache = useRef<{ map: Map<string, Leaflet.Marker>; deps: { items: unknown; t: unknown; group: unknown } }>({ map: new Map(), deps: { items: null, t: null, group: null } });
+    const markerCache = useRef<{ map: Map<string, { mk: Leaflet.Marker; ly: number }>; deps: { items: unknown; t: unknown; group: unknown } }>({ map: new Map(), deps: { items: null, t: null, group: null } });
     const declutterRef = useRef<() => void>(() => {});
     /** 平滑后的层值（游戏 SmoothMapLayer，0 地表 … 1 地下）与地名透明度刷新函数。 */
     const layerS = useRef(0);
     const labelApplyRef = useRef<() => void>(() => {});
+    /** 按平滑层值刷新图标透明度：不在当前层的图标变淡。 */
+    const iconLayerApply = useCallback(() => {
+        for (const { mk, ly } of markerCache.current.map.values()) mk.setOpacity(1 - (1 - OFF_LAYER_OPACITY) * Math.abs(layerS.current - ly));
+    }, []);
     const [ready, setReady] = useState(false);
     // ?debug=1：显示输入调试面板（采集滚轮 / 手势事件，用于触控板调优）
     const [debug, setDebug] = useState(false);
@@ -231,6 +237,7 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
             layerS.current = v;
             c.under?.setOpacity(v);
             labelApplyRef.current();
+            iconLayerApply();
             if (v !== target) { raf = requestAnimationFrame(step); return; }
             raf = 0;
             if (v === 0) c.under?.remove();
@@ -239,7 +246,7 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
         };
         raf = requestAnimationFrame(step);
         return () => { if (raf) cancelAnimationFrame(raf); };
-    }, [layer, ready]);
+    }, [layer, ready, iconLayerApply]);
 
     /** 当前缩放相对最小缩放（地图铺满视口）的倍率，对应游戏的 ZoomScale（1 = 缩到最小）。 */
     const scale = useCallback(() => {
@@ -336,7 +343,7 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
         const byItem = new Map<string, Cl[]>();
         for (const p of visible) {
             const pt = m.project(toLatLng(p), z);
-            const key = p.i + (p.cn ? "#cn" : "");
+            const key = p.i + (p.cn ? "#cn" : "") + (p.ly ? "#ug" : ""); // 不同层的点不合并
             const list = byItem.get(key) ?? [];
             const hit = list.find((k) => Math.abs(k.x - pt.x) < CLUSTER_PX && Math.abs(k.y - pt.y) < CLUSTER_PX);
             if (hit) hit.members.push(p);
@@ -353,7 +360,7 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
                     : toLatLng(k.p);
                 const kind = markerKind(item);
                 const size: [number, number] = kind === "dot" ? [12, 12] : [24, 24];
-                const sig = `${k.p.i}${k.p.cn ? "#cn" : ""}|${k.members.map((q) => `${q.u},${q.v},${q.z}`).join(";")}`;
+                const sig = `${k.p.i}${k.p.cn ? "#cn" : ""}${k.p.ly ? "#ug" : ""}|${k.members.map((q) => `${q.u},${q.v},${q.z}`).join(";")}`;
                 keep.add(sig);
                 icons.push({ ll: pos, r: size[0] / 2 + 2 });
                 if (cache.map.has(sig)) continue;
@@ -368,15 +375,16 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
                     else setSelected(k.p);
                 });
                 mk.addTo(markers);
-                cache.map.set(sig, mk);
+                cache.map.set(sig, { mk, ly: k.p.ly ?? 0 });
             }
         }
         for (const [sig, mk] of cache.map) {
-            if (!keep.has(sig)) { markers.removeLayer(mk); cache.map.delete(sig); }
+            if (!keep.has(sig)) { markers.removeLayer(mk.mk); cache.map.delete(sig); }
         }
         iconRef.current = icons;
+        iconLayerApply();
         declutterRef.current();
-    }, [visible, ready, items, zoom, t]);
+    }, [visible, ready, items, zoom, t, iconLayerApply]);
 
     const toggle = (id: string) => {
         setFocusArc(null);
