@@ -76,6 +76,7 @@
 
 /* ── Trader screen frame (WBP_NPCScreenBase + WBP_TopBarTitle), measured on the 4K game shots
    verify-shots/B2.png and A8_frame54.png (Lance, UI scale 2 → 1 design px = 2 px). ───────── */
+/* Colours use the theme roles (--ar-c-*) so the bar reads in the light theme too. */
 .ar-npc-topbar {
     display: flex;
     flex-wrap: wrap;
@@ -91,15 +92,15 @@
     height: calc(32px * var(--ar-scale));
     flex: none;
     border-radius: 9999px;
-    background: rgb(65 67 84 / 0.9);
-    color: #F9EEDF;
+    background: var(--ar-c-control);
+    color: var(--ar-c-fg);
     transition: background-color 120ms ease-out;
 }
-.ar-npc-back:hover { background: #606676; }
-.ar-npc-back:focus-visible { outline: 2px solid #F9EEDF; outline-offset: 2px; }
-.ar-npc-topbar-sep { width: 1px; height: calc(24px * var(--ar-scale)); margin: 0 calc(16px * var(--ar-scale)) 0 calc(22px * var(--ar-scale)); background: #606676; }
-.ar-npc-topbar-title { font-family: var(--ar-font-display, var(--ar-font-body)); font-size: calc(20px * var(--ar-scale)); font-weight: 700; line-height: 1.2; color: #F9EEDF; }
-.ar-npc-topbar-dash { width: calc(15px * var(--ar-scale)); height: 1px; margin: 0 calc(10px * var(--ar-scale)); background: #A4A5AA; }
+.ar-npc-back:hover { background: var(--ar-c-line); }
+.ar-npc-back:focus-visible { outline: 2px solid var(--ar-c-fg); outline-offset: 2px; }
+.ar-npc-topbar-sep { width: 1px; height: calc(24px * var(--ar-scale)); margin: 0 calc(16px * var(--ar-scale)) 0 calc(22px * var(--ar-scale)); background: var(--ar-c-line); }
+.ar-npc-topbar-title { font-family: var(--ar-font-display, var(--ar-font-body)); font-size: calc(20px * var(--ar-scale)); font-weight: 700; line-height: 1.2; color: var(--ar-c-fg); }
+.ar-npc-topbar-dash { width: calc(15px * var(--ar-scale)); height: 1px; margin: 0 calc(10px * var(--ar-scale)); background: var(--ar-c-fg-muted); }
 /* WBP_TabList: selected tab = Primary 2px pill outline (32 high), others Primary at low opacity */
 .ar-npc-tabs { display: flex; align-items: center; gap: calc(18px * var(--ar-scale)); margin-left: calc(32px * var(--ar-scale)); }
 .ar-npc-tab {
@@ -110,12 +111,12 @@
     font-size: calc(20px * var(--ar-scale));
     font-weight: 700;
     line-height: 1;
-    color: rgb(249 238 223 / 0.35);
+    color: rgb(var(--ar-c-fg-rgb) / 0.35);
     transition: color 120ms ease-out, border-color 120ms ease-out;
 }
-.ar-npc-tab:hover { color: rgb(249 238 223 / 0.7); }
-.ar-npc-tab[aria-selected="true"] { border-color: #F9EEDF; color: #F9EEDF; }
-.ar-npc-tab:focus-visible { outline: 2px solid #F9EEDF; outline-offset: 2px; }
+.ar-npc-tab:hover { color: rgb(var(--ar-c-fg-rgb) / 0.7); }
+.ar-npc-tab[aria-selected="true"] { border-color: var(--ar-c-fg); color: var(--ar-c-fg); }
+.ar-npc-tab:focus-visible { outline: 2px solid var(--ar-c-fg); outline-offset: 2px; }
 
 /* Content area 1824 × 856: trader on the left, trade column (TileView 3 × 152 + 8) and the
    468-wide preview on the right. */
@@ -165,7 +166,7 @@
 .ar-npc-quicknav-img > img { width: 100%; height: 100%; object-fit: cover; }
 .ar-npc-trade { display: flex; flex-direction: column; gap: calc(24px * var(--ar-scale)); }
 .ar-npc-preview { scroll-margin-top: 80px; }
-.ar-npc-empty { padding: 64px 0; text-align: center; color: #F9EEDF; font-size: calc(24px * var(--ar-scale)); font-weight: 700; }
+.ar-npc-empty { padding: 64px 0; text-align: center; color: var(--ar-c-fg); font-size: calc(24px * var(--ar-scale)); font-weight: 700; }
 .ar-npc-quests { min-width: 0; flex: 1; }
 .ar-npc-quest {
     display: flex;
@@ -182,23 +183,50 @@
 /* The stage follows its container (the site frame decides the width): the trader art only
    when there is room for it next to the trade column and the preview, as in the game's 1824. */
 .ar-npc-stage-wrap { container-type: inline-size; }
-.ar-trade-section-head {    /* WeeklyTimerSection: padding 4 4 12; Body label, HUD6 timer, SecondaryMid 32 × 1 divider */
-    width: calc((3 * 152px + 2 * 8px) * var(--ar-scale));
+/* WBP_NPCTradeScreen column: SizeBox 510 wide, padding top 48 right 48 bottom 48. Inside, a
+   VerticalBox: StashButtonContainer (bottom 16: ServicesLabel + StashUpgradeTileView, auto height),
+   WeeklyTimerSection, then OfferTileView (Fill: the only part that scrolls). */
+.ar-trade-section-head {    /* ServicesLabel / WeeklyTimerSection: padding 4 4 12 */
+    box-sizing: border-box;
+    width: calc(510px * var(--ar-scale));
+    max-width: 100%;
     padding: 0 calc(4px * var(--ar-scale)) calc(12px * var(--ar-scale));
-    color: #F9EEDF;
-    font-size: calc(20px * var(--ar-scale));
+    color: var(--ar-c-fg);
 }
-.ar-trade-section-head::after { content: ""; display: block; width: calc(32px * var(--ar-scale)); height: 1px; background: #A4A5AA; }
+.ar-trade-section-row {     /* HorizontalBox, bottom 8: Body label (Primary) · fill · TimeReset 20 (+6) · HUD6 timer (SecondaryMid) */
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-sizing: content-box;
+    height: calc(22px * var(--ar-scale));
+    padding-bottom: calc(8px * var(--ar-scale));
+    font-family: var(--ar-font-body);
+    font-size: var(--ar-text-body);
+    font-weight: 400;
+    line-height: 1.2;
+}
+.ar-trade-section-timer { color: #A4A5AA; }
+.ar-trade-section-timer.ar-trade-section-timer [role="timer"] { font-size: calc(16px * var(--ar-scale)); line-height: 1; }   /* HUD6 small size 12 pt (matches the capture) */
+.ar-trade-section-timer [role="timer"] > :first-child {   /* TimeReset brush 20 × 20, right 6 */
+    width: calc(20px * var(--ar-scale)) !important;
+    height: calc(20px * var(--ar-scale)) !important;
+    margin-right: calc(6px * var(--ar-scale));
+}
+.ar-trade-section-head::after { content: ""; display: block; height: 1px; background: #A4A5AA; }   /* 32 × 1 SecondaryMid brush in a fill slot: spans the column */
+.ar-trade-services { flex: none; margin-bottom: calc(16px * var(--ar-scale)); }   /* StashButtonContainer, bottom 16 */
 @container (min-width: 960px) {
     .ar-npc-stage { flex-direction: row; height: calc(856px * var(--ar-scale)); max-height: calc(100vh - 140px); min-height: 640px; }
-    .ar-npc-art { flex: 0 0 calc(46px * var(--ar-scale) + 36px); min-height: 0; background: transparent; }
-    .ar-npc-art > img, .ar-npc-art::after { display: none; }
-    .ar-npc-trade { flex: 1 1 auto; flex-direction: row; justify-content: flex-end; gap: calc(72px * var(--ar-scale)); min-height: 0; }
-    .ar-npc-offers { display: flex; flex-direction: column; min-height: 0; padding-top: calc(48px * var(--ar-scale)); }
-    .ar-npc-offers > .ar-offer-grid {
-        box-sizing: content-box;
-        width: calc((3 * 152px + 2 * 8px) * var(--ar-scale) + 14px);   /* + the scrollbar */
-        padding-bottom: calc(48px * var(--ar-scale));
+    /* The game's left half is the 3D trader; here the trader's dock art fills whatever the trade
+       column and the preview leave, with the quick-nav list over its left edge. */
+    .ar-npc-art { flex: 1 1 auto; min-width: calc(46px * var(--ar-scale) + 36px); min-height: 0; background: #090C19; }
+    .ar-npc-trade { flex: 0 1 auto; flex-direction: row; justify-content: flex-end; gap: calc(40px * var(--ar-scale)); min-height: 0; }
+    .ar-npc-offers { display: flex; flex-direction: column; min-height: 0; padding: calc(48px * var(--ar-scale)) 0; }
+    .ar-npc-offers > .ar-trade-section-head { flex: none; }
+    .ar-npc-offers > .ar-offer-grid--shelf {   /* OfferTileView, Fill: scrolls on its own */
+        flex: 1 1 auto;
+        min-height: 0;
+        box-sizing: border-box;
+        width: calc(510px * var(--ar-scale));
         overflow-y: auto;
         align-content: start;
         scrollbar-width: thin;
@@ -208,14 +236,12 @@
     .ar-npc-preview > .ar-purchase { flex: 1; }
     .ar-npc-quests { flex: 1 1 auto; overflow-y: auto; padding-top: calc(48px * var(--ar-scale)); }
 }
-@container (min-width: 1300px) {
-    .ar-npc-art { flex: 1 1 auto; min-width: 280px; background: #090C19; }
-    .ar-npc-art > img, .ar-npc-art::after { display: block; }
-    .ar-npc-trade { flex: 0 1 auto; }
+@container (min-width: 1400px) {
+    .ar-npc-trade { gap: calc(72px * var(--ar-scale)); }
 }
 
 /* Rotation tabs above the shelf (site addition, drawn with the NPC screen's tab pills). */
-.ar-rotation { display: grid; gap: calc(8px * var(--ar-scale)); width: calc(472px * var(--ar-scale)); max-width: 100%; margin-bottom: calc(16px * var(--ar-scale)); }
+.ar-rotation { display: grid; gap: calc(8px * var(--ar-scale)); box-sizing: border-box; width: calc(510px * var(--ar-scale)); padding: 0 calc(4px * var(--ar-scale)); max-width: 100%; margin-bottom: calc(16px * var(--ar-scale)); }
 .ar-rotation-tabs { display: flex; flex-wrap: wrap; gap: calc(4px * var(--ar-scale)) calc(6px * var(--ar-scale)); }
 .ar-rotation-tabs > .ar-npc-tab { padding: 0 calc(10px * var(--ar-scale)); font-size: calc(17px * var(--ar-scale)); font-variant-numeric: tabular-nums; }
 .ar-rotation-summary {
@@ -224,107 +250,20 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    color: #F9EEDF;
+    color: var(--ar-c-fg);
     font-size: calc(17px * var(--ar-scale));
     font-weight: 700;
 }
 .ar-rotation-note { color: #A4A5AA; font-size: calc(14px * var(--ar-scale)); margin-bottom: calc(12px * var(--ar-scale)); }
 .ar-rotation .ar-rotation-note { margin-bottom: 0; }
 
-/* ── WBP_OfferTile: WBP_InventoryTileAndBorderWidget at the TileView entry size 152 × 96 ──
-   Background (well, quality badge, outline, bar) is one image per quality, baked from the
-   offer tiles in B2.png (ArcSite/research/site_export/item_tile_bake/offer/bake_offer.py): the
-   badge is a circle tangent to the left edge and the bar top, radius 31.3 / 39.3 / 47.8 / 57.3
-   design px for quality 1–4 (5 extrapolated). Children use cqh: 96 design px = 100cqh. */
-.ar-offer-tile {
-    position: relative;
-    display: block;
-    width: calc(152px * var(--ar-scale));
-    height: calc(96px * var(--ar-scale));
-    container-type: size;
-    border-radius: calc(8px * var(--ar-scale));
-    background: url("/assets/ui/tiles/offer-q0.png") 0 0 / 100% 100% no-repeat;
-    color: #F9EEDF;
-}
-.ar-offer-q1 { background-image: url("/assets/ui/tiles/offer-q1.png"); }
-.ar-offer-q2 { background-image: url("/assets/ui/tiles/offer-q2.png"); }
-.ar-offer-q3 { background-image: url("/assets/ui/tiles/offer-q3.png"); }
-.ar-offer-q4 { background-image: url("/assets/ui/tiles/offer-q4.png"); }
-.ar-offer-q5 { background-image: url("/assets/ui/tiles/offer-q5.png"); }
-/* Blueprints: ShowBackgroundGrid baked per quality (blueprint-blue well + grid in the tile's 152 × 96 UV). */
-.ar-offer-tile--grid { background-image: url("/assets/ui/tiles/offer-q0-grid.png"); }
-.ar-offer-tile--grid.ar-offer-q1 { background-image: url("/assets/ui/tiles/offer-q1-grid.png"); }
-.ar-offer-tile--grid.ar-offer-q2 { background-image: url("/assets/ui/tiles/offer-q2-grid.png"); }
-.ar-offer-tile--grid.ar-offer-q3 { background-image: url("/assets/ui/tiles/offer-q3-grid.png"); }
-.ar-offer-tile--grid.ar-offer-q4 { background-image: url("/assets/ui/tiles/offer-q4-grid.png"); }
-.ar-offer-tile--grid.ar-offer-q5 { background-image: url("/assets/ui/tiles/offer-q5-grid.png"); }
-/* Item art: the 72-high content area, art 72 high centred (as the inventory tile). */
-.ar-offer-art {
-    position: absolute;
-    top: 37.5cqh;
-    left: 50%;
-    width: 75cqh;
-    height: 75cqh;
-    object-fit: contain;
-    transform: translate(-50%, -50%);
-    transition: transform 120ms ease-out;
-}
-.ar-offer-btn:hover .ar-offer-art { transform: translate(-50%, -50%) scale(1.05); }
-.ar-offer-art--text {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 90%;
-    text-align: center;
-    font-size: 13cqh;
-    line-height: 1.15;
-    color: #CEC1B0;
-}
-/* Status icons top-right (HorizontalBox padding top 4 right 4; each 20 × 20, Primary). */
-.ar-offer-status { position: absolute; top: 4.1667cqh; right: 4.1667cqh; z-index: 1; display: flex; }
-.ar-offer-status > span:not(.ar-new),
-.ar-offer-type,
-.ar-offer-cost-icon--mask {
-    background-color: currentColor;
-    -webkit-mask: var(--ar-mask) center / contain no-repeat;
-    mask: var(--ar-mask) center / contain no-repeat;
-}
-.ar-offer-status > span:not(.ar-new) { width: 20.833cqh; height: 20.833cqh; }
-.ar-offer-status > .ar-new { --ar-new-color: #F9EEDF; width: 16.667cqh; height: 16.667cqh; margin: 2.083cqh 0 0 2.083cqh; }  /* NewIcon 16, Primary */
-[aria-pressed="true"] > .ar-offer-tile .ar-new { --ar-new-color: #090C19; }
-/* BottomBar (24 high): TypeIcon 20 · AmountTextBlock · fill · CurrencyIcon 16 (+2) · CostTextBlock */
-.ar-offer-bar {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    display: flex;
-    align-items: center;
-    height: 25cqh;
-    padding: 0 4.1667cqh 0 3.125cqh;
-}
-.ar-offer-type { width: 20.833cqh; height: 20.833cqh; flex: none; margin-right: 2.083cqh; }
-.ar-offer-text {
-    font-family: "Barlow", var(--ar-font-body);
-    font-size: 17.3cqh;
-    font-weight: 500;
-    line-height: 1;
-    font-variant-numeric: lining-nums;
-    white-space: nowrap;
-}
-.ar-offer-cost { display: inline-flex; align-items: center; margin-left: auto; }
-.ar-offer-cost-icon { flex: none; width: 16.667cqh; height: 16.667cqh; margin-right: 2.083cqh; object-fit: contain; }
-/* Selected (SetSelected → IsSelected): well Primary, bar Secondary, solid #76787F outline. */
-[aria-pressed="true"] > .ar-offer-tile {
-    background: linear-gradient(#F9EEDF 0 75%, #090C19 75%);
-    box-shadow: inset 0 0 0 max(1px, calc(1px * var(--ar-scale))) #76787F;
-}
-[aria-pressed="true"] > .ar-offer-tile > .ar-offer-status { color: #090C19; }
+/* The offer tile itself (WBP_OfferTile) is the shared ItemTile size="offer": styles/item-tile.css. */
 
-.ar-offer-grid {            /* EmbarkTileView: entries 152 × 96, spacing 8 */
+.ar-offer-grid {            /* EmbarkTileView: entries 152 × 96, spacing 8 (4 around each entry, so the view is inset 4) */
     display: grid;
     grid-template-columns: repeat(auto-fill, calc(152px * var(--ar-scale)));
     gap: calc(8px * var(--ar-scale));
+    padding: calc(4px * var(--ar-scale));
 }
 .ar-offer-btn {
     display: block;
@@ -349,28 +288,41 @@
     padding: calc(16px * var(--ar-scale)) calc(24px * var(--ar-scale));
     background: #FFBC13;
 }
-.ar-purchase-emph { font-size: calc(20px * var(--ar-scale)); font-weight: 700; line-height: 1.2; }   /* BodyEmphasis */
-.ar-purchase-hud { font-family: "Barlow", var(--ar-font-body); font-size: calc(18px * var(--ar-scale)); font-weight: 700; letter-spacing: 0.04em; }   /* HUD6 */
+.ar-purchase-emph { font-family: var(--ar-font-body); font-size: calc(18.67px * var(--ar-scale)); font-weight: 500; line-height: 1.2; }   /* BodyEmphasis: Barlow Medium 14 pt (DA_UIStyles) */
+.ar-purchase-hud { font-family: var(--ar-font-mono); font-size: calc(18.67px * var(--ar-scale)); font-weight: 700; letter-spacing: 0; }   /* HUD6: JetBrains Mono Bold 14 pt (DA_UIStyles) */
 .ar-purchase-body {         /* VerticalBox_30: padding 24, fill */
     flex: 1;
     padding: calc(24px * var(--ar-scale));
 }
 .ar-purchase-name { margin-bottom: calc(8px * var(--ar-scale)); font-size: calc(30px * var(--ar-scale)); font-weight: 700; line-height: 1.15; }   /* H4 */
 .ar-purchase-desc { max-width: calc(420px * var(--ar-scale)); margin-bottom: calc(12px * var(--ar-scale)); font-size: calc(20px * var(--ar-scale)); line-height: 1.4; opacity: 0.7; }   /* Body, Opacity2 */
-.ar-purchase-effects { display: flex; flex-direction: column; gap: calc(4px * var(--ar-scale)); padding: calc(8px * var(--ar-scale)) 0 calc(16px * var(--ar-scale)); }
+/* ItemEffectsList (top 8, bottom 16): WBP_ItemEffectInfoList, vertical, entries 4 apart. Each entry is a
+   WBP_InventoryTooltipDataRow: HorizontalBox (bottom 8) of LeftTextBlock (Details, Secondary, wrap 260,
+   right 16) · fill · RightTextBlock (Details, wrap 100) + arrow icon 24; BottomDivider SecondaryLight
+   (bottom 4). No side padding: the rows span the panel's content width. */
+.ar-purchase-effects { display: flex; flex-direction: column; gap: calc(4px * var(--ar-scale)); padding: calc(8px * var(--ar-scale)) 0 calc(16px * var(--ar-scale)); color: #090C19; }
 .ar-purchase-effects .ar-tt-stat {
     display: flex;
     align-items: center;
-    min-height: calc(40px * var(--ar-scale));
+    gap: 0;
+    width: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0 0 calc(8px * var(--ar-scale));
     border-bottom: 1px solid #CEC1B0;
+    margin-bottom: calc(4px * var(--ar-scale));
     font-family: var(--ar-font-body);
-    font-size: calc(20px * var(--ar-scale));
+    font-size: var(--ar-text-details);
     font-weight: 500;
+    line-height: 1.2;
 }
+.ar-purchase-effects .ar-tt-stat > :first-child { flex: 1; min-width: 0; max-width: calc(276px * var(--ar-scale)); padding-right: calc(16px * var(--ar-scale)); }
+.ar-purchase-effects .ar-tt-stat > :nth-child(2) { max-width: calc(100px * var(--ar-scale)); font-family: inherit; font-weight: 500; font-variant-numeric: normal; text-align: right; }   /* RightTextBlock: Details, same face as the label */
+.ar-purchase-effects .ar-tt-uiicon { width: calc(24px * var(--ar-scale)); height: calc(24px * var(--ar-scale)); }
 .ar-purchase-effects .ar-tt-stat > :nth-child(2) { margin-left: auto; }
-.ar-purchase-reqs { display: flex; flex-direction: column; gap: 6px; padding-top: calc(8px * var(--ar-scale)); font-size: calc(17px * var(--ar-scale)); font-weight: 600; }
-.ar-purchase-reqs > li { display: flex; align-items: center; gap: 8px; }
-.ar-purchase-action { background: #EBDECB; }
+.ar-purchase-reqs { display: flex; align-items: center; gap: calc(6px * var(--ar-scale)); font-family: var(--ar-font-body); font-size: var(--ar-text-caption); font-weight: 500; line-height: 1.3; color: rgb(9 12 25 / 0.5); }   /* site note, muted */
+.ar-purchase-reqs-icon { flex: none; width: calc(16px * var(--ar-scale)) !important; height: calc(16px * var(--ar-scale)) !important; }
+.ar-purchase-action { overflow: hidden; border-radius: 0 0 calc(8px * var(--ar-scale)) calc(8px * var(--ar-scale)); background: #EBDECB; }   /* the panel ends with the cost section: no AmountSelector / buttons on the site */
 .ar-purchase-section {      /* ItemAmountsSection: RoundedBox SecondaryPale, padding 0 24 */
     padding: 0 calc(24px * var(--ar-scale));
 }
@@ -380,9 +332,36 @@
     margin-bottom: calc(8px * var(--ar-scale));
     background: #CEC1B0;
 }
+/* ItemValueSection (see ValueCost in view.tsx): padding 24 16 24 16, Secondary text. */
+.ar-value { padding: calc(16px * var(--ar-scale)) calc(24px * var(--ar-scale)); color: #090C19; }
+.ar-value-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ar-value-row:first-child { padding-bottom: calc(12px * var(--ar-scale)); }
+.ar-purchase-h6 { font-size: calc(20px * var(--ar-scale)); font-weight: 700; line-height: 1.2; }   /* H6 */
+.ar-value-exchange { flex: none; }
+.ar-value-divider { margin: calc(12px * var(--ar-scale)) 0; }
+.ar-value-entries { display: flex; flex-wrap: wrap; gap: calc(8px * var(--ar-scale)); }
+.ar-value-entries + .ar-value-items { margin-top: calc(8px * var(--ar-scale)); }   /* AcceptedItemsSpacer 8 */
+.ar-value-category {         /* WBP_TradeInputCategory: 48, RoundedBox 8 Tertiary, icon 36 SecondaryMid */
+    display: grid;
+    place-items: center;
+    width: calc(48px * var(--ar-scale));
+    height: calc(48px * var(--ar-scale));
+    border-radius: calc(8px * var(--ar-scale));
+    background: #2E3241;
+    color: #A4A5AA;
+}
+.ar-value-tile { width: calc(48px * var(--ar-scale)) !important; height: calc(48px * var(--ar-scale)) !important; }   /* WBP_TradeInputItem */
+.ar-value-amount { display: inline-flex; align-items: center; gap: 4px; font-family: var(--ar-font-ui); font-size: var(--ar-text-button); font-weight: 700; }   /* WBP_CurrencyAmount: icon 24 (right 4), Button text = Urbanist Bold 15 pt */
+/* CostItemsEntryBox: vertical, entries 8 apart, bottom 12. WBP_CostItem: HorizontalBox (bottom 8) of a
+   48 × 48 inventory tile (no bottom bar, icon 40) and a VerticalBox (fill, left 16): NameText (Details,
+   Secondary, ellipsis) over AmountSection (BodyEmphasis); Divider SecondaryLight along the bottom. */
+.ar-purchase-costs { display: flex; flex-direction: column; gap: calc(8px * var(--ar-scale)); padding-bottom: calc(12px * var(--ar-scale)); }
 .ar-purchase-cost { border-bottom: 1px solid #CEC1B0; }
-.ar-purchase-cost-name { font-size: calc(17px * var(--ar-scale)); font-weight: 500; line-height: 1.3; }   /* Details */
-.ar-purchase-cost-amount { font-size: calc(20px * var(--ar-scale)); font-weight: 700; line-height: 1.2; color: #3F92AC; font-variant-numeric: tabular-nums; }   /* BodyEmphasis, measured colour */
+.ar-purchase-cost-row { display: flex; align-items: center; padding-bottom: calc(8px * var(--ar-scale)); }
+.ar-purchase-cost-tile { flex: none; width: calc(48px * var(--ar-scale)) !important; height: calc(48px * var(--ar-scale)) !important; }
+.ar-purchase-cost-text { display: flex; min-width: 0; flex: 1; flex-direction: column; justify-content: center; padding-left: calc(16px * var(--ar-scale)); color: #090C19; }
+.ar-purchase-cost-name { overflow: hidden; font-family: var(--ar-font-body); font-size: var(--ar-text-details); font-weight: 500; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }   /* Details */
+.ar-purchase-cost-amount { font-family: var(--ar-font-body); font-size: calc(18.67px * var(--ar-scale)); font-weight: 500; line-height: 1.2; color: #3F92AC; }   /* BodyEmphasis: Barlow Medium 14 pt; measured colour */
 .ar-purchase-buy { padding: calc(18px * var(--ar-scale)) calc(24px * var(--ar-scale)) calc(24px * var(--ar-scale)); }
 .ar-amount {                /* WBP_AmountSelector: 54 high */
     display: flex;
@@ -427,6 +406,26 @@
     font-weight: 700;
     cursor: not-allowed;
 }
+.ar-purchase-btn--trade {   /* TradeButton: SecondaryButton bundle — Secondary fill, Primary label, key prompt left */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(12px * var(--ar-scale));
+    background: #090C19;
+    color: #F9EEDF;
+}
+.ar-purchase-key {
+    display: grid;
+    place-items: center;
+    min-width: calc(32px * var(--ar-scale));
+    height: calc(32px * var(--ar-scale));
+    border-radius: calc(4px * var(--ar-scale));
+    background: #F9EEDF;
+    color: #000;
+    font-family: inherit;
+    font-size: calc(18px * var(--ar-scale));
+    font-weight: 700;
+}
 .ar-mask-icon {
     display: inline-block;
     flex: none;
@@ -437,8 +436,19 @@
 
 /* WBP_PurchaseBase ItemValueSection: ItemValueHeader1 (Secondary, centred) over the
    WBP_CurrencyAmount; then ItemValueHeader2 "Eligible Items" and the eligible item tiles. */
-.ar-purchase-value { display: grid; justify-items: center; gap: calc(4px * var(--ar-scale)); padding: calc(12px * var(--ar-scale)) 0; color: #090C19; font-size: calc(17px * var(--ar-scale)); font-weight: 700; text-align: center; }
-.ar-purchase-value-amount { display: inline-flex; align-items: center; gap: calc(6px * var(--ar-scale)); font-size: calc(24px * var(--ar-scale)); font-variant-numeric: tabular-nums; }
-.ar-purchase-value-tags { display: flex; flex-wrap: wrap; gap: calc(6px * var(--ar-scale)); padding-bottom: calc(8px * var(--ar-scale)); }
-.ar-purchase-value-tags > span { padding: 0 calc(8px * var(--ar-scale)); border-radius: 999px; background: #090C19; color: #F9EEDF; font-size: calc(14px * var(--ar-scale)); line-height: 1.6; }
-.ar-purchase-eligible { display: flex; flex-wrap: wrap; gap: calc(6px * var(--ar-scale)); }
+
+/* ── Services (Ermal): UStashUpgradeOfferTileWidget ─────────────────────────────────────────
+   ProgressBar (URoundedProgressBarWidget): MaxLevel notches, CurrentLevel filled; SlotCountText "+N". */
+/* BottomBar: HorizontalBox, padding 4 4: WBP_RoundedProgressBar (fill; 10 high, radius 4, notches 2,
+   Tertiary backplate) · SlotCountText (Details, Primary, left 4). Icon 56 × 56 (offset 0, 12). */
+.ar-offer-tile--stash > .ar-offer-art { width: 58.333cqh; height: 58.333cqh; }
+.ar-offer-tile--stash > .ar-offer-bar { padding: 0 4.1667cqh; gap: 4.1667cqh; }
+.ar-offer-tile--stash .ar-offer-cost { margin-left: 0; }
+.ar-offer-tile--stash .ar-offer-text:has(> .ar-stash-bar) { flex: 1 1 auto; display: flex; }
+.ar-stash-bar { display: flex; flex: 1 1 auto; gap: 2.083cqh; height: 10.417cqh; overflow: hidden; border-radius: 4.1667cqh; }
+.ar-stash-bar > span { flex: 1; background: #2E3241; }
+.ar-stash-bar > span[data-on="true"] { background: #F9EEDF; }
+.ar-stash-levels { display: grid; gap: calc(8px * var(--ar-scale)); padding-top: calc(8px * var(--ar-scale)); }
+.ar-stash-level { color: rgb(9 12 25 / 0.45) !important; border-color: transparent; }
+.ar-stash-level:hover { color: rgb(9 12 25 / 0.75) !important; }
+.ar-stash-level[aria-checked="true"] { border-color: #090C19 !important; color: #090C19 !important; }

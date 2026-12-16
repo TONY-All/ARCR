@@ -24,7 +24,16 @@ export function useTradeMinute(timed: boolean) {
     return useSyncExternalStore(timed ? subscribe : noSubscription, timed ? minute : noClock, noClock);
 }
 
+/** DateTimeLocalization::GetRemainingTimeShort: a day or more → ST_Time FORMAT_DAYS (GetDays),
+ *  otherwise FText::AsTimespan (h:mm:ss). */
+const FORMAT_DAYS: Record<string, (n: number) => string> = {
+    "zh-CN": (n) => `${n}天`,
+    "ja-JP": (n) => `${n}日`,
+    "en-US": (n) => `${n} ${n === 1 ? "day" : "days"}`,
+};
+
 export function TradeCountdown({ deadline }: { deadline: number }) {
+    const { locale } = useI18n();
     const now = useSyncExternalStore(subscribe, second, noClock);
     if (now === null) return null;
     const seconds = Math.max(0, (deadline - now) / 1000);
@@ -33,8 +42,8 @@ export function TradeCountdown({ deadline }: { deadline: number }) {
         .map((value) => String(value).padStart(2, "0")).join(":");
     return (
         <span role="timer" className="ar-purchase-hud inline-flex items-center whitespace-nowrap tabular-nums">
-            <MaskIcon src={UI_ICON.timer} size={18} className="mr-1.5" />
-            {days > 0 ? `${days}d ${hms}` : hms}
+            <MaskIcon src={UI_ICON.timer} size={20} className="mr-1.5" />
+            {days > 0 ? (FORMAT_DAYS[locale] ?? FORMAT_DAYS["en-US"])(days) : hms}
         </span>
     );
 }

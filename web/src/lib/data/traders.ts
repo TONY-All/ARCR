@@ -28,7 +28,7 @@ export interface OfferValueCost {
     value: number;
     items: EntityRef[];
     /** 按物品分类标签限定（name 为游戏显示名） */
-    tags: { tag: string; name: string | null }[];
+    tags: { tag: string; name: string | null; iconUrl?: string | null }[];
 }
 
 export interface TraderPageOffer {
@@ -45,6 +45,28 @@ export interface TraderPageOffer {
     /** 上下架时间，北京时间 YYYY-MM-DD HH:mm */
     start: string | null;
     end: string | null;
+    /** 在服务端快照 offers.json 里的下标（客户端按这个顺序遍历报价） */
+    serverOrder?: number | null;
+    /** 窗口满 7 天（EndDate − StartDate ≥ 604800 s）：参与「每周限定」倒计时 */
+    weeklyTimer?: boolean;
+}
+
+/** 储备箱扩容一级：当前装的 BonusStashContainer、它的格数、升到下一级的物品价值价格 */
+export interface StashLevel {
+    assetId: string;
+    slots: number;
+    upgradeCost: OfferValueCost | null;
+}
+
+/** 埃尔马尔的「服务」：储备箱扩容（UStashUpgradeOfferViewData） */
+export interface StashService {
+    title: string | null;
+    description: string | null;
+    /** 「储备箱栏位+{0}」 */
+    effectFormat: string | null;
+    iconUrl: string | null;
+    maxLevel: number;
+    levels: StashLevel[];
 }
 
 export interface TraderQuestRef {
@@ -64,6 +86,8 @@ export interface TraderPageEntry {
     portrait: TraderImage | null;
     preview: TraderImage | null;
     offers: TraderPageOffer[];
+    /** 只有埃尔马尔有：储备箱扩容 */
+    services?: { stash?: StashService } | null;
     quests: TraderQuestRef[];
     src: { base: DataSource; offers: DataSource; quests: DataSource };
 }
@@ -77,8 +101,12 @@ export interface TraderStrings {
     eligibleItems: string;
     dailyOffers: string;
     weeklyOffers: string;
+    /** 「服务」分区标题（ID_OFFERS_SECTION_SERVICES） */
+    services?: string;
     trade: string;
     purchase: string;
+    /** TradeButton label, shown instead of PurchaseButton for an item-value price */
+    selectItems?: string;
     locked: string;
     remainingTime: string;
     noTrades: string;
@@ -95,10 +123,11 @@ export const loadTraderPage = cache(async (locale: UiLocale): Promise<TraderPage
 });
 
 /** 货架里出现的所有编号（物品格、价格、条件） */
-export function offerRefIds(offers: TraderPageOffer[]): Set<string> {
+export function offerRefIds(offers: TraderPageOffer[], services?: TraderPageEntry["services"]): Set<string> {
     const ids = new Set<string>();
     for (const o of offers) {
         [...o.items, ...o.price, ...o.requires, ...(o.valueCost?.items ?? [])].forEach((r) => ids.add(r.id));
     }
+    for (const lv of services?.stash?.levels ?? []) lv.upgradeCost?.items.forEach((r) => ids.add(r.id));
     return ids;
 }

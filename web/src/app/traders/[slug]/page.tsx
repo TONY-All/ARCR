@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { loadCatalog } from "@/lib/data/catalog";
 import { getDataVersion, loadItemDetails } from "@/lib/data/load";
+import { loadItemArt, tileEntry } from "@/lib/data/item-art";
 import { loadTraderPage, offerRefIds } from "@/lib/data/traders";
 import { buildLocalizedMetadata, getRequestSeoLocale } from "@/lib/seo-metadata";
 import "@/styles/traders.css";
@@ -47,23 +48,26 @@ export default async function TraderDetailPage({ params }: Params) {
     const trader = data.traders.find((t) => t.slug === slug);
     if (!trader) notFound();
 
-    const ids = offerRefIds(trader.offers);
+    const ids = offerRefIds(trader.offers, trader.services);
+    const art = await loadItemArt();
+    const byId = new Map(catalog.map((c) => [String(c.id), c]));
     const refs: Record<string, OfferRefInfo> = {};
-    const tooltipItems = catalog.filter((c) => ids.has(String(c.id)));
-    for (const c of tooltipItems) {
-        const id = String(c.id);
+    for (const id of ids) {
+        const tile = tileEntry(art, id);
+        const c = byId.get(id);
+        if (!tile && !c) continue;
         refs[id] = {
-            tier: c.tier,
-            category: c.category,
-            iconUrl: c.iconUrl,
-            typeIconUrl: c.typeIconUrl,
-            level: c.level,
-            levelIconUrl: c.levelIconUrl,
-            stackSize: c.stackSize,
-            tagLabel: c.tooltips?.[locale]?.tagLabel ?? null,
-            description: details[id]?.description ?? null,
+            // Tile art always from the shared item-art table; catalog facts only for catalog items.
+            ...(tile ?? { tier: c!.tier, category: c!.category }),
+            level: c?.level,
+            levelIconUrl: c?.levelIconUrl,
+            inCatalog: !!c,
+            stackSize: c?.stackSize ?? 1,
+            tagLabel: c?.tooltips?.[locale]?.tagLabel ?? null,
+            description: c ? details[id]?.description ?? null : null,
         };
     }
+    const tooltipItems = catalog.filter((c) => ids.has(String(c.id)));
 
     return (
         <TraderDetailView

@@ -34,6 +34,7 @@ export const UI_ICON = {
     quest: "/assets/ui/traders/T_UI_Icon_Quest.webp",
     coin: "/assets/ui/traders/T_UI_GrindCurrencyImproved.webp",
     check: "/assets/ui/traders/T_Icon_Checkmark_Small.webp",
+    exchange: "/assets/ui/traders/T_UI_Icon_Exchange.webp",
 } as const;
 
 /** The coin currency (钱币): drawn with the game's currency glyph in tiles. */

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "../styles/arc-tokens.css";
 @import "../styles/ar-web.css";
+@import "../styles/item-tile.css";
 @import "../styles/md3-schemes.css";
 @import "../styles/md3-tokens.css";
 

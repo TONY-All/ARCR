@@ -1,0 +1,106 @@
+/* ════ Shared item tile, offer size (ItemTile size="offer" in app/items/item-visuals.tsx) ════
+   The inventory and small sizes live in arc-tokens.css (.ar-item-tile). */
+
+/* ── WBP_OfferTile: WBP_InventoryTileAndBorderWidget at the TileView entry size 152 × 96 ──
+   Background (well, quality badge, outline, bar) is one image per quality, baked from the
+   offer tiles in B2.png (ArcSite/research/site_export/item_tile_bake/offer/bake_offer.py): the
+   badge is a circle tangent to the left edge and the bar top, radius 31.3 / 39.3 / 47.8 / 57.3
+   design px for quality 1–4 (5 extrapolated). Children use cqh: 96 design px = 100cqh. */
+.ar-offer-tile {
+    position: relative;
+    display: block;
+    width: calc(152px * var(--ar-scale));
+    height: calc(96px * var(--ar-scale));
+    container-type: size;
+    border-radius: calc(8px * var(--ar-scale));
+    background: url("/assets/ui/tiles/offer-q0.png") 0 0 / 100% 100% no-repeat;
+    color: #F9EEDF;
+}
+.ar-offer-q1 { background-image: url("/assets/ui/tiles/offer-q1.png"); }
+.ar-offer-q2 { background-image: url("/assets/ui/tiles/offer-q2.png"); }
+.ar-offer-q3 { background-image: url("/assets/ui/tiles/offer-q3.png"); }
+.ar-offer-q4 { background-image: url("/assets/ui/tiles/offer-q4.png"); }
+.ar-offer-q5 { background-image: url("/assets/ui/tiles/offer-q5.png"); }
+/* Blueprints: ShowBackgroundGrid baked per quality (blueprint-blue well + grid in the tile's 152 × 96 UV). */
+.ar-offer-tile--grid { background-image: url("/assets/ui/tiles/offer-q0-grid.png"); }
+.ar-offer-tile--grid.ar-offer-q1 { background-image: url("/assets/ui/tiles/offer-q1-grid.png"); }
+.ar-offer-tile--grid.ar-offer-q2 { background-image: url("/assets/ui/tiles/offer-q2-grid.png"); }
+.ar-offer-tile--grid.ar-offer-q3 { background-image: url("/assets/ui/tiles/offer-q3-grid.png"); }
+.ar-offer-tile--grid.ar-offer-q4 { background-image: url("/assets/ui/tiles/offer-q4-grid.png"); }
+.ar-offer-tile--grid.ar-offer-q5 { background-image: url("/assets/ui/tiles/offer-q5-grid.png"); }
+/* Item art: the 72-high content area, art 72 high centred (as the inventory tile). */
+.ar-offer-art {
+    position: absolute;
+    top: 37.5cqh;
+    left: 50%;
+    width: 75cqh;
+    height: 75cqh;
+    object-fit: contain;
+    transform: translate(-50%, -50%);
+    transition: transform 120ms ease-out;
+}
+:is(a, button):hover > .ar-offer-tile > .ar-offer-art { transform: translate(-50%, -50%) scale(1.05); }
+.ar-offer-art--text {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 90%;
+    text-align: center;
+    font-size: 13cqh;
+    line-height: 1.15;
+    color: #CEC1B0;
+}
+/* Status icons top-right (HorizontalBox padding top 4 right 4; each 20 × 20, Primary). */
+.ar-offer-status { position: absolute; top: 4.1667cqh; right: 4.1667cqh; z-index: 1; display: flex; }
+.ar-offer-status > span:not(.ar-new),
+.ar-offer-type,
+.ar-offer-cost-icon--mask {
+    background-color: currentColor;
+    -webkit-mask: var(--ar-mask) center / contain no-repeat;
+    mask: var(--ar-mask) center / contain no-repeat;
+}
+.ar-offer-status > span:not(.ar-new) { width: 20.833cqh; height: 20.833cqh; }
+.ar-offer-status > .ar-new { --ar-new-color: #F9EEDF; width: 16.667cqh; height: 16.667cqh; margin: 2.083cqh 0 0 2.083cqh; }  /* NewIcon 16, Primary */
+[aria-pressed="true"] > .ar-offer-tile .ar-new,
+.ar-offer-tile[data-selected="true"] .ar-new { --ar-new-color: #090C19; }
+/* BottomBar (24 high): TypeIcon 20 · AmountTextBlock · fill · CurrencyIcon 16 (+2) · CostTextBlock */
+.ar-offer-bar {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    height: 25cqh;
+    padding: 0 4.1667cqh 0 3.125cqh;
+}
+.ar-offer-type { width: 20.833cqh; height: 20.833cqh; flex: none; margin-right: 2.083cqh; }
+.ar-offer-text {
+    font-family: "Barlow", var(--ar-font-body);
+    font-size: 17.3cqh;
+    font-weight: 500;
+    line-height: 1;
+    font-variant-numeric: lining-nums;
+    white-space: nowrap;
+}
+.ar-offer-cost { display: inline-flex; align-items: center; margin-left: auto; }
+.ar-offer-cost-icon { flex: none; width: 16.667cqh; height: 16.667cqh; margin-right: 2.083cqh; object-fit: contain; }
+/* Selected (SetSelected → IsSelected, game capture B2.png): the well turns Primary while the
+   quality badge, the bar and the quality outline stay — baked per quality as offer-q{n}-sel.png. */
+[aria-pressed="true"] > .ar-offer-tile,
+.ar-offer-tile[data-selected="true"] { background-image: url("/assets/ui/tiles/offer-q0-sel.png"); }
+:is([aria-pressed="true"] > .ar-offer-tile, .ar-offer-tile[data-selected="true"]).ar-offer-q1 { background-image: url("/assets/ui/tiles/offer-q1-sel.png"); }
+:is([aria-pressed="true"] > .ar-offer-tile, .ar-offer-tile[data-selected="true"]).ar-offer-q2 { background-image: url("/assets/ui/tiles/offer-q2-sel.png"); }
+:is([aria-pressed="true"] > .ar-offer-tile, .ar-offer-tile[data-selected="true"]).ar-offer-q3 { background-image: url("/assets/ui/tiles/offer-q3-sel.png"); }
+:is([aria-pressed="true"] > .ar-offer-tile, .ar-offer-tile[data-selected="true"]).ar-offer-q4 { background-image: url("/assets/ui/tiles/offer-q4-sel.png"); }
+:is([aria-pressed="true"] > .ar-offer-tile, .ar-offer-tile[data-selected="true"]).ar-offer-q5 { background-image: url("/assets/ui/tiles/offer-q5-sel.png"); }
+[aria-pressed="true"] > .ar-offer-tile > .ar-offer-status,
+.ar-offer-tile[data-selected="true"] > .ar-offer-status { color: #090C19; }
+
+/* No art: the category glyph at 60% (same fallback as the inventory tile). */
+.ar-offer-art--glyph { display: flex; align-items: center; justify-content: center; opacity: 0.6; }
+.ar-offer-art--glyph > svg { width: 56%; height: 56%; }
+
+/* bInvertIconWhenSelected (emotes): the white glyph turns dark on the selected well. */
+[aria-pressed="true"] > .ar-offer-tile[data-invert-selected="true"] > .ar-offer-art,
+.ar-offer-tile[data-selected="true"][data-invert-selected="true"] > .ar-offer-art { filter: invert(1); }

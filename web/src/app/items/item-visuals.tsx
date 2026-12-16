@@ -17,7 +17,7 @@ import {
     mdToll,
     mdWeight,
 } from "@/components/md3/icons";
-import type { CatalogCategory, RarityTier, SampleCatalogEntry } from "@/lib/sample-catalog";
+import type { CatalogCategory, RarityTier } from "@/lib/sample-catalog";
 
 /* ==========================================================================
    Catalog item visuals shared by /items and /loadout (DESIGN.md 8.11 / 8.3).
@@ -89,16 +89,55 @@ function TileGlow() {
  * or link, the whole control stays the click target but only the tile lights
  * up on hover / focus (TILE-1). `selected` draws the 2px selected frame.
  */
+/** What a tile needs to draw an item: the shared item-art table (data/<ver>/item-art.json) or a catalog entry. */
+export interface ItemTileEntry {
+    /** Null for items outside the catalog (cosmetics): no category glyph, no blueprint grid. */
+    category?: CatalogCategory | null;
+    tier: RarityTier | number;
+    iconUrl?: string;
+    typeIconUrl?: string;
+    levelIconUrl?: string;
+    level?: number;
+    stackSize?: number;
+    /** Offer tile: invert the icon on the selected (Primary) well — emotes' white glyphs. */
+    invertSelected?: boolean;
+}
+
+function TileArt({ entry, className, glyphClassName }: { entry: ItemTileEntry; className?: string; glyphClassName?: string }) {
+    if (entry.iconUrl) return <img className={className} src={entry.iconUrl} alt="" loading="lazy" decoding="async" draggable={false} />;
+    // No art: the category glyph at 60% (or a neutral one for items outside the catalog).
+    return <Icon path={entry.category ? CATEGORY_ICONS[entry.category] : mdCategory} size={40} className={glyphClassName} />;
+}
+
+/**
+ * The one item tile of the site. Every place that shows an item draws it with this component,
+ * so art, quality, blueprint grid, type icon and the hover / selected states stay the same:
+ *
+ * - `size="slot"` (default): WBP_InventoryItemSlot, 96 × 96 with the bottom bar — item lists,
+ *   loadout, recipes. `bar={false}` drops the bar for small list tiles (48, cost rows, rewards).
+ * - `size="offer"`: WBP_OfferTile, 152 × 96 — trader and workshop offers. The bar takes the
+ *   offer's own text (`amount`, `cost`) and the top-right `status` icons.
+ *
+ * `fluid` stretches the slot tile to its column as a square (inventory grids).
+ * `glow` makes the tile the glow host: placed as the direct child of a button or link, the
+ * whole control stays the click target but only the tile lights up on hover / focus (TILE-1).
+ * `selected` draws the selected state.
+ */
 export function ItemTile({
     entry,
+    size = "slot",
     fluid = false,
     bar = true,
     glow = false,
     selected = false,
     quantity,
+    amount,
+    cost,
+    status,
     className,
 }: {
-    entry: Pick<SampleCatalogEntry, "category" | "tier" | "stackSize" | "iconUrl" | "typeIconUrl" | "levelIconUrl" | "level">;
+    entry: ItemTileEntry;
+    size?: "slot" | "offer";
     fluid?: boolean;
     /** Bottom bar with the type icon and stack size; drop it for small list tiles. */
     bar?: boolean;
@@ -108,8 +147,40 @@ export function ItemTile({
     selected?: boolean;
     /** An amount to show in the bar even when it is 1 (recipe inputs / outputs); replaces the stack size. */
     quantity?: number;
+    /** Offer tile: AmountTextBlock (stock left "n/max", or ×qty). */
+    amount?: React.ReactNode;
+    /** Offer tile: CostSection (currency icon + cost text). */
+    cost?: React.ReactNode;
+    /** Offer tile: status icons top right (lock, timer, new). */
+    status?: React.ReactNode;
     className?: string;
 }) {
+    const tier = Math.max(0, Math.min(5, Math.round(entry.tier || 0)));
+    // UInventoryItemSlotWidget: items tagged Inventory.ItemType.Recipe set the tile
+    // material's ShowBackgroundGrid (every blueprint).
+    const grid = entry.category === "blueprint";
+    const typeIcon = entry.typeIconUrl
+        ? <span className="ar-item-tile-type" style={{ ["--ar-type-icon" as string]: `url("${entry.typeIconUrl}")` }} />
+        : null;
+
+    if (size === "offer") {
+        // WBP_OfferTile: WBP_InventoryTileAndBorderWidget at the TileView entry size 152 × 96.
+        return (
+            <span data-selected={selected ? "true" : undefined} data-invert-selected={entry.invertSelected ? "true" : undefined} className={cn("ar-offer-tile", `ar-offer-q${tier}`, grid && "ar-offer-tile--grid", className)}>
+                <TileArt entry={entry} className="ar-offer-art" glyphClassName="ar-offer-art ar-offer-art--glyph" />
+                {status && <span className="ar-offer-status" aria-hidden="true">{status}</span>}
+                <span className="ar-offer-bar">
+                    {entry.typeIconUrl
+                        ? <span className="ar-offer-type" style={{ ["--ar-mask" as string]: `url("${entry.typeIconUrl}")` }} />
+                        : entry.category ? <span className="ar-offer-type" style={{ ["--ar-mask" as string]: `url("${CATEGORY_ICONS[entry.category]}")` }} /> : null}
+                    {amount !== undefined && amount !== null && <span className="ar-offer-text">{amount}</span>}
+                    {cost && <span className="ar-offer-cost">{cost}</span>}
+                </span>
+                {glow && <TileGlow />}
+            </span>
+        );
+    }
+
     // WBP_InventoryItemSlot bottom bar: TypeIcon left, a fill spacer, StackSizeText,
     // UpgradeIcon right. The game draws nothing where the type icon resolves to none.
     // A catalog tile stands for one item, like the tooltip (1/max): stackable items
@@ -119,34 +190,21 @@ export function ItemTile({
             data-selected={selected ? "true" : undefined}
             className={cn(
                 "ar-item-tile",
-                `ar-rarity-${entry.tier}`,
-                // UInventoryItemSlotWidget: items tagged Inventory.ItemType.Recipe set the tile
-                // material's ShowBackgroundGrid (every blueprint).
-                entry.category === "blueprint" && "ar-item-tile--grid",
+                `ar-rarity-${tier}`,
+                grid && "ar-item-tile--grid",
                 !bar && "ar-item-tile--bare",
                 fluid && "aspect-square h-auto w-full",
                 className,
             )}
         >
-            {entry.category === "blueprint" && <span className="ar-item-tile-grid" aria-hidden="true" />}
-            {entry.iconUrl ? (
-                <img src={entry.iconUrl} alt="" loading="lazy" decoding="async" draggable={false} />
-            ) : (
-                <Icon path={CATEGORY_ICONS[entry.category]} size={40} className="!h-[42%] !w-[42%] opacity-60" />
-            )}
+            {grid && <span className="ar-item-tile-grid" aria-hidden="true" />}
+            <TileArt entry={entry} glyphClassName="!h-[42%] !w-[42%] opacity-60" />
             {bar && (
                 <span className="ar-item-tile-bar">
-                    {entry.typeIconUrl ? (
-                        <span
-                            className="ar-item-tile-type"
-                            style={{ ["--ar-type-icon" as string]: `url("${entry.typeIconUrl}")` }}
-                        />
-                    ) : (
-                        <span className="ar-item-tile-type ar-item-tile-type--none" />
-                    )}
+                    {typeIcon ?? <span className="ar-item-tile-type ar-item-tile-type--none" />}
                     {quantity !== undefined
                         ? <span className="ar-item-tile-qty">×{quantity}</span>
-                        : !entry.level && entry.stackSize > 1 && <span className="ar-item-tile-qty">×1</span>}
+                        : !entry.level && (entry.stackSize ?? 1) > 1 && <span className="ar-item-tile-qty">×1</span>}
                     {entry.level ? (
                         entry.levelIconUrl ? (
                             <span

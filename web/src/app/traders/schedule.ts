@@ -1,7 +1,6 @@
 import type { TraderPageOffer } from "@/lib/data/traders";
 
 const MINUTE = 60_000;
-const WEEK = 7 * 24 * 60 * MINUTE;
 
 /** The offer export uses Beijing time, independent of the viewer's time zone. */
 export function beijingTime(value: string): number {
@@ -30,11 +29,18 @@ export function tradeSchedule(offers: readonly TraderPageOffer[], now: number | 
     const shelf: TraderPageOffer[] = [];
     let newCount = 0;
     let weeklyEnd: number | null = null;
+    let weeklyOrder = -1;
     for (const { offer, start, end } of windows) {
         if (!(start <= at && at < end)) continue;
         shelf.push(offer); // Preserve the server's shelf order, including carry-overs.
         if (previewStart && offer.start === previewStart) newCount++;
-        if (!previewStart && end - start <= WEEK) weeklyEnd = Math.max(weeklyEnd ?? 0, end);
+        // UNPCTradeViewModel::RecreateViewData: in server order, the last live offer whose window is at
+        // least 7 days (EndDate − StartDate ≥ 604800 s) sets WeeklyOffersRefreshTimestampUnix. One-week
+        // windows end at 04:59:59 (604799 s) and so never count.
+        if (!previewStart && offer.weeklyTimer && (offer.serverOrder ?? -1) >= weeklyOrder) {
+            weeklyOrder = offer.serverOrder ?? -1;
+            weeklyEnd = end;
+        }
     }
     return { shelf, futureStarts: [...starts].sort(), previewStart, newCount, weeklyEnd };
 }

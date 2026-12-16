@@ -9,8 +9,8 @@ const offers = [
     { offerId: "last", start: newYear, end: "2027-01-25 04:59" },
     { offerId: "old", start: "2026-12-07 05:00", end: "2026-12-14 04:59" },
     { offerId: "new", start: next, end: "2026-12-28 04:59" },
-    { offerId: "current", start: "2026-12-14 05:00", end: "2026-12-21 04:59" },
-    { offerId: "kept", start: "2026-12-14 05:00", end: "2027-01-04 04:59" },
+    { offerId: "current", start: "2026-12-14 05:00", end: "2026-12-21 04:59", serverOrder: 1, weeklyTimer: false },
+    { offerId: "kept", start: "2026-12-14 05:00", end: "2027-01-04 04:59", serverOrder: 0, weeklyTimer: true },
     { offerId: "another", start: next, end: "2027-01-11 04:59" },
 ];
 const ids = ({ shelf }) => shelf.map((offer) => offer.offerId);
@@ -26,7 +26,7 @@ test("uses UTC+8, not local time; sorts distinct starts and keeps the original s
     assert.equal(beijingTime(next), Date.UTC(2026, 11, 20, 21));
     const current = tradeSchedule(offers, now, null);
     assert.deepEqual(ids(current), ["current", "kept"]);
-    assert.equal(current.weeklyEnd, beijingTime(next));
+    assert.equal(current.weeklyEnd, beijingTime("2027-01-04 05:00"));
     assert.deepEqual(current.futureStarts, [next, newYear]);
     const preview = tradeSchedule(offers, now, next);
     assert.deepEqual(ids(preview), ["new", "kept", "another"]);
@@ -69,4 +69,14 @@ test("keeps undated offers and respects open-ended windows without inventing a w
     assert.deepEqual(ids(regular), ["always"]);
     assert.deepEqual(regular.futureStarts, []);
     assert.equal(regular.weeklyEnd, null);
+});
+
+test("weekly timer follows UNPCTradeViewModel: last live >= 7-day window in server order", () => {
+    const shelf = [
+        { offerId: "a", start: "2026-12-07 05:00", end: "2026-12-28 04:59", serverOrder: 67, weeklyTimer: true },
+        { offerId: "w", start: "2026-12-14 05:00", end: "2026-12-21 04:59", serverOrder: 1197, weeklyTimer: false },
+        { offerId: "b", start: "2026-12-14 05:00", end: "2027-01-04 04:59", serverOrder: 560, weeklyTimer: true },
+        { offerId: "c", start: "2026-12-07 05:00", end: "2026-12-28 04:59", serverOrder: 1109, weeklyTimer: true },
+    ];
+    assert.equal(tradeSchedule(shelf, now, null).weeklyEnd, beijingTime("2026-12-28 05:00"));
 });
