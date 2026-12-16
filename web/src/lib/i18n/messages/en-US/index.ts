@@ -110,7 +110,7 @@ const enUS = {
         },
         footer: {
             tagline: "ARC Raiders Tactical Database & Frontend Foundation",
-            disclaimer: "ARCR.cc is an unofficial community toolkit and viewer and is not affiliated with Embark Studios. ARC Raiders trademarks, game materials, and interface sound effects are © Embark Studios and their respective owners.",
+            disclaimer: "ARCR.cc is an unofficial community toolkit and viewer and is not affiliated with Embark Studios. ARC Raiders trademarks and the game materials referenced on this site (icons, models, textures, maps, text, and interface sound effects) are © Embark Studios and their respective owners and are used for informational purposes only. Rights holders may contact us to request removal.",
             links: {
                 about: "About",
                 designSystem: "Modals & Design System",
@@ -122,33 +122,70 @@ const enUS = {
     navigation: {
         groups: {
             database: "Database",
-            tools: "Tactical Tools",
+            maps: "Maps & Calendar",
+            tools: "Tools",
             system: "System & Design",
         },
         items: {
             items: {
-                label: "Items & Weapons",
-                description: "Filterable catalog of weapons, shields, tactical gadgets, and salvage materials",
+                label: "Items",
+                description: "Item stats, sources, uses, sell prices, and recycling",
             },
             arcs: {
-                label: "ARC Machines",
-                description: "Threat classes, weakpoints, and salvage drops for ARC machines",
+                label: "ARC Enemies",
+                description: "ARC part health, weakpoints, abilities, and maps",
             },
             maps: {
-                label: "Maps & Zones",
-                description: "Rust Belt surface zones, extraction elevators, and high-value POIs",
+                label: "Interactive Maps",
+                description: "Extracts, key rooms, containers, and spawns on 7 maps",
             },
             traders: {
-                label: "Traders & Quests",
-                description: "Speranza traders, contracts, quests, and workshop blueprints",
+                label: "Traders",
+                description: "Stock, prices, daily limits, and unlock tiers for 6 traders",
             },
             loadout: {
                 label: "Loadout Builder",
                 description: "Raid slot loadout builder showcasing the universal SelectorModal",
             },
             tracker: {
-                label: "Progress Tracker",
-                description: "Workshop upgrades, blueprint unlocks, and salvage checklist",
+                label: "Workbench Planner",
+                description: "Pick target levels and total workbench and Scrappy upgrade materials",
+            },
+            weapons: {
+                label: "Weapons & Mods",
+                description: "Weapon stats by tier I–IV, upgrade materials, mod slots, and core affix combos",
+            },
+            quests: {
+                label: "Quests",
+                description: "Prerequisites, objectives, rewards, givers, and maps for 378 quests",
+            },
+            skills: {
+                label: "Skill Tree",
+                description: "3 skill trees, 51 nodes, and per-level effects",
+            },
+            progression: {
+                label: "Progression",
+                description: "XP level rewards, reward books, raider projects, mastery, and achievements",
+            },
+            ranked: {
+                label: "Ranked & Store",
+                description: "Data hunt ranks, PvP tiers and scoring, and store products",
+            },
+            conditions: {
+                label: "Map Conditions",
+                description: "Map condition descriptions, effects, and maps",
+            },
+            calendar: {
+                label: "Calendar",
+                description: "Map condition schedule, limited trader stock, store rotation, and seasons",
+            },
+            crafting: {
+                label: "Crafting Calculator",
+                description: "Pick a target item and expand the full material tree and base totals",
+            },
+            recycle: {
+                label: "Recycle & Sell",
+                description: "Compare sell prices and recycle yields in bulk",
             },
             designSystem: {
                 label: "Design System",
@@ -286,6 +323,11 @@ const enUS = {
     },
     home: {
         hero: {
+            eyebrow: "CN server · Database",
+            title: "ARC Raiders CN Database",
+            lead: "Items, recipes, traders, quests and maps, all read from the CN client files and updated with every patch.",
+            ctaItems: "Browse items",
+            ctaAll: "All sections",
             subtitle: "ARC Raiders Tactical Database & Toolkit",
             description: "A clean community frontend with an ARC Raiders-inspired interface — featuring an adaptive 3-mode universal filter drawer, stacked accessible universal modals, a fixed dark / light palette, and reserved domain slots.",
             searchPrompt: "Search modules, sample entries, or press ⌘K…",
@@ -343,9 +385,9 @@ const enUS = {
         },
     },
     items: {
-        title: "Items & Weapons",
-        subtitle: "Live demonstration of BaseFilters + FilterDrawer + Boolean Query Syntax + Universal Detail Modal",
-        searchPlaceholder: "Search name, tag, or tier:3-5 weight:0-5…",
+        title: "Items",
+        subtitle: "CN 0.2.137.147 item database: stats, crafting, recycling, sell prices, and uses",
+        searchPlaceholder: "Type a name or id, or tier:3-5 weight:0-5 value:100-…",
         viewMode: {
             label: "View Mode",
             grid: "Grid view",
@@ -355,18 +397,27 @@ const enUS = {
             label: "Category",
             all: "All",
             weapon: "Weapons",
-            shield: "Shields & Gear",
+            shield: "Shields",
             gadget: "Gadgets",
             material: "Materials",
             consumable: "Consumables",
+            blueprint: "Blueprints",
+            mod: "Mods",
+            augment: "Augments",
+            throwable: "Throwables",
+            deployable: "Deployables",
+            currency: "Currency",
+            ammo: "Ammo",
+            misc: "Other",
         },
         tiers: {
             label: "Rarity Tier",
-            t1: "T1 Common",
-            t2: "T2 Uncommon",
-            t3: "T3 Rare",
-            t4: "T4 Epic",
-            t5: "T5 Legendary",
+            t1: "Common",
+            t2: "Uncommon",
+            t3: "Rare",
+            t4: "Epic",
+            t5: "Legendary",
+            t0: "No rarity",
         },
         options: {
             label: "Options",
@@ -374,16 +425,18 @@ const enUS = {
             includeSpoiler: "Include preview sample entries",
         },
         sort: {
-            id: "ID",
-            tier: "Rarity Tier",
+            category: "Category",
+            rarity: "Rarity",
+            name: "Name",
+            value: "Value",
+            unsorted: "Unsorted",
             weight: "Weight",
-            value: "Salvage Value",
         },
         fields: {
             category: "Category",
             tier: "Tier",
             weight: "Weight",
-            value: "Value",
+            value: "Sell price",
             yes: "Yes",
             no: "No",
             slot: "Equip Slot",
@@ -396,20 +449,61 @@ const enUS = {
         loadMore: "Load more entries",
         allLoaded: "All entries loaded",
         detailModal: {
-            subtitle: "Sample Entry Detail Modal (supports Esc & Browser Back)",
-            inspectIcon: "Preview Mark & Copy PNG",
+            subtitle: "Item preview (Esc or Back closes it)",
+            inspectIcon: "View image",
+            openPage: "Open item page",
         },
         detail: {
             goToLoadout: "Go to Loadout",
         },
         tooltip: {
+            requiredResources: "Required Resources",
+            foundIn: "Can be found in",
+            recyclesInto: "Recycles Into",
             weight: "Weight",
-            value: "Value",
+            value: "Sell price",
             stack: "Stack",
             uses: "Uses",
             slot: "Equip Slot",
             craftable: "Craftable",
             id: "ID",
+        },
+        sourceBanner: {
+            title: "Data sources",
+            body: "Stats and text come from the CN client 0.2.137.147; recipes, recycling, sell prices, and trader stock come from server data (snapshot of 2026-12-10).",
+        },
+        page: {
+            back: "Back to items",
+            noDescription: "No description",
+            craft: "Recipes",
+            outputs: "Makes",
+            requires: "Unlock",
+            traderTier: "Trader level {tier}",
+            unlockedBy: "Unlocked with:",
+            level: "level {level}",
+            upgrade: "Upgrade",
+            upgradeTo: "Upgrades to",
+            recycle: "Workbench recycling",
+            salvage: "Field salvage",
+            repair: "Repair",
+            repairAmount: "Each repair restores {percent}% durability",
+            soldBy: "Sold by traders",
+            dailyLimit: "Daily limit {count}",
+            noLimit: "No limit",
+            window: "Listed {start} – {end} (China Standard Time)",
+            usedIn: "Used in",
+            noEconomy: "The server data has no crafting, recycling, or trade records for this item.",
+            sources: "Data: client {version} · server snapshot {date}",
+            kinds: {
+                craft: "Craft",
+                field: "Field craft",
+                upgrade: "Upgrade",
+                trade: "Trade",
+            },
+            src: {
+                client: "Client",
+                server: "Server {date}",
+            },
         },
     },
     loadout: {
@@ -456,10 +550,37 @@ const enUS = {
             schemaHint: "Ready for Rust Belt surface map tiles & interactive markers (Dam Battlegrounds, Buried City, Spaceport): extraction points, Raider hatches, and loot tiers.",
         },
         traders: {
-            schemaHint: "Ready for Speranza traders, reputation unlocks, quest chains, and workshop crafting trees.",
+            schemaHint: "Planned: server-delivered trader stock — prices, daily limits, trader tier gates, and limited-time listings (China Standard Time).",
         },
         tracker: {
-            schemaHint: "Ready for local-first or cloud-synced progression tracking across workshop levels, blueprints, and raid salvage goals.",
+            schemaHint: "Planned: workbench and Scrappy level 1→5 upgrade costs (server data) — pick target levels, total the material list, and save progress locally.",
+        },
+        weapons: {
+            schemaHint: "Planned: weapon stats (client data), I→IV upgrade materials (server data), mod slots, and weapon × core affix combinations; affix values and odds need in-game capture.",
+        },
+        quests: {
+            schemaHint: "Planned: server-delivered quest data — titles and objectives, prerequisite chains, accept and completion rewards, quest givers, and maps.",
+        },
+        skills: {
+            schemaHint: "Planned: skill tree layout (server data, 3 roots, 51 nodes) and per-level skill effects (client data).",
+        },
+        progression: {
+            schemaHint: "Planned: the 75-level XP curve and rewards, 3 reward books, raider project phases and deliveries, mastery and NPC goals, and achievements; XP source values need in-game capture.",
+        },
+        ranked: {
+            schemaHint: "Planned: data hunt ranks and promotion rules, PvP tier thresholds and scoring, and prices and limits for 557 store products (server data).",
+        },
+        conditions: {
+            schemaHint: "Planned: map condition descriptions and icons (client data) and the maps they appear on; rotation rules are not in the client, so the calendar only shows the delivered schedule.",
+        },
+        calendar: {
+            schemaHint: "Planned: the delivered map condition schedule (about 4 weeks), limited trader stock, store rotation, seasons, and expedition windows; times shown in China Standard Time.",
+        },
+        crafting: {
+            schemaHint: "Planned: workbench recipes (server data, 192 recipes) — pick a target and quantity, expand the material tree recursively, and total base materials and workbench levels.",
+        },
+        recycle: {
+            schemaHint: "Planned: per-item sell prices, workbench recycle yields, and field salvage yields (server data) to compare selling and recycling in bulk.",
         },
     },
     designSystem: {

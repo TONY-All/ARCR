@@ -110,7 +110,7 @@ const jaJP = {
         },
         footer: {
             tagline: "ARC Raiders 戦術データベース＆フロントエンド基盤",
-            disclaimer: "ARCR.cc は非公式のコミュニティサイトであり、Embark Studios とは提携していません。ARC Raiders の商標、ゲーム素材、UI 効果音の著作権は Embark Studios および各権利者に帰属します。",
+            disclaimer: "ARCR.cc は非公式のコミュニティサイトであり、Embark Studios とは提携していません。ARC Raiders の商標および本サイトで引用しているゲーム素材（アイコン、モデル、テクスチャ、マップ、テキスト、UI 効果音）の著作権は Embark Studios および各権利者に帰属し、情報紹介の目的でのみ使用しています。権利者の方から削除のご要望があればご連絡ください。",
             links: {
                 about: "サイトについて",
                 designSystem: "汎用モーダル＆デザイン仕様",
@@ -121,34 +121,71 @@ const jaJP = {
     },
     navigation: {
         groups: {
-            database: "データベース",
-            tools: "戦術ツール",
+            database: "図鑑",
+            maps: "マップとカレンダー",
+            tools: "ツール",
             system: "システム＆デザイン",
         },
         items: {
             items: {
-                label: "アイテム＆武器",
-                description: "武器・シールド・戦術ガジェット・素材の多次元フィルター対応カタログ",
+                label: "アイテム",
+                description: "アイテムの性能、入手、用途、売却とリサイクル",
             },
             arcs: {
-                label: "ARC 機械",
-                description: "ARC 機械ユニットの脅威クラス・弱点部位・ドロップ素材一覧",
+                label: "ARC の敵",
+                description: "ARC の部位耐久、弱点、能力、出現マップ",
             },
             maps: {
-                label: "マップ＆エリア",
-                description: "ラストベルト地表エリア・脱出エレベーター・主要ロケーション",
+                label: "インタラクティブマップ",
+                description: "7 マップの脱出地点、鍵部屋、コンテナ、出現地点",
             },
             traders: {
-                label: "トレーダー＆タスク",
-                description: "Speranza のトレーダー・契約タスク・クラフト設計図",
+                label: "商人",
+                description: "商人 6 人の品揃え、価格、1 日の購入制限、解放ランク",
             },
             loadout: {
                 label: "ロードアウト編成",
                 description: "汎用 SelectorModal を用いた出撃スロット編成シミュレーター",
             },
             tracker: {
-                label: "進行トラッカー",
-                description: "ワークショップ強化・設計図解放・素材チェックリスト",
+                label: "作業台プランナー",
+                description: "目標レベルを選び、作業台とスクラッピーの強化素材を集計",
+            },
+            weapons: {
+                label: "武器と改造パーツ",
+                description: "武器のティア I〜IV 性能、強化素材、改造スロット、コア効果の組み合わせ",
+            },
+            quests: {
+                label: "任務",
+                description: "378 件の任務の前提条件、目標、報酬、依頼人、マップ",
+            },
+            skills: {
+                label: "スキルツリー",
+                description: "3 系統のスキルツリー、51 ノード、レベルごとの効果",
+            },
+            progression: {
+                label: "成長と報酬",
+                description: "XP レベル報酬、報酬ブック、レイダープロジェクト、熟練度、実績",
+            },
+            ranked: {
+                label: "ランクとストア",
+                description: "データハントランク、PvP ランクとスコア、ストア商品",
+            },
+            conditions: {
+                label: "マップ条件",
+                description: "マップ条件の説明、影響、出現マップ",
+            },
+            calendar: {
+                label: "カレンダー",
+                description: "マップ条件の予定、商人の期間限定品、ストアの入れ替え、シーズン",
+            },
+            crafting: {
+                label: "クラフト計算機",
+                description: "目標アイテムを選び、素材ツリーと基本素材の合計を展開",
+            },
+            recycle: {
+                label: "リサイクルと売却",
+                description: "売却価格とリサイクル産出を一括比較",
             },
             designSystem: {
                 label: "デザインシステム",
@@ -286,6 +323,11 @@ const jaJP = {
     },
     home: {
         hero: {
+            eyebrow: "中国サーバー · データベース",
+            title: "ARC Raiders 中国サーバー資料館",
+            lead: "アイテム、レシピ、商人、クエスト、マップ。すべて中国サーバーのクライアントファイルから取得し、パッチごとに更新します。",
+            ctaItems: "アイテム図鑑を見る",
+            ctaAll: "すべてのセクション",
             subtitle: "ARC Raiders 戦術データベース＆ツールキット",
             description: "ARC Raiders の UI スタイルを参考にした、クリーンなコミュニティ向けフロントエンド基盤。3モード適応型汎用フィルタードロワー、アクセシブルな汎用モーダル群、ダーク / ライトの固定パレットを備え、ゲームデータ接続スロットを完備しています。",
             searchPrompt: "モジュール・サンプル項目を検索、または ⌘K…",
@@ -343,9 +385,9 @@ const jaJP = {
         },
     },
     items: {
-        title: "アイテム＆武器",
-        subtitle: "BaseFilters + FilterDrawer + ブール検索構文 + 汎用詳細モーダルのライブデモ",
-        searchPlaceholder: "名前・タグ、または tier:3-5 weight:0-5 で検索…",
+        title: "アイテム",
+        subtitle: "中国版 0.2.137.147 のアイテム図鑑：性能、クラフト、リサイクル、売却価格、用途",
+        searchPlaceholder: "名前や ID、tier:3-5 weight:0-5 value:100-… を入力",
         viewMode: {
             label: "表示モード",
             grid: "グリッド表示",
@@ -355,18 +397,27 @@ const jaJP = {
             label: "カテゴリ",
             all: "すべて",
             weapon: "武器",
-            shield: "シールド＆装備",
+            shield: "シールド",
             gadget: "ガジェット",
             material: "素材",
             consumable: "消耗品",
+            blueprint: "設計図",
+            mod: "改造パーツ",
+            augment: "オーグメント",
+            throwable: "投擲物",
+            deployable: "設置物",
+            currency: "通貨",
+            ammo: "弾薬",
+            misc: "その他",
         },
         tiers: {
             label: "レアリティ",
-            t1: "T1 コモン",
-            t2: "T2 アンコモン",
-            t3: "T3 レア",
-            t4: "T4 エピック",
-            t5: "T5 レジェンダリー",
+            t1: "コモン",
+            t2: "アンコモン",
+            t3: "レア",
+            t4: "エピック",
+            t5: "レジェンダリー",
+            t0: "レアリティなし",
         },
         options: {
             label: "追加条件",
@@ -374,16 +425,18 @@ const jaJP = {
             includeSpoiler: "プレビュー項目を含める",
         },
         sort: {
-            id: "ID",
-            tier: "レアリティ",
+            category: "カテゴリー",
+            rarity: "レアリティ",
+            name: "名前",
+            value: "値段",
+            unsorted: "未ソート",
             weight: "重量",
-            value: "回収価値",
         },
         fields: {
             category: "カテゴリ",
             tier: "レアリティ",
             weight: "重量",
-            value: "価値",
+            value: "売却価格",
             yes: "はい",
             no: "いいえ",
             slot: "装備スロット",
@@ -396,20 +449,61 @@ const jaJP = {
         loadMore: "さらに読み込む",
         allLoaded: "すべての項目を読み込みました",
         detailModal: {
-            subtitle: "サンプル詳細モーダル（Esc / ブラウザ戻る対応）",
-            inspectIcon: "ロゴプレビュー＆PNGコピー",
+            subtitle: "アイテムのプレビュー（Esc または戻るで閉じる）",
+            inspectIcon: "画像を表示",
+            openPage: "詳細ページを開く",
         },
         detail: {
             goToLoadout: "ロードアウトへ移動",
         },
         tooltip: {
+            requiredResources: "必要な資源",
+            foundIn: "見つかる場所",
+            recyclesInto: "リサイクル後：",
             weight: "重量",
-            value: "価値",
+            value: "売却価格",
             stack: "スタック",
             uses: "用途",
             slot: "装備スロット",
             craftable: "製作可能",
             id: "ID",
+        },
+        sourceBanner: {
+            title: "データの出典",
+            body: "性能とテキストは中国版クライアント 0.2.137.147、レシピ・リサイクル・売却価格・商人の品揃えはサーバー配信データ（2026-12-10 時点）から取得しています。",
+        },
+        page: {
+            back: "アイテム一覧に戻る",
+            noDescription: "説明なし",
+            craft: "レシピ",
+            outputs: "作成物",
+            requires: "解放条件",
+            traderTier: "商人ランク {tier}",
+            unlockedBy: "次のアイテムで解放：",
+            level: "レベル {level}",
+            upgrade: "強化",
+            upgradeTo: "強化後",
+            recycle: "作業台リサイクル",
+            salvage: "現地分解",
+            repair: "修理",
+            repairAmount: "修理 1 回で耐久 {percent}% 回復",
+            soldBy: "商人の販売",
+            dailyLimit: "1 日 {count} 個まで",
+            noLimit: "購入制限なし",
+            window: "販売期間 {start} – {end}（中国標準時）",
+            usedIn: "用途",
+            noEconomy: "サーバーデータにこのアイテムのクラフト・リサイクル・取引の記録はありません。",
+            sources: "データ：クライアント {version} · サーバー {date} 時点",
+            kinds: {
+                craft: "クラフト",
+                field: "現地クラフト",
+                upgrade: "強化",
+                trade: "取引",
+            },
+            src: {
+                client: "クライアント",
+                server: "サーバー {date}",
+            },
         },
     },
     loadout: {
@@ -456,10 +550,37 @@ const jaJP = {
             schemaHint: "ラストベルト地表マップ（Dam Battlegrounds、Buried City、Spaceport 等）の脱出地点、レイダーハッチ、コンテナ層マーカーを接続可能。",
         },
         traders: {
-            schemaHint: "Speranza のトレーダー一覧、信頼度解放、契約タスクチェーン、クラフトレシピツリーを接続可能。",
+            schemaHint: "予定：サーバー配信の商人の品揃え（価格、1 日の購入制限、商人ランク条件、期間限定の出品、中国標準時）。",
         },
         tracker: {
-            schemaHint: "ローカル保存またはアカウント同期により、ワークショップ段階・設計図解放率・収集目標リストを追跡可能。",
+            schemaHint: "予定：作業台とスクラッピーのレベル 1→5 強化コスト（サーバー配信）。目標レベルを選んで素材を集計し、進捗をローカルに保存します。",
+        },
+        weapons: {
+            schemaHint: "予定：武器性能（クライアント解析）、I→IV 強化素材（サーバー配信）、改造スロット、武器 × コア効果の組み合わせ。効果の数値と確率はゲーム内での確認が必要です。",
+        },
+        quests: {
+            schemaHint: "予定：サーバー配信の任務データ（タイトルと目標、前提任務、受注・完了報酬、依頼人、マップ）。",
+        },
+        skills: {
+            schemaHint: "予定：スキルツリーの構成（サーバー配信、ルート 3、ノード 51）と各スキルのレベル別効果（クライアント解析）。",
+        },
+        progression: {
+            schemaHint: "予定：75 レベルの XP 曲線とレベル報酬、報酬ブック 3 冊、レイダープロジェクトの段階と納品物、熟練度・NPC 目標、実績。XP の獲得量はゲーム内での確認が必要です。",
+        },
+        ranked: {
+            schemaHint: "予定：データハントのランクと昇降格ルール、PvP ランクのしきい値とスコア規則、ストア商品 557 件の価格と購入制限（サーバー配信）。",
+        },
+        conditions: {
+            schemaHint: "予定：マップ条件の説明とアイコン（クライアント解析）と出現マップ。ローテーション規則はクライアントにないため、カレンダーは配信済みの予定のみ表示します。",
+        },
+        calendar: {
+            schemaHint: "予定：配信済みのマップ条件の予定（約 4 週間）、商人の期間限定品、ストアの入れ替え、シーズンと遠征期間。時刻は中国標準時で表示します。",
+        },
+        crafting: {
+            schemaHint: "予定：作業台レシピ（サーバー配信、192 件）。目標と数量を選ぶと素材ツリーを展開し、基本素材と必要な作業台レベルを集計します。",
+        },
+        recycle: {
+            schemaHint: "予定：アイテムごとの売却価格、作業台リサイクル産出、現地分解の産出（サーバー配信）を一括比較します。",
         },
     },
     designSystem: {

@@ -110,7 +110,7 @@ const zhCN = {
         },
         footer: {
             tagline: "ARC Raiders 战术资料库与前端交互基底",
-            disclaimer: "ARCR.cc 为非官方社区工具与资料站点，与 Embark Studios 无隶属关系。ARC Raiders 相关商标、设定、游戏素材与界面音效版权归 Embark Studios 及各自权利人所有。",
+            disclaimer: "ARCR.cc 为非官方社区工具与资料站点，与 Embark Studios 无隶属关系。ARC Raiders 相关商标、设定及本站引用的游戏素材（图标、模型、贴图、地图、文本与界面音效）版权归 Embark Studios 及各自权利人所有，仅用于资料介绍与展示；如权利人有异议，请联系我们删除。",
             links: {
                 about: "关于站点",
                 designSystem: "组件与弹窗规范",
@@ -121,34 +121,71 @@ const zhCN = {
     },
     navigation: {
         groups: {
-            database: "资料库",
-            tools: "战术工具",
+            database: "图鉴",
+            maps: "地图与日历",
+            tools: "工具",
             system: "系统与设计",
         },
         items: {
             items: {
-                label: "物品与武器",
-                description: "武器、护盾、战术道具与制作材料多维筛选目录",
+                label: "物品",
+                description: "物品属性、获取、用途、出售与回收",
             },
             arcs: {
-                label: "ARC 机械",
-                description: "ARC 机械单位威胁等级、弱点部位与掉落物索引",
+                label: "ARC 敌人",
+                description: "ARC 部位血量、弱点、技能与出现地图",
             },
             maps: {
-                label: "地图与区域",
-                description: "铁锈地带地表战区、撤离点与高价值资源区",
+                label: "交互地图",
+                description: "7 张地图的撤离点、钥匙房、容器与刷怪点",
             },
             traders: {
-                label: "商人与任务",
-                description: "Speranza 地下据点商人、契约任务与制作蓝图",
+                label: "商人",
+                description: "6 位商人的货架、价格、每日限购与解锁等级",
             },
             loadout: {
                 label: "配装模拟",
                 description: "出击槽位配装编成与通用选择器弹窗交互演示",
             },
             tracker: {
-                label: "进度追踪",
-                description: "工作台升级、蓝图解锁与物资清单追踪",
+                label: "工作台规划",
+                description: "选目标等级，汇总工作台与废品仔升级材料",
+            },
+            weapons: {
+                label: "武器与改装件",
+                description: "武器 I–IV 级数值、升级材料、改装槽与核心词条组合",
+            },
+            quests: {
+                label: "任务",
+                description: "378 个任务的前置、目标、奖励、发布 NPC 与地图",
+            },
+            skills: {
+                label: "技能树",
+                description: "3 棵技能树、51 个节点与逐级效果",
+            },
+            progression: {
+                label: "成长与奖励",
+                description: "XP 等级奖励、奖励册、奇袭者项目、精通与成就",
+            },
+            ranked: {
+                label: "段位与商城",
+                description: "数据猎取段位、PvP 段位与计分、商城商品",
+            },
+            conditions: {
+                label: "地图条件",
+                description: "地图条件说明、影响与出现地图",
+            },
+            calendar: {
+                label: "日历",
+                description: "地图条件排期、商人限时货架、商城上下架与赛季",
+            },
+            crafting: {
+                label: "配方计算器",
+                description: "选目标物品，展开完整材料树与基础材料总量",
+            },
+            recycle: {
+                label: "回收与出售",
+                description: "批量对比物品的出售价与回收产出",
             },
             designSystem: {
                 label: "组件与交互规范",
@@ -286,6 +323,11 @@ const zhCN = {
     },
     home: {
         hero: {
+            eyebrow: "国服 · 资料站",
+            title: "ARC Raiders 国服资料库",
+            lead: "物品、配方、商人、任务与地图，全部取自国服客户端文件，随版本更新。",
+            ctaItems: "浏览物品图鉴",
+            ctaAll: "查看全部栏目",
             subtitle: "ARC Raiders 战术数据库与工具箱",
             description: "借鉴 ARC Raiders 界面风格的纯净社区前端基底。内置响应式通用筛选器抽屉、全栈无障碍通用弹窗体系、暗色 / 亮色固定配色与全局快捷键，内容模块已预留就绪。",
             searchPrompt: "搜索模块、占位条目或按 ⌘K 唤起命令面板…",
@@ -343,9 +385,9 @@ const zhCN = {
         },
     },
     items: {
-        title: "物品与武器",
-        subtitle: "通用筛选器（BaseFilters + FilterDrawer + 布尔搜索语法）与通用详情弹窗演示页",
-        searchPlaceholder: "输入名称、标签或 tier:3-5 weight:0-5…",
+        title: "物品",
+        subtitle: "国服 0.2.137.147 物品图鉴：属性、制作、回收、出售与用途",
+        searchPlaceholder: "输入名称或编号，或 tier:3-5 weight:0-5 value:100-…",
         viewMode: {
             label: "视图模式",
             grid: "网格视图",
@@ -355,18 +397,27 @@ const zhCN = {
             label: "物品分类",
             all: "全部",
             weapon: "武器",
-            shield: "护盾与护甲",
-            gadget: "战术道具",
-            material: "回收材料",
-            consumable: "医疗补给",
+            shield: "护盾",
+            gadget: "道具",
+            material: "材料",
+            consumable: "消耗品",
+            blueprint: "蓝图",
+            mod: "改装件",
+            augment: "强化装置",
+            throwable: "投掷物",
+            deployable: "部署物",
+            currency: "货币",
+            ammo: "弹药",
+            misc: "其他",
         },
         tiers: {
             label: "品质等级",
-            t1: "T1 普通",
-            t2: "T2 精良",
-            t3: "T3 稀有",
-            t4: "T4 史诗",
-            t5: "T5 传奇",
+            t1: "普通",
+            t2: "罕见",
+            t3: "稀有",
+            t4: "史诗",
+            t5: "传奇",
+            t0: "无品质",
         },
         options: {
             label: "附加条件",
@@ -374,16 +425,18 @@ const zhCN = {
             includeSpoiler: "包含前瞻占位条目",
         },
         sort: {
-            id: "编号",
-            tier: "品质等级",
+            category: "类别",
+            rarity: "稀有度",
+            name: "名称",
+            value: "价值",
+            unsorted: "未分类",
             weight: "重量",
-            value: "回收价值",
         },
         fields: {
             category: "分类",
             tier: "品质",
             weight: "重量",
-            value: "回收估值",
+            value: "出售价",
             yes: "是",
             no: "否",
             slot: "装配槽位",
@@ -396,20 +449,61 @@ const zhCN = {
         loadMore: "加载更多条目",
         allLoaded: "已加载全部条目",
         detailModal: {
-            subtitle: "演示条目详情弹窗（支持 Esc / 浏览器返回关闭）",
-            inspectIcon: "预览徽标与复制导出",
+            subtitle: "物品速览（Esc 或浏览器返回可关闭）",
+            inspectIcon: "查看大图",
+            openPage: "打开详情页",
         },
         detail: {
             goToLoadout: "前往配装",
         },
         tooltip: {
+            requiredResources: "需要资源",
+            foundIn: "可发现于",
+            recyclesInto: "可回收为",
             weight: "重量",
-            value: "价值",
+            value: "出售价",
             stack: "堆叠",
             uses: "用途",
             slot: "装配槽位",
             craftable: "可制作",
             id: "编号",
+        },
+        sourceBanner: {
+            title: "数据来源",
+            body: "属性与文本取自国服客户端 0.2.137.147；配方、回收、出售价与商人货架取自服务端下发数据（2026-12-10 快照）。",
+        },
+        page: {
+            back: "返回物品列表",
+            noDescription: "暂无描述",
+            craft: "制作配方",
+            outputs: "产出",
+            requires: "解锁条件",
+            traderTier: "商人等级 {tier}",
+            unlockedBy: "通过以下物品解锁：",
+            level: "{level} 级",
+            upgrade: "升级",
+            upgradeTo: "升级为",
+            recycle: "工作台回收产出",
+            salvage: "局内拆解产出",
+            repair: "维修",
+            repairAmount: "每次维修恢复 {percent}% 耐久",
+            soldBy: "商人出售",
+            dailyLimit: "每日限购 {count}",
+            noLimit: "不限购",
+            window: "上架时间 {start} – {end}（北京时间）",
+            usedIn: "用途",
+            noEconomy: "服务端数据里没有这件物品的制作、回收或交易记录。",
+            sources: "数据：客户端 {version} · 服务端快照 {date}",
+            kinds: {
+                craft: "制作",
+                field: "局内制作",
+                upgrade: "升级",
+                trade: "交易",
+            },
+            src: {
+                client: "客户端",
+                server: "服务端 {date}",
+            },
         },
     },
     loadout: {
@@ -456,10 +550,37 @@ const zhCN = {
             schemaHint: "后续可接入地表战区瓦片地图与坐标标注（如 Dam Battlegrounds、Buried City、Spaceport）：撤离电梯、舱口钥匙点与容器刷新层。",
         },
         traders: {
-            schemaHint: "后续可接入 Speranza 商人列表、好感等级解锁、任务目标链（Quests）与工作台配方树。",
+            schemaHint: "后续接入服务端下发的商人货架：价格、每日限购、商人等级门槛与限时上下架（北京时间）。",
         },
         tracker: {
-            schemaHint: "后续可复用本地持久化存储或账号同步接口，追踪工作台等级、蓝图收集率与每局物资目标清单。",
+            schemaHint: "后续接入工作台与废品仔 1→5 级升级消耗（服务端下发）：选定目标等级，汇总材料清单，并可本地保存进度。",
+        },
+        weapons: {
+            schemaHint: "后续接入武器数值（客户端解析）、I→IV 升级材料（服务端下发）、改装槽与武器 × 核心词条组合；词条数值与概率需游戏内采集。",
+        },
+        quests: {
+            schemaHint: "后续接入服务端下发的任务数据：中文标题与目标、前置任务链、接取与完成奖励、发布 NPC 和所在地图。",
+        },
+        skills: {
+            schemaHint: "后续接入技能树布局（服务端下发，3 个根节点、51 个节点）与各技能的逐级效果（客户端解析）。",
+        },
+        progression: {
+            schemaHint: "后续接入 75 级 XP 曲线与等级奖励、3 本奖励册、奇袭者项目阶段与提交物、精通目标、NPC 目标与成就；XP 来源数值需游戏内采集。",
+        },
+        ranked: {
+            schemaHint: "后续接入数据猎取段位与升降级规则、PvP 段位分数线与计分规则、557 个商城商品的价格与限购（服务端下发）。",
+        },
+        conditions: {
+            schemaHint: "后续接入地图条件的中文说明与图标（客户端解析）和出现地图；轮换规则不在客户端，日历只展示已下发的排期。",
+        },
+        calendar: {
+            schemaHint: "后续接入已下发的地图条件排期（约 4 周）、商人限时货架、商城上下架、赛季与远征窗口；时间按北京时间显示。",
+        },
+        crafting: {
+            schemaHint: "后续接入工作台配方（服务端下发，192 条）：选定目标物品与数量，递归展开材料树，汇总基础材料与所需工作台等级。",
+        },
+        recycle: {
+            schemaHint: "后续接入每个物品的出售价、工作台回收产出与局内拆解产出（服务端下发），批量比较卖钱还是回收更划算。",
         },
     },
     designSystem: {

@@ -4,5 +4,5 @@ import { NAV_GROUPS } from "@/lib/navigation";
 import { withPageBreadcrumb } from "@/lib/seo-metadata";
 
 export default withPageBreadcrumb("breadcrumbSystem", () => (
-    <BreadcrumbGroupPage group={NAV_GROUPS[2]} />
+    <BreadcrumbGroupPage group={NAV_GROUPS[3]} />
 ));
