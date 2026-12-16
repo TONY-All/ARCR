@@ -132,6 +132,12 @@ function SidebarNav({ variant, isActive, isSelected, onNavigate, path, selectedP
     // Selection moved (click or route change): slide.
     useLayoutEffect(() => {
         syncFrame(false);
+        // A remount (React Strict Mode runs effects twice in dev) stops the
+        // slide; forget the target so the next run starts it again instead of
+        // leaving the frame on the previous page's rect.
+        return () => {
+            lastTargetRef.current = null;
+        };
     }, [selectionKey, syncFrame]);
 
     // Layout changes (sidebar toggle, density, fonts, language) snap.
