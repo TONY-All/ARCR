@@ -116,6 +116,54 @@ function usePreviewVariant(): ObjectivesVariant | null {
     );
 }
 
+const QUOTES = new Set(['"', "'", "“", "”", "‘", "’", "「", "」", "『", "』", "《", "》"]);
+
+/**
+ * Where the item's name sits in the objective text ("将“常青计划”蓝图交给天玟" holds "常青计划蓝图"):
+ * compared without quote marks and case, then widened over the quotes around it. Null when the text
+ * words the item differently.
+ */
+function findItemName(text: string, name: string): [number, number] | null {
+    const keep: number[] = [];
+    let flat = "";
+    for (let i = 0; i < text.length; i++) {
+        if (QUOTES.has(text[i])) continue;
+        keep.push(i);
+        flat += text[i].toLowerCase();
+    }
+    const needle = [...name].filter((c) => !QUOTES.has(c)).join("").toLowerCase();
+    const at = needle ? flat.indexOf(needle) : -1;
+    if (at < 0) return null;
+    let start = keep[at];
+    let end = keep[at + needle.length - 1] + 1;
+    while (start > 0 && QUOTES.has(text[start - 1])) start--;
+    while (end < text.length && QUOTES.has(text[end])) end++;
+    return [start, end];
+}
+
+/** The objective text; with an item card, the item's name is marked (the whole text when it is not found). */
+function ObjectiveLabel({ text, itemName }: { text: LocalizedText; itemName: LocalizedText | null }) {
+    const { locale } = useI18n();
+    if (!itemName) return <LocalizedName value={text} />;
+    const span = itemName.lang === text.lang ? findItemName(text.text, itemName.text) : null;
+    const body = span ? (
+        <>
+            {text.text.slice(0, span[0])}
+            <span className="ar-quest-objective-item">{text.text.slice(span[0], span[1])}</span>
+            {text.text.slice(span[1])}
+        </>
+    ) : (
+        <span className="ar-quest-objective-item">{text.text}</span>
+    );
+    if (text.lang === locale) return body;
+    return (
+        <span lang={text.lang}>
+            {body}
+            <span className="ml-1 align-middle font-mono text-[0.6em] font-bold opacity-60">{text.lang.slice(0, 2).toUpperCase()}</span>
+        </span>
+    );
+}
+
 function ObjectiveRow({ o, state, inOneRound, chained, last }: { o: QuestObjective; state: ObjectiveState; inOneRound: boolean; chained: boolean; last: boolean }) {
     const { t } = useI18n();
     const tip = o.item ? itemTooltipProps(Number(o.item.id)) : {};
@@ -134,7 +182,7 @@ function ObjectiveRow({ o, state, inOneRound, chained, last }: { o: QuestObjecti
             {/* Overlay padding top 4 / bottom 16 → ObjectiveContent padding 5: Body (wrap 320) + BodyTooltip progress */}
             <span className="ar-quest-objective-content">
                 <span className="ar-quest-objective-text block type-ar-body">
-                    {o.text ? <span className="ar-quest-objective-label"><LocalizedName value={o.text} /></span> : <span className="opacity-60">{o.type}</span>}
+                    {o.text ? <ObjectiveLabel text={o.text} itemName={o.item?.name ?? null} /> : <span className="opacity-60">{o.type}</span>}
                     {o.hidden && <span className="ar-quest-hidden-tag type-ar-caption">{t("quests.page.hiddenObjective")}</span>}
                 </span>
                 {o.amount > 1 && <span className="ar-quest-progress block">{state.done ? formatNumber(o.amount) : 0}/{formatNumber(o.amount)}</span>}
