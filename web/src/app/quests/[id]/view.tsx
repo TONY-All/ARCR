@@ -93,12 +93,12 @@ function ObjectiveRow({ o, inOneRound, last }: { o: QuestObjective; inOneRound: 
             {/* QuestStateBox: ChainedLineTop (9) · WBP_QuestObjectiveCheckbox (Available, mandatory) · ChainedLineBot */}
             <span className="ar-quest-objective-state" aria-hidden="true">
                 <span className={cn("ar-quest-objective-line", !inOneRound && "invisible")} />
-                <span className="ar-quest-checkbox"><span /></span>
+                <span className={cn("ar-quest-checkbox", o.optional && "ar-quest-checkbox--optional")}><span /></span>
                 <span className={cn("ar-quest-objective-line ar-quest-objective-line--fill", (!inOneRound || last) && "invisible")} />
             </span>
             {/* Overlay padding top 4 / bottom 16 → ObjectiveContent padding 5: Body (wrap 320) + BodyTooltip progress */}
             <span className="ar-quest-objective-content">
-                <span className="block type-ar-body">
+                <span className={cn("block type-ar-body", o.optional && "ar-quest-objective-text--optional")}>
                     {o.text ? <LocalizedName value={o.text} /> : <span className="opacity-60">{o.type}</span>}
                     {o.hidden && <span className="ar-quest-hidden-tag type-ar-caption">{t("quests.page.hiddenObjective")}</span>}
                 </span>

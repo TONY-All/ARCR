@@ -33,6 +33,8 @@ export interface QuestObjective {
     /** 交付 / 获取 / 制作类目标的物品 */
     item?: EntityRef;
     hidden?: boolean;
+    /** 可选目标（UQuestObjectiveViewModel.bIsOptional）：圆点代替菱形，文字用 Tertiary */
+    optional?: boolean;
     /** 同一 groupId 的目标须在同一局内完成（WBP_QuestObjectives 的「In One Round」） */
     group?: string;
     after?: string[];

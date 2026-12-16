@@ -210,6 +210,15 @@
     background: rgb(var(--ar-c-fg-rgb) / 0.4);
     transform: rotate(45deg);
 }
+/* Optional objective: AvailableDot (BorderRadius 6, a 12 circle) instead of the diamond, same colour;
+   ObjectiveDescription in OptionalColor = Tertiary (WBP_QuestObjectiveEntry defaults). */
+.ar-quest-checkbox--optional > span {
+    width: calc(12px * var(--ar-scale));
+    height: calc(12px * var(--ar-scale));
+    border-radius: 50%;
+    transform: none;
+}
+.ar-quest-objective-text--optional { color: var(--ar-tertiary); }
 
 /* ── Skill tree: WBP_EG_SkillTreeMapScreen / WBP_SkillTreeMap ───────────────
    The map is the game's dark map screen in both themes: it carries data-surface="inverse", so the
