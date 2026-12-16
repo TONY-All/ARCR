@@ -130,6 +130,7 @@ export function ItemTile({
     size = "slot",
     fluid = false,
     bar = true,
+    badge = true,
     glow = false,
     selected = false,
     quantity,
@@ -143,6 +144,8 @@ export function ItemTile({
     fluid?: boolean;
     /** Bottom bar with the type icon and stack size; drop it for small list tiles. */
     bar?: boolean;
+    /** Quality badge; false where the game passes QualityBadgeScale 0 (quick-craft inputs, recycle outputs). */
+    badge?: boolean;
     /** Carry the hover / focus glow of the enclosing control. */
     glow?: boolean;
     /** Selected frame (the inspected entry, the slot being edited). */
@@ -195,6 +198,7 @@ export function ItemTile({
                 `ar-rarity-${tier}`,
                 grid && "ar-item-tile--grid",
                 !bar && "ar-item-tile--bare",
+                !badge && "ar-item-tile--nobadge",
                 fluid && "aspect-square h-auto w-full",
                 className,
             )}

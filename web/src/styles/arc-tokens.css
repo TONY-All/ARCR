@@ -557,6 +557,20 @@
     .ar-item-tile--bare.ar-rarity-3 { --ar-tile-img: url("/assets/ui/tiles/q3-small.png"); }
     .ar-item-tile--bare.ar-rarity-4 { --ar-tile-img: url("/assets/ui/tiles/q4-small.png"); }
     .ar-item-tile--bare:is(.ar-rarity-5, .ar-rarity-6) { --ar-tile-img: url("/assets/ui/tiles/q5-small.png"); }
+    /* QualityBadgeScale 0 (QuickCraftRequiredItem, InventoryTooltipRecycleTile): the quality well
+       and outline stay, the badge is not drawn. Blueprints keep their grid image (q0, no badge). */
+    .ar-item-tile--nobadge.ar-rarity-1:not(.ar-item-tile--grid) { --ar-tile-img: url("/assets/ui/tiles/q1-nobadge.png"); }
+    .ar-item-tile--nobadge.ar-item-tile--bare.ar-rarity-1:not(.ar-item-tile--grid) { --ar-tile-img: url("/assets/ui/tiles/q1-small-nobadge.png"); }
+    .ar-item-tile--nobadge.ar-rarity-2:not(.ar-item-tile--grid) { --ar-tile-img: url("/assets/ui/tiles/q2-nobadge.png"); }
+    .ar-item-tile--nobadge.ar-item-tile--bare.ar-rarity-2:not(.ar-item-tile--grid) { --ar-tile-img: url("/assets/ui/tiles/q2-small-nobadge.png"); }
+    .ar-item-tile--nobadge.ar-rarity-3:not(.ar-item-tile--grid) { --ar-tile-img: url("/assets/ui/tiles/q3-nobadge.png"); }
+    .ar-item-tile--nobadge.ar-item-tile--bare.ar-rarity-3:not(.ar-item-tile--grid) { --ar-tile-img: url("/assets/ui/tiles/q3-small-nobadge.png"); }
+    .ar-item-tile--nobadge.ar-rarity-4:not(.ar-item-tile--grid) { --ar-tile-img: url("/assets/ui/tiles/q4-nobadge.png"); }
+    .ar-item-tile--nobadge.ar-item-tile--bare.ar-rarity-4:not(.ar-item-tile--grid) { --ar-tile-img: url("/assets/ui/tiles/q4-small-nobadge.png"); }
+    .ar-item-tile--nobadge.ar-rarity-5:not(.ar-item-tile--grid) { --ar-tile-img: url("/assets/ui/tiles/q5-nobadge.png"); }
+    .ar-item-tile--nobadge.ar-item-tile--bare.ar-rarity-5:not(.ar-item-tile--grid) { --ar-tile-img: url("/assets/ui/tiles/q5-small-nobadge.png"); }
+    .ar-item-tile--nobadge.ar-rarity-6:not(.ar-item-tile--grid) { --ar-tile-img: url("/assets/ui/tiles/q5-nobadge.png"); }
+    .ar-item-tile--nobadge.ar-item-tile--bare.ar-rarity-6:not(.ar-item-tile--grid) { --ar-tile-img: url("/assets/ui/tiles/q5-small-nobadge.png"); }
 
     /* Item art: 72/96, centred in the 72-high area above the bar (centre at 36/96). Reward tiles of
        cosmetics set their own size / offset (--ar-tile-icon-size / -y, FRewardTileInfo). */
