@@ -244,7 +244,7 @@ function useZoomPan(contentW: number, contentH: number) {
     };
 }
 
-/** The quest dependency graph: prerequisites on the left, follow-ups on the right; hovering a quest runs the attention border around it. */
+/** The quest dependency graph: prerequisites on the left, follow-ups on the right; hovering a quest shows the hover glow. */
 export default function QuestsGraphView({ cards, total, layout }: { cards: Record<string, QuestCard>; total: number; layout: GraphLayout }) {
     const { t } = useI18n();
     const at = new Map(layout.nodes.map((n) => [n.id, n]));
@@ -292,7 +292,7 @@ export default function QuestsGraphView({ cards, total, layout }: { cards: Recor
                                     <LocalizedLink
                                         key={n.id}
                                         href={`/quests/${n.id}`}
-                                        className="ar-quest-node"
+                                        className="ar-quest-node ar-glow"
                                         style={{ left: PAD + n.x, top: PAD + n.y, width: NODE_W, height: NODE_H }}
                                         draggable={false}
                                     >
@@ -303,6 +303,7 @@ export default function QuestsGraphView({ cards, total, layout }: { cards: Recor
                                             {c.locations.length > 0 && <span className="block truncate type-ar-caption text-ar-secondary-light">{c.locations.join(t("quests.list.locationSep"))}</span>}
                                             <span className="block truncate type-ar-button"><LocalizedName value={c.title} fallback={`#${c.id}`} /></span>
                                         </span>
+                                        <span className="ar-glow-fx" aria-hidden="true" />
                                     </LocalizedLink>
                                 );
                             })}
