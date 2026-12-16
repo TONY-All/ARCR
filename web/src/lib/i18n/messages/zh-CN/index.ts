@@ -892,12 +892,16 @@ const zhCN = {
             other: "其他任务",
         },
         list: {
-            subtitle: "{count} 个任务：商人任务按任务链排列，另有项目、里程碑、精通与通行证任务。标题、目标与奖励取自服务端下发数据，配图和地点名取自客户端。",
+            subtitle: "{count} 个任务：剧情任务按地图和任务线的幕排列，其余任务（商人任务链外的、项目、里程碑、精通与通行证）在「其他」。标题、目标、奖励与任务线取自服务端下发数据，配图和地点名取自客户端。",
             sections: "任务分类",
             search: "搜索任务、地图或编号",
             results: "找到 {count} 个任务",
             empty: "没有匹配的任务",
             locationSep: "、",
+            maps: "任务地图",
+            other: "其他",
+            hiddenAct: "隐藏支线",
+            lines: { onboarding: "新手任务线", veteran: "老兵任务线" },
         },
         page: {
             back: "返回任务列表",

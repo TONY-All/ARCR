@@ -86,9 +86,33 @@ export interface QuestStrings {
     milestone: string;
 }
 
+/** 任务线的一幕（服务端 questSceneDescriptions）：groupId 1~3 为第一~三幕，4、5 为隐藏支线 */
+export interface QuestAct {
+    id: string;
+    act: number;
+    title: LocalizedText | null;
+    description: LocalizedText | null;
+    /** 游戏里的顺序 */
+    ids: string[];
+    hidden?: boolean;
+    final?: boolean;
+}
+
+export interface QuestStoryline {
+    kind: "onboarding" | "veteran";
+    acts: QuestAct[];
+}
+
+export interface QuestMapStorylines {
+    id: string;
+    name: string;
+    lines: QuestStoryline[];
+}
+
 export interface QuestPageData {
     quests: Record<string, QuestEntry>;
     sections: QuestSection[];
+    storylines: QuestMapStorylines[];
     owners: Record<string, QuestOwner>;
     strings: QuestStrings;
 }

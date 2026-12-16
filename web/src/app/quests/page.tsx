@@ -20,7 +20,10 @@ async function QuestsPage() {
             hasRewards: (q.rewards?.length ?? 0) > 0,
         };
     }
-    return <QuestsListView cards={cards} sections={data.sections} owners={data.owners} />;
+        // 「其他」：不在任何任务线里的任务，仍按原来的分组（商人、项目、通行证…）
+    const inLines = new Set(data.storylines.flatMap((m) => m.lines.flatMap((l) => l.acts.flatMap((a) => a.ids))));
+    const rest = data.sections.map((s) => ({ ...s, ids: s.ids.filter((id) => !inLines.has(id)) })).filter((s) => s.ids.length > 0);
+    return <QuestsListView cards={cards} storylines={data.storylines} sections={rest} owners={data.owners} />;
 }
 
 export default withPageBreadcrumb("quests", () => <QuestsPage />);

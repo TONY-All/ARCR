@@ -405,3 +405,7 @@
 }
 .ar-skill-info-head { font: 700 calc(20 / 1660 * 100cqw) / 1.2 var(--ar-font-heading, inherit); color: var(--ar-c-fg-muted); }
 .ar-skill-info-num { font: 700 calc(40 / 1660 * 100cqw) / 1.1 var(--ar-font-heading, inherit); font-variant-numeric: tabular-nums; }
+
+/* Quest list: storyline acts (server questSceneDescriptions) — act title H5, description Body muted, then its records. */
+.ar-quest-act { display: flex; flex-direction: column; gap: calc(16px * var(--ar-scale)); }
+.ar-quest-act-head { display: flex; flex-direction: column; gap: calc(4px * var(--ar-scale)); max-width: calc(880px * var(--ar-scale)); }

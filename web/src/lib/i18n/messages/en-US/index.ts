@@ -892,12 +892,16 @@ const enUS = {
             other: "Other quests",
         },
         list: {
-            subtitle: "{count} quests: trader quests in chain order, plus project, milestone, mastery and pass quests. Titles, objectives and rewards come from the server data; images and location names from the client.",
+            subtitle: "{count} quests: story quests by map and storyline act; the rest (outside the storylines, projects, milestones, mastery and pass quests) under Other. Titles, objectives, rewards and storylines come from the server data; images and location names from the client.",
             sections: "Quest sections",
             search: "Search quests, maps or ids",
             results: "{count} quests found",
             empty: "No matching quests",
             locationSep: ", ",
+            maps: "Quest maps",
+            other: "Other",
+            hiddenAct: "Hidden side story",
+            lines: { onboarding: "Onboarding storyline", veteran: "Veteran storyline" },
         },
         page: {
             back: "Back to quests",
