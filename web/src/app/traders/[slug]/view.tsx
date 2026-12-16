@@ -13,8 +13,8 @@ import type { EntityRef, LocalizedText } from "@/lib/data/types";
 
 import { CATEGORY_ICONS, ItemTile, formatNumber, type ItemTileEntry } from "../../items/item-visuals";
 import { ItemTooltipLayer, itemTooltipProps } from "../../items/ItemTooltip";
-import { RotationControls, TradeCountdown, useTradeMinute } from "../rotation";
-import { beijingTime, tradeSchedule } from "../schedule";
+import { TradeCountdown, useTradeMinute } from "../rotation";
+import { beijingTime, tradeGroups, tradeSchedule, type TradeGroup } from "../schedule";
 import { COIN_ID, LocalizedName, MaskIcon, UI_ICON } from "../shared";
 
 /** An offered or priced item: its tile from the shared item-art table, plus catalog facts when it is in the catalog. */
@@ -180,6 +180,68 @@ function ValueCost({ cost, refs, strings, times }: { cost: OfferValueCost; refs:
 }
 
 /* ── WBP_ItemPurchasePreview (468, min 756, Primary) + ActionSlot WBP_PurchaseBase ───────── */
+
+/** The dated shelf: one section per sale window, headed by the window (Beijing time) and its countdown
+ *  (to closing when live, to opening when upcoming). The sections scroll together under the services row. */
+function TradeGroups({ groups, current, refs, strings, onSelect }: {
+    groups: TradeGroup[];
+    current: string | null;
+    refs: Record<string, OfferRefInfo>;
+    strings: TraderStrings;
+    onSelect: (offerId: string) => void;
+}) {
+    const { t } = useI18n();
+    if (!groups.length) return <p className="ar-npc-empty" role="status">{strings.noTrades}</p>;
+    return (
+        <div className="ar-trade-groups">
+            {groups.map((g) => (
+                <section key={g.key} className={cn("ar-trade-group", !g.live && "ar-trade-group--upcoming")} aria-label={`${g.start ?? ""} – ${g.end ?? ""}`}>
+                    <div className="ar-trade-section-head">
+                        <div className="ar-trade-section-row">
+                            <span>
+                                {g.start || g.end
+                                    ? `${g.start ? windowDate(g.start) : "…"} – ${g.end ? windowDate(g.end) : "…"}`
+                                    : strings.trade}
+                            </span>
+                            {g.live ? (
+                                g.to !== null && <span className="ar-trade-section-timer"><TradeCountdown deadline={g.to} /></span>
+                            ) : (
+                                g.from !== null && (
+                                    <span className="ar-trade-section-timer ar-trade-section-timer--upcoming">
+                                        {t("traders.page.startsIn")}<TradeCountdown deadline={g.from} />
+                                    </span>
+                                )
+                            )}
+                        </div>
+                    </div>
+                    <ul className="ar-offer-grid" aria-label={strings.trade}>
+                        {g.offers.map((o) => {
+                            const out = o.items[0];
+                            return (
+                                <li key={o.offerId}>
+                                    <button
+                                        type="button"
+                                        className="ar-offer-btn"
+                                        aria-pressed={current === o.offerId}
+                                        aria-label={out?.name?.text ?? `#${o.offerId}`}
+                                        onClick={() => {
+                                            onSelect(o.offerId);
+                                            if (window.innerWidth < 1280) document.getElementById("trader-purchase")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                                        }}
+                                        {...(out && refs[out.id]?.inCatalog ? itemTooltipProps(Number(out.id)) : {})}
+                                    >
+                                        <OfferTile offer={o} refs={refs} expired={false} isNew={false} />
+                                    </button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </section>
+            ))}
+            <p className="ar-rotation-note">{t("traders.page.groupNote")} {t("traders.page.scheduleNote")}</p>
+        </div>
+    );
+}
 
 /** Remaining time as whole days, or hours under a day. */
 function spanText(ms: number, t: (key: string, vars?: Record<string, string | number>) => string): string {
@@ -431,16 +493,18 @@ export default function TraderDetailView({ trader, strings, refs, tooltipItems, 
     const [tab, setTab] = useState<Tab>("trade");
     // Only the nomad trader has dated offers in the snapshot; the rotation tabs appear wherever there are any.
     const hasRotations = trader.offers.some((offer) => offer.start);
-    const [requestedStart, setRequestedStart] = useState<string | null>(null);
     const timed = trader.offers.some((offer) => offer.start || offer.end);
     const now = useTradeMinute(timed);
     // Until the browser clock is read, use the server's render time so the first paint has a shelf.
     const clock = now ?? (timed ? renderedAt : null);
     const schedule = useMemo(
-        () => tradeSchedule(trader.offers, clock, hasRotations ? requestedStart : null),
-        [trader.offers, clock, hasRotations, requestedStart],
+        () => tradeSchedule(trader.offers, clock, null),
+        [trader.offers, clock],
     );
-    const { shelf: offers, previewStart, weeklyEnd } = schedule;
+    const { shelf, previewStart, weeklyEnd } = schedule;
+    // Dated shelves (the nomad trader): no weekly view, every offer under its own sale window.
+    const groups = useMemo(() => (hasRotations ? tradeGroups(trader.offers, clock) : null), [hasRotations, trader.offers, clock]);
+    const offers = groups ? groups.flatMap((g) => g.offers) : shelf;
     const entries = useMemo(() => new Map(tooltipItems.map((c) => [String(c.id), c])), [tooltipItems]);
 
     const [selected, setSelected] = useState<string | null>(null);
@@ -451,11 +515,6 @@ export default function TraderDetailView({ trader, strings, refs, tooltipItems, 
         ?? (previewStart ? offers.find((o) => o.start === previewStart) : null)
         ?? offers[0];
 
-    function changeRotation(start: string | null) {
-        if (start === previewStart) return;
-        setRequestedStart(start);
-        setSelected(null);
-    }
 
     return (
         <MainLayout>
@@ -494,9 +553,6 @@ export default function TraderDetailView({ trader, strings, refs, tooltipItems, 
                         {tab === "trade" ? (
                             <div className="ar-npc-trade">
                                 <div className="ar-npc-offers">
-                                    {hasRotations && (
-                                        <RotationControls schedule={schedule} onChange={changeRotation} />
-                                    )}
                                     {stash && !previewStart && (
                                         // StashButtonContainer: ServicesLabel + StashUpgradeTileView; stays put while the shelf scrolls
                                         <section className="ar-trade-services" aria-label={strings.services}>
@@ -512,7 +568,7 @@ export default function TraderDetailView({ trader, strings, refs, tooltipItems, 
                                             </ul>
                                         </section>
                                     )}
-                                    {weeklyEnd !== null && (
+                                    {!groups && weeklyEnd !== null && (
                                         <div className="ar-trade-section-head">
                                             <div className="ar-trade-section-row">
                                                 <span>{strings.weeklyOffers}</span>
@@ -520,7 +576,9 @@ export default function TraderDetailView({ trader, strings, refs, tooltipItems, 
                                             </div>
                                         </div>
                                     )}
-                                    {!offers.length ? (
+                                    {groups ? (
+                                        <TradeGroups groups={groups} current={stashSelected ? null : current?.offerId ?? null} refs={refs} strings={strings} onSelect={setSelected} />
+                                    ) : !offers.length ? (
                                         <p className="ar-npc-empty" role="status">{strings.noTrades}</p>
                                     ) : (
                                         <ul key={previewStart ?? "current"} className="ar-offer-grid ar-offer-grid--shelf" aria-label={strings.trade}>

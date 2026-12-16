@@ -2,7 +2,6 @@
 
 import React, { useSyncExternalStore } from "react";
 import { useI18n } from "@/contexts/I18nContext";
-import { beijingTime, type tradeSchedule } from "./schedule";
 import { MaskIcon, UI_ICON } from "./shared";
 
 const noClock = () => null;
@@ -45,53 +44,5 @@ export function TradeCountdown({ deadline }: { deadline: number }) {
             <MaskIcon src={UI_ICON.timer} size={20} className="mr-1.5" />
             {days > 0 ? (FORMAT_DAYS[locale] ?? FORMAT_DAYS["en-US"])(days) : hms}
         </span>
-    );
-}
-
-interface RotationProps {
-    schedule: ReturnType<typeof tradeSchedule>;
-    onChange: (start: string | null) => void;
-}
-
-/** "2026-12-21 05:00" → "12-21": the tab label; the full Beijing time is in the tab's title. */
-function shortDate(start: string): string {
-    return start.slice(5, 10);
-}
-
-/** Rotation tabs, drawn as the NPC screen's WBP_TabList pills: the live shelf, then each scheduled opening. */
-export function RotationControls({ schedule, onChange }: RotationProps) {
-    const { t } = useI18n();
-    const { futureStarts, previewStart, shelf, newCount } = schedule;
-    if (!futureStarts.length) return <p className="ar-rotation-note">{t("traders.page.noSchedule")}</p>;
-    return (
-        <div className="ar-rotation">
-            <div className="ar-rotation-tabs" role="tablist" aria-label={t("traders.page.upcoming")}>
-                <button type="button" role="tab" className="ar-npc-tab" aria-selected={!previewStart} onClick={() => onChange(null)}>
-                    {t("traders.page.current")}
-                </button>
-                {futureStarts.map((date) => (
-                    <button
-                        key={date}
-                        type="button"
-                        role="tab"
-                        className="ar-npc-tab"
-                        aria-selected={previewStart === date}
-                        title={t("traders.page.opensAt", { date })}
-                        onClick={() => onChange(date)}
-                    >
-                        {shortDate(date)}
-                    </button>
-                ))}
-            </div>
-            {previewStart && (
-                <div className="ar-rotation-summary">
-                    <span aria-live="polite">{t("traders.page.rotationCounts", { added: newCount, kept: shelf.length - newCount })}</span>
-                    <span className="inline-flex items-center gap-2">
-                        {t("traders.page.startsIn")} <TradeCountdown deadline={beijingTime(previewStart)} />
-                    </span>
-                </div>
-            )}
-            {previewStart && <p className="ar-rotation-note">{t("traders.page.opensAt", { date: previewStart })} · {t("traders.page.scheduleNote")}</p>}
-        </div>
     );
 }

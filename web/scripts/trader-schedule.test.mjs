@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { beijingTime, tradeSchedule } from "../src/app/traders/schedule.ts";
+import { beijingTime, tradeGroups, tradeSchedule } from "../src/app/traders/schedule.ts";
 
 const next = "2026-12-21 05:00";
 const newYear = "2027-01-04 05:00";
@@ -79,4 +79,17 @@ test("weekly timer follows UNPCTradeViewModel: last live >= 7-day window in serv
         { offerId: "c", start: "2026-12-07 05:00", end: "2026-12-28 04:59", serverOrder: 1109, weeklyTimer: true },
     ];
     assert.equal(tradeSchedule(shelf, now, null).weeklyEnd, beijingTime("2026-12-28 05:00"));
+});
+
+test("dated shelf groups offers by sale window: live first (closing soonest), then upcoming, no expired", () => {
+    const groups = tradeGroups(offers, now);
+    assert.deepEqual(groups.map((g) => [g.live, g.start, g.end, g.offers.map((o) => o.offerId)]), [
+        [true, "2026-12-14 05:00", "2026-12-21 04:59", ["current"]],
+        [true, "2026-12-14 05:00", "2027-01-04 04:59", ["kept"]],
+        [false, next, "2026-12-28 04:59", ["new"]],
+        [false, next, "2027-01-11 04:59", ["another"]],
+        [false, newYear, "2027-01-25 04:59", ["last"]],
+    ]);
+    assert.equal(groups[0].to, beijingTime("2026-12-21 05:00"));
+    assert.deepEqual(tradeGroups(offers, null), []);
 });
