@@ -851,7 +851,6 @@ const enUS = {
             rotationCounts: "{added} new · {kept} carried over",
             added: "New",
             kept: "Carried over",
-            upcomingCount: "Coming soon · {count}",
             groupNote: "Grouped by sale window; all times are Beijing time (UTC+8).",
             scheduleNote: "Based on a server snapshot. Check in game for changes.",
             noSchedule: "No further trades are scheduled in this snapshot.",

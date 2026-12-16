@@ -851,7 +851,6 @@ const jaJP = {
             rotationCounts: "新規 {added} 件 · 継続 {kept} 件",
             added: "新規",
             kept: "継続",
-            upcomingCount: "販売予定 · {count} 件",
             groupNote: "販売期間ごとに表示。時刻はすべて北京時間です。",
             scheduleNote: "サーバーの取得時点での予定です。最新情報はゲーム内でご確認ください。",
             noSchedule: "取得済みデータに今後の取引予定はありません。",

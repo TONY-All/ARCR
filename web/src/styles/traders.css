@@ -243,17 +243,9 @@
 /* Dated shelf (site addition): one section per sale window, each with the section head of the game's
    weekly shelf (label left, countdown right) over its own tile grid; the sections scroll together. */
 .ar-trade-groups { display: block; }
-/* Version A: upcoming offers dimmed, with the timer status icon. */
+/* Upcoming offers: dimmed, with the timer status icon. */
 .ar-offer-tile--upcoming > :not(.ar-glow-fx) { opacity: 0.5; }
 .ar-offer-tile--upcoming { background-blend-mode: normal; filter: saturate(0.6); }
-/* Version B: one toggle row in the section-head style folds the upcoming windows. */
-.ar-trade-fold {
-    display: flex; align-items: center; justify-content: space-between; box-sizing: border-box;
-    width: 100%; margin-top: calc(16px * var(--ar-scale)); padding: calc(8px * var(--ar-scale)) calc(4px * var(--ar-scale));
-    border-top: 1px solid #A4A5AA; color: #A4A5AA; font-family: var(--ar-font-body); font-size: calc(18.67px * var(--ar-scale)); text-align: left;
-}
-.ar-trade-fold:hover { color: #F9EEDF; }
-.ar-trade-fold-chevron { transition: transform 120ms ease-out; }
 .ar-trade-group + .ar-trade-group { margin-top: calc(16px * var(--ar-scale)); }
 .ar-trade-groups .ar-trade-section-row > span:first-child { font-variant-numeric: tabular-nums; }
 .ar-trade-section-timer--upcoming { display: inline-flex; align-items: center; gap: calc(6px * var(--ar-scale)); }
