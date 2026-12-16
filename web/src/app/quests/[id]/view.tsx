@@ -3,8 +3,8 @@
 import React, { useEffect } from "react";
 import LocalizedLink from "@/components/LocalizedLink";
 import MainLayout from "@/components/MainLayout";
-import { Icon, PageContainer, cn } from "@/components/md3";
-import { mdChevronLeft, mdChevronRight } from "@/components/md3/icons";
+import { Icon, IconButton, PageContainer, cn } from "@/components/md3";
+import { mdArrowBack, mdChevronLeft, mdChevronRight } from "@/components/md3/icons";
 import { useBreadcrumb } from "@/contexts/BreadcrumbContext";
 import { useI18n } from "@/contexts/I18nContext";
 import type { CatalogEntry } from "@/lib/data/catalog";
@@ -36,6 +36,15 @@ interface Props {
     dataVersion: string;
 }
 
+/** Server time (Unix seconds, as a string) → Beijing time "YYYY-MM-DD HH:mm"; the same on server and client. */
+function beijingTime(raw: string | undefined): string {
+    const sec = Number(raw);
+    if (!raw || !Number.isFinite(sec)) return "…";
+    const d = new Date((sec + 8 * 3600) * 1000);
+    const p = (n: number) => String(n).padStart(2, "0");
+    return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
+
 /* ── Reward / granted item: EmbarkTileView entry 96 × 96, spacing 8 ───────── */
 
 function RewardTile({ item, refs }: { item: EntityRef; refs: Record<string, QuestRefInfo> }) {
@@ -52,7 +61,7 @@ function RewardTile({ item, refs }: { item: EntityRef; refs: Record<string, Ques
     }
     return (
         <li className="ar-quest-reward">
-            <LocalizedLink href={`/items/${item.id}`} aria-label={name} className="block rounded-[8px] focus-visible:outline-2 focus-visible:outline-[#090C19]" {...itemTooltipProps(Number(item.id))}>
+            <LocalizedLink href={`/items/${item.id}`} aria-label={name} className="ar-quest-reward-link" {...itemTooltipProps(Number(item.id))}>
                 <ItemTile entry={info} quantity={item.qty ?? 1} glow fluid />
             </LocalizedLink>
         </li>
@@ -76,9 +85,9 @@ function ObjectiveRow({ o, chained, first, last }: { o: QuestObjective; chained:
             <span className="ar-quest-objective-content">
                 <span className="block type-ar-body">
                     {o.text ? <LocalizedName value={o.text} /> : <span className="opacity-60">{o.type}</span>}
-                    {o.hidden && <span className="ml-2 rounded-[2px] bg-[#090C19]/10 px-1 align-middle type-ar-caption">{t("quests.page.hiddenObjective")}</span>}
+                    {o.hidden && <span className="ar-quest-hidden-tag type-ar-caption">{t("quests.page.hiddenObjective")}</span>}
                 </span>
-                <span className="block type-ar-details text-[#606676]">0/{formatNumber(o.amount)}</span>
+                <span className="ar-quest-progress block type-ar-details">0/{formatNumber(o.amount)}</span>
             </span>
         </li>
     );
@@ -124,7 +133,7 @@ function QuestLinkRow({ label, links }: { label: string; links: QuestLink[] }) {
                 {links.map((l) => (
                     <li key={l.id}>
                         <LocalizedLink href={`/quests/${l.id}`} className="inline-flex items-center gap-2 type-ar-body font-bold text-ar-fg hover:underline">
-                            <MaskIcon src={UI_ICON.quest} size={18} className="text-[#FFBC13]" />
+                            <MaskIcon src={UI_ICON.quest} size={18} className="text-ar-accent-text" />
                             <LocalizedName value={l.title} fallback={`#${l.id}`} />
                         </LocalizedLink>
                     </li>
@@ -153,20 +162,19 @@ export default function QuestDetailView({ quest, strings, refs, tooltipItems, si
             <ItemTooltipLayer items={tooltipItems} />
             <PageContainer>
                 <div className="mx-auto max-w-[1100px]">
-                {/* WBP_TopBarTitle: back (32 circle) · divider · "Quests" — source; prev / next on the right */}
-                <div className="ar-npc-topbar">
-                    <LocalizedLink href="/quests" aria-label={t("quests.page.back")} className="ar-npc-back">
-                        <Icon path={mdChevronLeft} size={22} />
-                    </LocalizedLink>
-                    <span className="ar-npc-topbar-sep" aria-hidden="true" />
-                    <span className="ar-npc-topbar-title">{strings.quests}</span>
+                {/* WBP_TopBarTitle as the shared .ar-titlebar (role colours): back (tonal circle) · 1×24 divider ·
+                    "Quests" (H5) · 16×1 rule · source (H6); prev / next on the right */}
+                <div className="ar-titlebar">
+                    <IconButton href="/quests" icon={mdArrowBack} label={t("quests.page.back")} variant="tonal" sound="UI.Sound.Button.BackExit" />
+                    <span className="ar-titlebar__sep" aria-hidden="true" />
+                    <span className="ar-titlebar__title">{strings.quests}</span>
                     {source && (
                         <>
-                            <span className="ar-npc-topbar-dash" aria-hidden="true" />
-                            <span className="ar-npc-topbar-title">{typeof source === "string" ? source : <LocalizedName value={source} />}</span>
+                            <span className="ar-titlebar__line" aria-hidden="true" />
+                            <span className="ar-titlebar__sub">{typeof source === "string" ? source : <LocalizedName value={source} />}</span>
                         </>
                     )}
-                    <span className="ml-auto flex gap-1">
+                    <span className="ar-titlebar__actions">
                         {([[prev, mdChevronLeft, "quests.page.prev"], [next, mdChevronRight, "quests.page.next"]] as const).map(([link, icon, key]) =>
                             link ? (
                                 <LocalizedLink key={key} href={`/quests/${link.id}`} title={link.title?.text} aria-label={t(key)} className="ar-quest-step">
@@ -183,7 +191,7 @@ export default function QuestDetailView({ quest, strings, refs, tooltipItems, si
                 <div className="ar-quest-layout">
                     <div className="ar-quest-desc">
                         <div className="ar-quest-image">
-                            {quest.image ? <img src={quest.image.url} alt="" /> : <span className="grid h-full place-items-center"><MaskIcon src={UI_ICON.quest} size={64} className="text-[#606676]" /></span>}
+                            {quest.image ? <img src={quest.image.url} alt="" /> : <span className="grid h-full place-items-center"><MaskIcon src={UI_ICON.quest} size={64} /></span>}
                         </div>
                         <div className="ar-quest-text">
                             {quest.owner && (
@@ -191,7 +199,7 @@ export default function QuestDetailView({ quest, strings, refs, tooltipItems, si
                                     <LocalizedName value={quest.owner.name} />
                                 </LocalizedLink>
                             )}
-                            {quest.locations && <p className="pb-1 type-ar-details text-ar-fg-muted">{quest.locations.join("、")}</p>}
+                            {quest.locations && <p className="pb-1 type-ar-details text-ar-fg-muted">{quest.locations.join(t("quests.list.locationSep"))}</p>}
                             <h1 className="pb-4 type-ar-h4 text-ar-fg"><LocalizedName value={quest.title} fallback={`#${quest.id}`} /></h1>
                             {quest.description && <p className="whitespace-pre-line type-ar-body text-ar-fg"><LocalizedName value={quest.description} /></p>}
                         </div>
@@ -203,7 +211,7 @@ export default function QuestDetailView({ quest, strings, refs, tooltipItems, si
                                 {(quest.startAt || quest.endAt) && (
                                     <p className="flex items-center gap-2 type-ar-details text-ar-fg-muted">
                                         <MaskIcon src={UI_ICON.timer} size={18} />
-                                        {t("quests.page.window", { start: quest.startAt ?? "…", end: quest.endAt ?? "…" })}
+                                        {t("quests.page.window", { start: beijingTime(quest.startAt), end: beijingTime(quest.endAt) })}
                                     </p>
                                 )}
                             </div>
@@ -212,12 +220,12 @@ export default function QuestDetailView({ quest, strings, refs, tooltipItems, si
 
                     <div className="ar-quest-panel">
                         {/* GamepadScrollbox padding 16 16 16 24 → WBP_QuestObjectives */}
-                        <div className="ar-quest-objectives">
+                        <div className="ar-quest-objectives" data-surface="card">
                             <Objectives objectives={quest.objectives} strings={strings} />
                         </div>
                         {(quest.granted || quest.rewards) && (
                             /* Overlay top 16: RoundedBox SecondaryPale, 32 × 1 Tertiary rule, padding 16 / 24 */
-                            <div className="ar-quest-rewards">
+                            <div className="ar-quest-rewards" data-surface="card">
                                 {quest.granted && (
                                     <section className="pb-6">
                                         <p className="pb-2 type-ar-button">{strings.granted}</p>

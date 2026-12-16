@@ -897,6 +897,7 @@ const jaJP = {
             search: "任務・マップ・IDを検索",
             results: "{count} 件の任務",
             empty: "該当する任務はありません",
+            locationSep: "、",
         },
         page: {
             back: "任務一覧へ戻る",
@@ -904,7 +905,7 @@ const jaJP = {
             next: "次の任務",
             after: "前提任務",
             hiddenObjective: "隠し目標",
-            window: "開放期間：{start} – {end}",
+            window: "開放期間：{start} – {end}（北京時間）",
             sources: "画像と地名：クライアント {version} · タイトル・目標・報酬・前提：サーバースナップショット。日本語訳のない文は英語または中国語で表示します。目標の進捗は初期状態です。",
         },
     },

@@ -897,6 +897,7 @@ const enUS = {
             search: "Search quests, maps or ids",
             results: "{count} quests found",
             empty: "No matching quests",
+            locationSep: ", ",
         },
         page: {
             back: "Back to quests",
@@ -904,7 +905,7 @@ const enUS = {
             next: "Next quest",
             after: "Requires",
             hiddenObjective: "Hidden",
-            window: "Open: {start} – {end}",
+            window: "Open: {start} – {end} (UTC+8)",
             sources: "Images and locations: client {version} · Titles, objectives, rewards and prerequisites: server snapshot. Text the server has only in Chinese is shown in Chinese. Objective progress shows the starting state.",
         },
     },

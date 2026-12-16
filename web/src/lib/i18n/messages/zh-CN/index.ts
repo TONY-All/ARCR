@@ -897,6 +897,7 @@ const zhCN = {
             search: "搜索任务、地图或编号",
             results: "找到 {count} 个任务",
             empty: "没有匹配的任务",
+            locationSep: "、",
         },
         page: {
             back: "返回任务列表",
@@ -904,7 +905,7 @@ const zhCN = {
             next: "下一个任务",
             after: "前置任务",
             hiddenObjective: "隐藏目标",
-            window: "开放时间：{start} – {end}",
+            window: "开放时间：{start} – {end}（北京时间）",
             sources: "配图与地点：客户端 {version} · 标题、目标、奖励与前置关系：服务端快照。服务端没给英文/日文的文字以中文显示。目标进度显示为初始状态。",
         },
     },

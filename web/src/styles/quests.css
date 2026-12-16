@@ -1,41 +1,15 @@
 /* Quest and skill-tree screens, after the 0.2.137.147 client widgets (pakls json of the WBPs, see
    ArcSite/research/site_export/_work/npcui and _work/quest). Sizes are design px × --ar-scale.
-   Colour states: Primary #F9EEDF, Secondary #090C19, Tertiary #2E3241, SecondaryPale #EBDECB,
-   SecondaryLight #CEC1B0, SecondaryMid #A4A5AA, SecondaryDark #606676, Complementary #FFBC13. */
+   Colours: page-level colours use the role colours --ar-c-* (dark = the game, light = the site's
+   supplement). Things the spec keeps the same in both themes use the fixed palette: text on
+   images (dark scrim + cream), item tiles (dark), and the cream cards, which carry
+   data-surface="card" on their content so the role colours inside them are the card's (the
+   card's own fill is resolved outside it: cream in dark, paper white in light).
+   The list's section tabs and search field are the shared .ar-tabs / .ar-field (ar-web.css). */
 
 /* ── Quest list: database template; entries after WBP_EG_Quest_RecordsEntryPreviewWidget ──
    SizeBox 288 × 288; HoverBorder (padding 12); image RoundedBoxTextured filling a 16-padded
    overlay; Title H6 bottom-aligned, padding 20 / 10. */
-/* Section tabs: the game's WBP_TabList pill (selected = 2 px Primary outline, unselected dimmed) */
-.ar-quest-tools { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
-.ar-quest-tabs { display: flex; flex-wrap: wrap; gap: 4px 6px; }
-.ar-quest-tab {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 32px;
-    padding: 0 12px;
-    border-radius: 9999px;
-    color: rgb(249 238 223 / 0.6);
-    font-weight: 700;
-    transition: color 120ms ease-out;
-}
-.ar-quest-tab:hover { color: #F9EEDF; }
-.ar-quest-tab[aria-selected="true"] { color: #F9EEDF; box-shadow: inset 0 0 0 2px #F9EEDF; }
-.ar-quest-tab:focus-visible { outline: 2px solid #F9EEDF; outline-offset: 2px; }
-.ar-quest-field {
-    width: 280px;
-    max-width: 100%;
-    height: 40px;
-    padding: 0 16px;
-    border-radius: 9999px;
-    background: rgb(249 238 223 / 0.06);
-    box-shadow: inset 0 0 0 1px rgb(164 165 170 / 0.4);
-    color: #F9EEDF;
-    outline: none;
-}
-.ar-quest-field::placeholder { color: #A4A5AA; }
-.ar-quest-field:focus-visible { box-shadow: inset 0 0 0 2px #F9EEDF; }
 .ar-quest-records {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(calc(256px * var(--ar-scale)), 1fr));
@@ -47,11 +21,12 @@
     aspect-ratio: 1;
     overflow: hidden;
     border-radius: calc(8px * var(--ar-scale));
-    background: #2E3241;
-    color: #F9EEDF;
+    background: var(--ar-tertiary);
+    color: var(--ar-primary);
 }
 .ar-quest-record > img { width: 100%; height: 100%; object-fit: cover; }
-.ar-quest-record::after {           /* legibility under the bottom-aligned title */
+.ar-quest-record-empty { display: grid; width: 100%; height: 100%; place-items: center; color: var(--ar-secondary-dark); }
+.ar-quest-record::after {           /* text on an image: dark scrim + cream text in both themes */
     content: "";
     position: absolute;
     inset: 45% 0 0;
@@ -66,15 +41,15 @@
     bottom: 0;
     padding: 0 calc(20px * var(--ar-scale)) calc(10px * var(--ar-scale));
 }
-/* WBP_HoverBorder: Primary 2 px frame on hover / focus */
-.ar-quest-record:is(:hover, :focus-visible) { outline: none; box-shadow: inset 0 0 0 2px #F9EEDF; }
+/* WBP_HoverBorder: 2 px frame on hover / focus (role colour, so it shows on either page colour) */
+.ar-quest-record:is(:hover, :focus-visible) { outline: none; }
 .ar-quest-record:is(:hover, :focus-visible)::before {
     content: "";
     position: absolute;
     z-index: 2;
     inset: 0;
     border-radius: inherit;
-    box-shadow: inset 0 0 0 2px #F9EEDF;
+    box-shadow: inset 0 0 0 2px var(--ar-c-fg);
     pointer-events: none;
 }
 
@@ -94,7 +69,8 @@
     aspect-ratio: 512 / 258;
     overflow: hidden;
     border-radius: calc(8px * var(--ar-scale));
-    background: #2E3241;
+    background: var(--ar-c-layer-4);
+    color: var(--ar-c-fg-muted);
 }
 .ar-quest-image > img { width: 100%; height: 100%; object-fit: cover; }
 .ar-quest-text { padding-top: calc(24px * var(--ar-scale)); }
@@ -104,34 +80,44 @@
     gap: calc(16px * var(--ar-scale));
     margin-top: calc(24px * var(--ar-scale));
     padding-top: calc(24px * var(--ar-scale));
-    border-top: 1px solid rgb(164 165 170 / 0.25);
+    border-top: 1px solid var(--ar-c-line-faint);
 }
 .ar-quest-step {
     display: grid;
     place-items: center;
-    width: 40px;
-    height: 40px;
+    width: var(--ar-h-compact);
+    height: var(--ar-h-compact);
     border-radius: 9999px;
-    color: var(--ar-c-fg-muted, #A4A5AA);
+    color: var(--ar-c-fg-muted);
 }
-.ar-quest-step:not(.is-disabled):hover { color: var(--ar-c-fg, #F9EEDF); background: rgb(249 238 223 / 0.08); }
-.ar-quest-step:focus-visible { outline: 2px solid #F9EEDF; outline-offset: 2px; }
-.ar-quest-step.is-disabled { opacity: 0.3; }
-.ar-quest-panel {
+.ar-quest-step:not(.is-disabled):hover { color: var(--ar-c-fg); background: var(--ar-c-ghost); }
+.ar-quest-step:focus-visible { outline: 2px solid var(--ar-c-fg); outline-offset: 2px; }
+.ar-quest-step.is-disabled { color: color-mix(in srgb, var(--ar-c-fg-muted) 40%, transparent); }
+.ar-quest-panel {                    /* cream card (paper white in light); content carries data-surface="card" */
     width: 100%;
     flex: none;
     overflow: hidden;
     border-radius: calc(8px * var(--ar-scale));
-    background: #F9EEDF;
-    color: #090C19;
+    background: var(--ar-c-card);
+    box-shadow: inset 0 0 0 1px var(--ar-c-card-edge);
+    color: var(--ar-c-fg);
 }
 @media (min-width: 1024px) { .ar-quest-panel { width: calc(468px * var(--ar-scale)); } }
+.ar-quest-objectives, .ar-quest-rewards { color: var(--ar-c-fg); }
 .ar-quest-objectives { padding: calc(16px * var(--ar-scale)) calc(16px * var(--ar-scale)) calc(24px * var(--ar-scale)); }
+.ar-quest-progress { color: var(--ar-c-fg-muted); }
+.ar-quest-hidden-tag {
+    margin-left: calc(8px * var(--ar-scale));
+    padding: 0 calc(4px * var(--ar-scale));
+    border-radius: calc(2px * var(--ar-scale));
+    background: var(--ar-c-ghost);
+    vertical-align: middle;
+}
 .ar-quest-rewards {
     position: relative;
     margin-top: calc(16px * var(--ar-scale));
     padding: calc(24px * var(--ar-scale)) calc(16px * var(--ar-scale));
-    background: #EBDECB;
+    background: var(--ar-c-panel);
 }
 .ar-quest-rewards::before {          /* EmbarkImageWidget 32 × 1, Tertiary, Transparent opacity state */
     content: "";
@@ -140,7 +126,7 @@
     left: 0;
     right: 0;
     height: 1px;
-    background: rgb(46 50 65 / 0.15);
+    background: var(--ar-c-line-faint);
 }
 .ar-quest-reward-grid {
     display: grid;
@@ -148,25 +134,27 @@
     gap: calc(8px * var(--ar-scale));
 }
 .ar-quest-reward { width: calc(96px * var(--ar-scale)); height: calc(96px * var(--ar-scale)); }
-.ar-quest-reward--text {
+.ar-quest-reward-link { display: block; border-radius: calc(8px * var(--ar-scale)); }
+.ar-quest-reward-link:focus-visible { outline: 2px solid var(--ar-c-fg); outline-offset: 2px; }
+.ar-quest-reward--text {             /* stands in for an item tile: dark in both themes */
     position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 8px 6px 20px;
+    padding: calc(8px * var(--ar-scale)) calc(6px * var(--ar-scale)) calc(20px * var(--ar-scale));
     border-radius: calc(8px * var(--ar-scale));
-    background: #090C19;
-    color: #CEC1B0;
+    background: var(--ar-secondary);
+    color: var(--ar-secondary-light);
     text-align: center;
-    font-size: 12px;
+    font-size: calc(12px * var(--ar-scale));
     line-height: 1.2;
 }
 .ar-quest-reward-qty {
     position: absolute;
-    right: 6px;
-    bottom: 4px;
-    color: #F9EEDF;
-    font: 500 14px/1 "Barlow", var(--ar-font-body);
+    right: calc(6px * var(--ar-scale));
+    bottom: calc(4px * var(--ar-scale));
+    color: var(--ar-primary);
+    font: 500 calc(14px * var(--ar-scale)) / 1 "Barlow", var(--ar-font-body);
     font-variant-numeric: tabular-nums;
 }
 
@@ -175,37 +163,37 @@
 .ar-quest-oneround {
     display: flex;
     align-items: center;
-    gap: 20px;
-    padding: 8px 7px 16px 15px;
+    gap: calc(20px * var(--ar-scale));
+    padding: calc(8px * var(--ar-scale)) calc(7px * var(--ar-scale)) calc(16px * var(--ar-scale)) calc(15px * var(--ar-scale));
 }
 .ar-quest-oneround-diamond {
-    width: 13px;
-    height: 13px;
-    border-radius: 2px;
-    background: #090C19;
+    width: calc(13px * var(--ar-scale));
+    height: calc(13px * var(--ar-scale));
+    border-radius: calc(2px * var(--ar-scale));
+    background: var(--ar-c-fg);
     transform: rotate(45deg);
 }
 /* WBP_QuestObjectiveEntry (DynamicEntryBox padding 0 16): QuestStateBox right 16 = ChainedLineTop
    (SizeBox 9, 1 px Secondary) · checkbox 16 · ChainedLineBot (fill). */
-.ar-quest-objectives ul { padding: 0 16px; }
-.ar-quest-objective { display: flex; gap: 16px; border-radius: 4px; }
-.ar-quest-objective[data-item-tooltip]:hover .ar-quest-objective-content { box-shadow: inset 0 0 0 1px #A4A5AA; } /* WBP_HoverBorder */
+.ar-quest-objectives ul { padding: 0 calc(16px * var(--ar-scale)); }
+.ar-quest-objective { display: flex; gap: calc(16px * var(--ar-scale)); border-radius: calc(4px * var(--ar-scale)); }
+.ar-quest-objective[data-item-tooltip]:hover .ar-quest-objective-content { box-shadow: inset 0 0 0 1px var(--ar-c-fg-muted); } /* WBP_HoverBorder */
 .ar-quest-objective-state {
     display: flex;
     flex-direction: column;
     align-items: center;
-    width: 16px;
+    width: calc(16px * var(--ar-scale));
     flex: none;
 }
-.ar-quest-objective-line { width: 1px; height: 9px; background: #090C19; }
+.ar-quest-objective-line { width: 1px; height: calc(9px * var(--ar-scale)); background: var(--ar-c-fg); }
 .ar-quest-objective-line--fill { flex: 1; height: auto; }
 .ar-quest-objective-content {
     flex: 1;
     min-width: 0;
-    max-width: 330px;
-    margin: 4px 0 16px;
-    padding: 1px 5px 5px;   /* padding 5, Description top −4 */
-    border-radius: 4px;
+    max-width: calc(330px * var(--ar-scale));
+    margin: calc(4px * var(--ar-scale)) 0 calc(16px * var(--ar-scale));
+    padding: calc(1px * var(--ar-scale)) calc(5px * var(--ar-scale)) calc(5px * var(--ar-scale));   /* padding 5, Description top −4 */
+    border-radius: calc(4px * var(--ar-scale));
 }
 /* WBP_QuestObjectiveCheckbox, Available state (UQuestObjectiveCheckbox::UpdateAvailableVisibility):
    size AvailableSize 12; mandatory → AvailableDiamond (padding 1, 45°), MandatoryPrimaryColor
@@ -213,34 +201,27 @@
 .ar-quest-checkbox {
     display: grid;
     place-items: center;
-    width: 16px;
-    height: 16px;
+    width: calc(16px * var(--ar-scale));
+    height: calc(16px * var(--ar-scale));
     flex: none;
 }
 .ar-quest-checkbox > span {
-    width: 10px;
-    height: 10px;
-    background: rgb(9 12 25 / 0.4);
+    width: calc(10px * var(--ar-scale));
+    height: calc(10px * var(--ar-scale));
+    background: rgb(var(--ar-c-fg-rgb) / 0.4);
     transform: rotate(45deg);
 }
 
 /* ── Skill tree: WBP_EG_SkillTreeMapScreen / WBP_SkillTreeMap ───────────────
-   Node sizes from UCircularSkillNodeWidget::SetLargeRadius: large Ø90 (icon 64), small Ø56
-   (icon 32), BorderWidth 3. They are expressed against the 1660-unit map width (cqw). */
-.ar-skill-cat {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 12px 16px;
-    border-left: 3px solid var(--ar-skill-color);
-    border-radius: 4px;
-    background: var(--ar-layer-1, #2E3241);
-    color: var(--ar-fg, #F9EEDF);
-}
+   The map is the game's dark map screen in both themes: it carries data-surface="inverse", so the
+   role colours inside it are the dark set. Node sizes from UCircularSkillNodeWidget::SetLargeRadius:
+   large Ø90 (icon 64), small Ø56 (icon 32), BorderWidth 3. They are expressed against the
+   1660-unit map width (cqw). */
 .ar-skill-map-scroll {
     overflow-x: auto;
     border-radius: calc(8px * var(--ar-scale));
-    background: radial-gradient(ellipse at 50% 85%, #1a1f33 0%, #090C19 70%);
+    background: radial-gradient(ellipse at 50% 85%, var(--ar-c-layer-2) 0%, var(--ar-c-bg) 70%);
+    color: var(--ar-c-fg);
 }
 .ar-skill-map {
     position: relative;
@@ -248,6 +229,7 @@
     container-type: inline-size;
     overflow: hidden;
 }
+.ar-skill-link { fill: none; stroke: var(--ar-c-line); }   /* SecondaryDark: unavailable connections */
 .ar-skill-node {
     --d: calc(56 / 1660 * 100cqw);
     --icon: calc(32 / 1660 * 100cqw);
@@ -259,14 +241,14 @@
     height: var(--d);
     border: calc(3 / 1660 * 100cqw) solid var(--ar-skill-color);
     border-radius: 9999px;
-    background: #090C19;
+    background: var(--ar-c-bg);
     color: var(--ar-skill-color);
     transform: translate(-50%, -50%);
     cursor: pointer;
     transition: box-shadow 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
 }
 .ar-skill-node.is-big { --d: calc(90 / 1660 * 100cqw); --icon: calc(64 / 1660 * 100cqw); }
-/* Selected: SelectionColor = Neutral (white) icon and ring. */
+/* Selected: SelectionColor = Neutral (white) icon and ring — the game's Neutral, same in both themes. */
 .ar-skill-node.is-active,
 .ar-skill-node:focus-visible { border-color: #FFFFFF; color: #FFFFFF; box-shadow: 0 0 0 calc(4 / 1660 * 100cqw) rgb(255 255 255 / 0.15), 0 0 18px var(--ar-skill-color); outline: none; }
 .ar-skill-node-icon {
@@ -287,13 +269,13 @@
     height: calc(24 / 1660 * 100cqw);
     border: 1px solid var(--ar-skill-color);
     border-radius: 9999px;
-    background: #090C19;
-    color: #F9EEDF;
+    background: var(--ar-c-bg);
+    color: var(--ar-c-fg);
     font: 500 calc(15 / 1660 * 100cqw) / 1 "Barlow", var(--ar-font-body);
     font-variant-numeric: tabular-nums;
     transform: translateX(-50%);
 }
-/* LockWidget (WBP_CircularBackplateWithIcon, bottom-aligned): Secondary disc with the lock glyph. */
+/* LockWidget (WBP_CircularBackplateWithIcon, bottom-aligned): SecondaryDark disc with the lock glyph. */
 .ar-skill-node-lock {
     position: absolute;
     bottom: calc(-10 / 1660 * 100cqw);
@@ -302,54 +284,56 @@
     place-items: center;
     width: calc(30 / 1660 * 100cqw);
     height: calc(30 / 1660 * 100cqw);
-    border: 1px solid #090C19;
+    border: 1px solid var(--ar-c-bg);
     border-radius: 9999px;
-    background: #606676;   /* SetBackplateColor(SecondaryDark) when not selected */
-    color: #F9EEDF;
+    background: var(--ar-c-line);   /* SetBackplateColor(SecondaryDark) when not selected */
+    color: var(--ar-c-fg);
     transform: translateX(-50%);
 }
 .ar-skill-node-lock > .ar-mask-icon { width: 72% !important; height: 72% !important; }
-.ar-skill-node.is-active .ar-skill-node-lock { background: #FFFFFF; color: #090C19; }
+.ar-skill-node.is-active .ar-skill-node-lock { background: #FFFFFF; color: var(--ar-c-bg); }
 .ar-skill-tooltip-dock {   /* WBP_SkillTreeTooltip SizeBox 440 */
     position: absolute;
     z-index: 2;
-    width: min(440px, 30cqw);
+    width: min(calc(440px * var(--ar-scale)), 30cqw);
     pointer-events: none;
     transition: left 120ms ease-out, top 120ms ease-out;
 }
-.ar-skill-tooltip {
-    padding: 16px 20px;
+.ar-skill-tooltip {                  /* RoundedBox Primary on the dark map: cream in both themes */
+    padding: calc(16px * var(--ar-scale)) calc(20px * var(--ar-scale));
     border-radius: calc(8px * var(--ar-scale));
-    background: #F9EEDF;
-    color: #090C19;
+    background: var(--ar-primary);
+    color: var(--ar-secondary);
     box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
 }
+/* The list under the map sits on the page: role colours. */
 .ar-skill-row {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: calc(12px * var(--ar-scale));
     width: 100%;
-    padding: 8px 12px 8px 8px;
-    border-radius: 6px;
-    background: var(--ar-layer-1, #2E3241);
-    color: var(--ar-fg, #F9EEDF);
+    padding: calc(8px * var(--ar-scale)) calc(12px * var(--ar-scale)) calc(8px * var(--ar-scale)) calc(8px * var(--ar-scale));
+    border-radius: calc(6px * var(--ar-scale));
+    background: var(--ar-c-layer-1);
+    color: var(--ar-c-fg);
     transition: background-color 120ms ease-out;
 }
-.ar-skill-row:hover { background: var(--ar-layer-2, #3a3f51); }
+.ar-skill-row:hover { background: var(--ar-c-layer-2); }
+.ar-skill-row:focus-visible { outline: 2px solid var(--ar-c-fg); outline-offset: 2px; }
 .ar-skill-row.is-active { box-shadow: inset 3px 0 0 var(--ar-skill-color); }
-.ar-skill-row-icon {
+.ar-skill-row-icon {                 /* a small copy of the map node: dark disc in both themes */
+    position: relative;
     flex: none;
-    width: 36px;
-    height: 36px;
+    width: calc(36px * var(--ar-scale));
+    height: calc(36px * var(--ar-scale));
     border: 2px solid var(--ar-skill-color);
     border-radius: 9999px;
-    background: #090C19;
-    position: relative;
+    background: var(--ar-secondary);
 }
 .ar-skill-row-icon::after {
     content: "";
     position: absolute;
-    inset: 6px;
+    inset: calc(6px * var(--ar-scale));
     background-color: var(--ar-skill-color);
     -webkit-mask: var(--ar-mask) center / contain no-repeat;
     mask: var(--ar-mask) center / contain no-repeat;
@@ -362,10 +346,10 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    color: #F9EEDF;
+    color: var(--ar-c-fg);
     text-align: center;
     transform: translate(-50%, -50%);
     pointer-events: none;
 }
-.ar-skill-info-head { font: 700 calc(20 / 1660 * 100cqw) / 1.2 var(--ar-font-heading, inherit); color: #A4A5AA; }
+.ar-skill-info-head { font: 700 calc(20 / 1660 * 100cqw) / 1.2 var(--ar-font-heading, inherit); color: var(--ar-c-fg-muted); }
 .ar-skill-info-num { font: 700 calc(40 / 1660 * 100cqw) / 1.1 var(--ar-font-heading, inherit); font-variant-numeric: tabular-nums; }

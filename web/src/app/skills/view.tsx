@@ -11,7 +11,6 @@ import { LocalizedName, MaskIcon, UI_ICON } from "../traders/shared";
 /* Map space = the game's MapCanvas, origin at its centre (nodes anchored at 0.5, 0.5).
    Bounds cover every node of the three trees plus the large node radius. */
 const VIEW = { x: -820, y: -460, w: 1660, h: 800 };
-const SECONDARY_DARK = "#606676";   // EUIColorState 17: unavailable connections and nodes
 const LINK_WIDTH = 3;
 /** Centre of each info section in canvas space: slot padding / 2 from the canvas centre. */
 const INFO_OFFSET: Record<string, [number, number]> = { Conditioning: [-125, 165], Mobility: [0, 20], Survival: [140, 165] };               // SkillTreeMapWidgetUtils::GetConnectionThickness(false)
@@ -98,7 +97,7 @@ export default function SkillTreeView({ trees, strings, dataVersion }: SkillPage
                         description={t("skills.subtitle")}
                     />
 
-                    <div className="ar-skill-map-scroll">
+                    <div className="ar-skill-map-scroll" data-surface="inverse">
                         <div className="ar-skill-map" style={{ aspectRatio: `${VIEW.w} / ${VIEW.h}` }}>
                             <svg className="absolute inset-0 size-full" viewBox={`${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}`} aria-hidden="true">
                                 {trees.map((tr) => (
@@ -113,8 +112,8 @@ export default function SkillTreeView({ trees, strings, dataVersion }: SkillPage
                                                 <path
                                                     key={`${l.from}-${l.to}`}
                                                     d={hermite(l.p0, l.t0, l.p1, l.t1)}
-                                                    fill="none"
-                                                    stroke={on ? tr.color : SECONDARY_DARK}
+                                                    className="ar-skill-link"
+                                                    style={on ? { stroke: tr.color } : undefined}
                                                     strokeWidth={LINK_WIDTH}
                                                 />
                                             );

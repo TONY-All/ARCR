@@ -35,7 +35,7 @@ export default function QuestsListView({
     owners: Record<string, QuestOwner>;
 }) {
     const { t } = useI18n();
-    const [active, setActive] = useState<string>(sectionKey(sections[0]));
+    const [active, setActive] = useState<string>(sections[0] ? sectionKey(sections[0]) : "");
     const [query, setQuery] = useState("");
 
     const label = (s: QuestSection) =>
@@ -63,8 +63,8 @@ export default function QuestsListView({
                     description={t("quests.list.subtitle", { count: Object.keys(cards).length })}
                 />
                 {/* Database template: section tabs (the NPC quick-navigation order: traders, then the other quest kinds) + search */}
-                <div className="ar-quest-tools">
-                    <div className="ar-quest-tabs" role="tablist" aria-label={t("quests.list.sections")}>
+                <div className="ar-db-tools">
+                    <div className="ar-tabs" role="tablist" aria-label={t("quests.list.sections")}>
                         {sections.map((s) => {
                             const key = sectionKey(s);
                             const owner = s.owner ? owners[s.owner] : undefined;
@@ -78,7 +78,7 @@ export default function QuestsListView({
                                         setActive(key);
                                         setQuery("");
                                     }}
-                                    className="ar-quest-tab"
+                                    className="ar-tab"
                                 >
                                     {owner?.portrait && <span className="ar-npc-portrait size-6"><img src={owner.portrait.url} alt="" /></span>}
                                     {label(s)}
@@ -86,9 +86,9 @@ export default function QuestsListView({
                             );
                         })}
                     </div>
-                    <div>
+                    <div className="ar-db-tools__search">
                         <input
-                            className="ar-quest-field"
+                            className="ar-field"
                             type="search"
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
@@ -111,10 +111,10 @@ export default function QuestsListView({
                                         {c.thumb ? (
                                             <img src={c.thumb} alt="" loading={i < 8 ? "eager" : "lazy"} decoding="async" draggable={false} />
                                         ) : (
-                                            <span className="grid size-full place-items-center text-[#606676]"><MaskIcon src={UI_ICON.quest} size={48} /></span>
+                                            <span className="ar-quest-record-empty"><MaskIcon src={UI_ICON.quest} size={48} /></span>
                                         )}
                                         <span className="ar-quest-record-text">
-                                            {c.locations.length > 0 && <span className="block truncate type-ar-details opacity-80">{c.locations.join("、")}</span>}
+                                            {c.locations.length > 0 && <span className="block truncate type-ar-details text-ar-secondary-light">{c.locations.join(t("quests.list.locationSep"))}</span>}
                                             <span className="block type-ar-h6"><LocalizedName value={c.title} fallback={`#${c.id}`} /></span>
                                         </span>
                                     </LocalizedLink>
