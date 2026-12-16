@@ -5,21 +5,26 @@ import "@/styles/traders.css";
 import "@/styles/quests.css";
 
 import { questCards, storylineIds } from "../cards";
-import type { QuestCard } from "../records";
-import QuestsOtherView, { type QuestTypeSection } from "./view";
+import QuestsOtherView, { type OtherQuest } from "./view";
 
 const GROUP_ORDER: QuestGroup[] = ["narrative", "project", "milestone", "mastery", "bpSeason", "bpWeekly", "bpDaily", "other"];
 
-/** Other quests: the ones outside the storylines, by quest type (each in the former chain order). */
+/** Other quests: the ones outside the storylines, filtered with the site's filter panel (type, trader, map). */
 async function QuestsOtherPage() {
     const data = await loadQuestPage(await getRequestSeoLocale());
     const inLines = storylineIds(data);
-    const order = data.sections.flatMap((s) => s.ids).filter((id) => !inLines.has(id));
-    const sections: QuestTypeSection[] = GROUP_ORDER.map((g) => ({ key: g, ids: order.filter((id) => data.quests[id]?.group === g) })).filter((s) => s.ids.length > 0);
-    const all = questCards(data);
-    const cards: Record<string, QuestCard> = {};
-    for (const id of order) if (all[id]) cards[id] = all[id];
-    return <QuestsOtherView cards={cards} total={Object.keys(data.quests).length} sections={sections} />;
+    // Default order: by type, each in the former chain order.
+    const chain = data.sections.flatMap((s) => s.ids).filter((id) => !inLines.has(id));
+    const order = GROUP_ORDER.flatMap((g) => chain.filter((id) => data.quests[id]?.group === g));
+    const cards = questCards(data);
+    const quests: OtherQuest[] = order.map((id) => ({
+        ...cards[id],
+        group: data.quests[id].group,
+        owner: data.quests[id].owner?.slug ?? null,
+    }));
+    const owners = Object.values(data.owners).filter((o) => quests.some((q) => q.owner === o.slug)).map((o) => ({ slug: o.slug, name: o.name?.text ?? o.slug }));
+    const maps = data.storylines.map((m) => m.name);
+    return <QuestsOtherView quests={quests} total={Object.keys(data.quests).length} groups={GROUP_ORDER.filter((g) => quests.some((q) => q.group === g))} owners={owners} maps={maps} />;
 }
 
 export default withPageBreadcrumb("quests", () => <QuestsOtherPage />);

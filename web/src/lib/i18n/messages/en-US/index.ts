@@ -899,7 +899,10 @@ const enUS = {
             fit: "Fit",
         },
         other: {
-            subtitle: "{count} quests outside the storylines, by quest type.",
+            subtitle: "{count} quests outside the storylines; filter by type, trader and map.",
+            countUnit: "quests",
+            filters: { type: "Quest type", trader: "Trader", map: "Map" },
+            sort: { default: "Default", name: "Name" },
         },
         list: {
             subtitle: "{count} quests: story quests by map and storyline act; the rest (outside the storylines, projects, milestones, mastery and pass quests) under Other. Titles, objectives, rewards and storylines come from the server data; images and location names from the client.",

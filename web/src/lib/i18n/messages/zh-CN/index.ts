@@ -899,7 +899,10 @@ const zhCN = {
             fit: "适应全图",
         },
         other: {
-            subtitle: "{count} 个不在任务线里的任务，按任务类型分组。",
+            subtitle: "{count} 个不在任务线里的任务，可按类型、发布商人和地图筛选。",
+            countUnit: "个任务",
+            filters: { type: "任务类型", trader: "发布商人", map: "地图" },
+            sort: { default: "默认", name: "名称" },
         },
         list: {
             subtitle: "{count} 个任务：剧情任务按地图和任务线的幕排列，其余任务（商人任务链外的、项目、里程碑、精通与通行证）在「其他」。标题、目标、奖励与任务线取自服务端下发数据，配图和地点名取自客户端。",
