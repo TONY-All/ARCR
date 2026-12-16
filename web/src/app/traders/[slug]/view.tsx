@@ -105,7 +105,7 @@ function CostRow({ item, refs, times }: { item: EntityRef; refs: Record<string, 
     const info = refs[item.id];
     const body = (
         <>
-            <ItemTile entry={info ?? { tier: 0 }} bar={false} className="ar-purchase-cost-tile" />
+            <ItemTile entry={info ?? { tier: 0 }} bar={false} glow={!!info?.inCatalog} className="ar-purchase-cost-tile" />
             <span className="ar-purchase-cost-text">
                 <span className="ar-purchase-cost-name"><LocalizedName value={item.name} fallback={`#${item.id}`} /></span>
                 <span className="ar-purchase-cost-amount">{formatNumber((item.qty ?? 0) * times)}</span>
@@ -156,7 +156,7 @@ function ValueCost({ cost, refs, strings, times }: { cost: OfferValueCost; refs:
                 <ul className="ar-value-entries ar-value-items">
                     {cost.items.map((it) => {
                         const info = refs[it.id];
-                        const tile = <ItemTile entry={info ?? { tier: 0 }} bar={false} className="ar-value-tile" />;
+                        const tile = <ItemTile entry={info ?? { tier: 0 }} bar={false} glow={!!info?.inCatalog} className="ar-value-tile" />;
                         return (
                             <li key={it.id}>
                                 {info?.inCatalog ? (

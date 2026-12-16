@@ -73,19 +73,6 @@ export function StatAmount({ kind, amount, size = 16, className }: { kind: "weig
     );
 }
 
-/**
- * Hover shine of M_UI_InventoryItemTile (ShineTriggerTime): a diagonal band that sweeps once from the
- * top-right corner to the bottom-left, lighting the outline and the item art. Drawn in styles/item-tile.css.
- */
-function TileShine({ iconUrl }: { iconUrl?: string }) {
-    return (
-        <span className="ar-tile-shine" aria-hidden="true">
-            <span className="ar-tile-shine-edge" />
-            {iconUrl && <span className="ar-tile-shine-art" style={{ ["--ar-shine-icon" as string]: `url("${iconUrl}")` }} />}
-        </span>
-    );
-}
-
 /** The empty span the hover glow is drawn in when the tile is the glow host (README 10.11). */
 function TileGlow() {
     return <span className="ar-glow-fx" aria-hidden="true" />;
@@ -189,7 +176,6 @@ export function ItemTile({
                     {amount !== undefined && amount !== null && <span className="ar-offer-text">{amount}</span>}
                     {cost && <span className="ar-offer-cost">{cost}</span>}
                 </span>
-                <TileShine iconUrl={entry.iconUrl} />
                 {glow && <TileGlow />}
             </span>
         );
@@ -234,7 +220,6 @@ export function ItemTile({
                 </span>
             )}
             <span className="ar-item-tile-edge" aria-hidden="true" />
-            <TileShine iconUrl={entry.iconUrl} />
             {glow && <TileGlow />}
         </span>
     );
