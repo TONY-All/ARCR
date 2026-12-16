@@ -62,17 +62,22 @@ function RewardTile({ item, refs }: { item: EntityRef; refs: Record<string, Ques
         );
     }
     if (!info.inCatalog) {
-        // A cosmetic (outfit, emote…): the shared tile, without an item page to link to.
+        // A cosmetic (outfit, emote, colour option…): InitFromCosmeticViewModel sets no amount
+        // display, so the tile shows no count. No item page to link to.
         return (
             <li className="ar-quest-reward" title={name}>
-                <ItemTile entry={info} quantity={item.qty ?? 1} fluid />
+                <ItemTile entry={info} fluid />
             </li>
         );
     }
+    // UQuestDescriptionWidget::OnItemEntryInitialized → InitGeneric(…, Amount): SetAmount hides the
+    // count for a single item that cannot stack (amount ≤ 1 and max stack ≤ 1), else "×amount".
+    const qty = item.qty ?? 1;
+    const showQty = !(qty <= 1 && (info.stackSize ?? 1) <= 1);
     return (
         <li className="ar-quest-reward">
             <LocalizedLink href={`/items/${item.id}`} aria-label={name} className="ar-quest-reward-link" {...itemTooltipProps(Number(item.id))}>
-                <ItemTile entry={info} quantity={item.qty ?? 1} glow fluid />
+                <ItemTile entry={info} quantity={showQty ? qty : undefined} glow fluid />
             </LocalizedLink>
         </li>
     );
@@ -97,7 +102,7 @@ function ObjectiveRow({ o, chained, first, last }: { o: QuestObjective; chained:
                     {o.text ? <LocalizedName value={o.text} /> : <span className="opacity-60">{o.type}</span>}
                     {o.hidden && <span className="ar-quest-hidden-tag type-ar-caption">{t("quests.page.hiddenObjective")}</span>}
                 </span>
-                <span className="ar-quest-progress block type-ar-details">0/{formatNumber(o.amount)}</span>
+                <span className="ar-quest-progress block">0/{formatNumber(o.amount)}</span>
             </span>
         </li>
     );
@@ -234,17 +239,17 @@ export default function QuestDetailView({ quest, strings, refs, tooltipItems, si
                             <Objectives objectives={quest.objectives} strings={strings} />
                         </div>
                         {(quest.granted || quest.rewards) && (
-                            /* Overlay top 16: RoundedBox SecondaryPale, 32 × 1 Tertiary rule, padding 16 / 24 */
+                            /* Overlay top 16: RoundedBox SecondaryPale (bottom corners), padding 16 / 24; its 32 × 1 rule is disabled */
                             <div className="ar-quest-rewards" data-surface="card">
                                 {quest.granted && (
                                     <section className="pb-6">
-                                        <p className="pb-2 type-ar-button">{strings.granted}</p>
+                                        <p className="ar-quest-reward-title type-ar-button">{strings.granted}</p>
                                         <ul className="ar-quest-reward-grid">{quest.granted.map((r) => <RewardTile key={r.id} item={r} refs={refs} />)}</ul>
                                     </section>
                                 )}
                                 {quest.rewards && (
                                     <section>
-                                        <p className="pb-2 type-ar-button">{strings.rewards}</p>
+                                        <p className="ar-quest-reward-title type-ar-button">{strings.rewards}</p>
                                         <ul className="ar-quest-reward-grid">{quest.rewards.map((r) => <RewardTile key={r.id} item={r} refs={refs} />)}</ul>
                                     </section>
                                 )}

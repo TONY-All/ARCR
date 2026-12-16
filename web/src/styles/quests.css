@@ -105,7 +105,10 @@
 @media (min-width: 1024px) { .ar-quest-panel { width: calc(468px * var(--ar-scale)); } }
 .ar-quest-objectives, .ar-quest-rewards { color: var(--ar-c-fg); }
 .ar-quest-objectives { padding: calc(16px * var(--ar-scale)) calc(16px * var(--ar-scale)) calc(24px * var(--ar-scale)); }
-.ar-quest-progress { color: var(--ar-c-fg-muted); }
+.ar-quest-progress {                 /* ProgressText: BodyTooltip (14 pt → 18.67) in Secondary */
+    color: var(--ar-c-fg);
+    font: 500 calc(18.67px * var(--ar-scale)) / var(--ar-lh-body) var(--ar-font-body);
+}
 .ar-quest-hidden-tag {
     margin-left: calc(8px * var(--ar-scale));
     padding: 0 calc(4px * var(--ar-scale));
@@ -119,18 +122,14 @@
     padding: calc(24px * var(--ar-scale)) calc(16px * var(--ar-scale));
     background: var(--ar-c-panel);
 }
-.ar-quest-rewards::before {          /* EmbarkImageWidget 32 × 1, Tertiary, Transparent opacity state */
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 1px;
-    background: var(--ar-c-line-faint);
+.ar-quest-reward-title {             /* ID_QUESTS_GRANTED_ITEMS / _REWARDS: Button, Secondary, centred, bottom 8 */
+    padding-bottom: calc(8px * var(--ar-scale));
+    text-align: center;
 }
-.ar-quest-reward-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, calc(96px * var(--ar-scale)));
+.ar-quest-reward-grid {              /* EmbarkTileView 96 × 96, spacing 8, TileAlignment CenterAligned */
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: calc(8px * var(--ar-scale));
 }
 .ar-quest-reward { width: calc(96px * var(--ar-scale)); height: calc(96px * var(--ar-scale)); }

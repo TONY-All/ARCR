@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { loadCatalog } from "@/lib/data/catalog";
-import { loadItemArt, tileEntry } from "@/lib/data/item-art";
+import { loadItemArt, rewardIconBox, tileEntry } from "@/lib/data/item-art";
 import { getDataVersion } from "@/lib/data/load";
 import { loadQuestPage, questRefIds } from "@/lib/data/quests";
 import { buildLocalizedMetadata, getRequestSeoLocale } from "@/lib/seo-metadata";
@@ -55,6 +55,7 @@ export default async function QuestDetailPage({ params }: Params) {
             levelIconUrl: c?.levelIconUrl,
             stackSize: c?.stackSize ?? 1,
             inCatalog: !!c,
+            iconBox: rewardIconBox(art, rid),
         };
     }
     // The section this quest is listed in, for the previous / next quest in that list.

@@ -27,6 +27,24 @@ export const loadItemArt = cache(async (): Promise<Record<string, ItemArtRow>> =
     return JSON.parse(await readFile(file, "utf8")) as Record<string, ItemArtRow>;
 });
 
+/**
+ * 奖励格子（WBP_RewardItemTile）里外观的图标尺寸与上移量，见 FRewardTileInfo(UCosmeticRewardViewModel)：
+ * 按 RelevantDisplayTags 分；外观选项用所属外观的类型标签。其余（物品、挂件、近战外观）72 / 12。
+ */
+const REWARD_ICON_BOX: [string[], number, number][] = [
+    [["UI.CharacterCustomization.SkinType.Outfit"], 72, 6],
+    [["UI.CharacterCustomization.SkinType.FaceStyle", "UI.CharacterCustomization.SkinType.Hair"], 96, 14],
+    [["UI.CharacterCustomization.SkinType.Backpack.Container", "UI.CharacterCustomization.SkinType.Scrappy.Body"], 62, 12],
+    [["UI.CharacterCustomization.SkinType.Scrappy.Outfit"], 96, 20],
+    [["UI.CharacterCustomization.ExpressionType.Emote"], 66, 12],
+];
+export function rewardIconBox(art: Record<string, ItemArtRow>, id: string): ItemTileEntry["iconBox"] {
+    const a = art[id];
+    if (a?.kind !== "cosmetic" || !a.type) return undefined;
+    const hit = REWARD_ICON_BOX.find(([tags]) => tags.includes(a.type!));
+    return hit ? { size: hit[1], offset: hit[2] } : undefined;
+}
+
 /** 一个编号的格子数据（ItemTile 的 entry）；表里没有时为 undefined */
 export function tileEntry(art: Record<string, ItemArtRow>, id: string): ItemTileEntry | undefined {
     const a = art[id];

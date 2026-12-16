@@ -558,14 +558,15 @@
     .ar-item-tile--bare.ar-rarity-4 { --ar-tile-img: url("/assets/ui/tiles/q4-small.png"); }
     .ar-item-tile--bare:is(.ar-rarity-5, .ar-rarity-6) { --ar-tile-img: url("/assets/ui/tiles/q5-small.png"); }
 
-    /* Item art: 72/96, centred in the 72-high area above the bar (centre at 36/96). */
+    /* Item art: 72/96, centred in the 72-high area above the bar (centre at 36/96). Reward tiles of
+       cosmetics set their own size / offset (--ar-tile-icon-size / -y, FRewardTileInfo). */
     .ar-item-tile:not(.ar-item-tile--empty) > img,
     .ar-item-tile:not(.ar-item-tile--empty) > svg:first-child {
         position: absolute;
-        top: 37.5%;
+        top: var(--ar-tile-icon-y, 37.5%);
         left: 50%;
-        width: 75%;
-        height: 75%;
+        width: var(--ar-tile-icon-size, 75%);
+        height: var(--ar-tile-icon-size, 75%);
         object-fit: contain;
         transform: translate(-50%, -50%);
         transition: transform var(--ar-motion-fast, 120ms) ease-out;

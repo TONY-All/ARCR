@@ -101,6 +101,8 @@ export interface ItemTileEntry {
     stackSize?: number;
     /** Offer tile: invert the icon on the selected (Primary) well — emotes' white glyphs. */
     invertSelected?: boolean;
+    /** Icon size and upward offset in 96-tile pixels (FRewardTileInfo.IconSize / IconOffset); default 72 / 12. */
+    iconBox?: { size: number; offset: number };
 }
 
 function TileArt({ entry, className, glyphClassName }: { entry: ItemTileEntry; className?: string; glyphClassName?: string }) {
@@ -196,6 +198,10 @@ export function ItemTile({
                 fluid && "aspect-square h-auto w-full",
                 className,
             )}
+            style={entry.iconBox ? {
+                ["--ar-tile-icon-size" as string]: `${(entry.iconBox.size / 96) * 100}%`,
+                ["--ar-tile-icon-y" as string]: `${((48 - entry.iconBox.offset) / 96) * 100}%`,
+            } : undefined}
         >
             {grid && <span className="ar-item-tile-grid" aria-hidden="true" />}
             <TileArt entry={entry} glyphClassName="!h-[42%] !w-[42%] opacity-60" />
