@@ -893,7 +893,7 @@ const enUS = {
             other: "Other quests",
         },
         graph: {
-            subtitle: "{count} quests with a prerequisite or follow-up, {links} prerequisite links (server questEdges). Prerequisites on the left, follow-ups on the right; scroll or pinch to zoom, drag or two-finger swipe to pan, hover a quest to light its ring.",
+            subtitle: "{count} quests with a prerequisite or follow-up, {links} prerequisite links (server questEdges). Prerequisites on the left, follow-ups on the right; scroll or pinch to zoom, drag or two-finger swipe to pan, hover a quest to light it and its links.",
             zoomIn: "Zoom in",
             zoomOut: "Zoom out",
             fit: "Fit",

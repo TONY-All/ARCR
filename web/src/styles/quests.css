@@ -441,6 +441,8 @@
 }
 .ar-quest-graph-links { position: absolute; inset: 0; pointer-events: none; }
 .ar-quest-graph-links path { fill: none; stroke: var(--ar-c-fg); stroke-opacity: 0.3; stroke-width: 1.5; transition: stroke-opacity 120ms; }
+.ar-quest-graph-links path.is-dim { stroke-opacity: 0.08; }
+.ar-quest-graph-links path.is-lit { stroke-opacity: 1; stroke-width: 2; }
 .ar-quest-node {
     position: absolute;
     display: flex;

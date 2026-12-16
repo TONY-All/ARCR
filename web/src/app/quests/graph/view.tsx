@@ -244,9 +244,10 @@ function useZoomPan(contentW: number, contentH: number) {
     };
 }
 
-/** The quest dependency graph: prerequisites on the left, follow-ups on the right; hovering a quest shows the hover glow. */
+/** The quest dependency graph: prerequisites on the left, follow-ups on the right; hovering a quest shows the hover glow and lights its links. */
 export default function QuestsGraphView({ cards, total, layout }: { cards: Record<string, QuestCard>; total: number; layout: GraphLayout }) {
     const { t } = useI18n();
+    const [hover, setHover] = useState<string | null>(null);
     const at = new Map(layout.nodes.map((n) => [n.id, n]));
     const w = layout.width + PAD * 2;
     const h = layout.height + PAD * 2;
@@ -277,10 +278,12 @@ export default function QuestsGraphView({ cards, total, layout }: { cards: Recor
                                     const x2 = PAD + b.x;
                                     const y2 = PAD + b.y + NODE_H / 2;
                                     const c = Math.max(32, (x2 - x1) / 2);
+                                    const lit = hover !== null && (e.from === hover || e.to === hover);
                                     return (
                                         <path
                                             key={`${e.from}-${e.to}`}
                                             d={`M${x1},${y1} C${x1 + c},${y1} ${x2 - c},${y2} ${x2},${y2}`}
+                                            className={lit ? "is-lit" : hover ? "is-dim" : undefined}
                                         />
                                     );
                                 })}
@@ -294,6 +297,10 @@ export default function QuestsGraphView({ cards, total, layout }: { cards: Recor
                                         href={`/quests/${n.id}`}
                                         className="ar-quest-node ar-glow"
                                         style={{ left: PAD + n.x, top: PAD + n.y, width: NODE_W, height: NODE_H }}
+                                        onPointerEnter={() => setHover(n.id)}
+                                        onPointerLeave={() => setHover(null)}
+                                        onFocus={() => setHover(n.id)}
+                                        onBlur={() => setHover(null)}
                                         draggable={false}
                                     >
                                         <span className="ar-quest-node-art">
