@@ -85,49 +85,72 @@ function RewardTile({ item, refs }: { item: EntityRef; refs: Record<string, Ques
 
 /* ── WBP_QuestObjectiveEntry: checkbox (Available diamond) + Body text (wrap 320) + progress ── */
 
-function ObjectiveRow({ o, inOneRound, last }: { o: QuestObjective; inOneRound: boolean; last: boolean }) {
+/*
+ * Objective rows as the quest screen shows them right after the quest is accepted, nothing done yet
+ * (UQuestObjectiveEntryWidget::UpdateVisuals → UQuestObjectiveCheckbox::UpdateActiveVisibility):
+ * - active: no prerequisite left (UQuestViewModel::IsObjectiveActive; optional prerequisites do not
+ *   block). On a quest without prerequisites (not chained) every objective is active.
+ * - current: active on a chained quest → CurrentChainedSize 22, else DefaultSize 16 (optional: 16).
+ * - box: ActiveBorder, BorderWidth 1, radius 0 (optional: a circle), Mandatory/OptionalPrimaryColor
+ *   (Secondary / Tertiary) at ActiveOpacityState Default when active, else Opacity3 (0.4).
+ * - text: Mandatory/OptionalColor, Default opacity when active, else Opacity2 (0.7).
+ * - ChainedLineTop: SizeBox 17 − size / 2, Default when active else Opacity3; ChainedLineBot: Default
+ *   on a quest that is not chained, else Opacity3. Both only on in-one-round quests (bot not on the last).
+ * - ProgressText only when more than one is needed.
+ */
+interface ObjectiveState { active: boolean; current: boolean }
+
+function ObjectiveRow({ o, state, inOneRound, chained, last }: { o: QuestObjective; state: ObjectiveState; inOneRound: boolean; chained: boolean; last: boolean }) {
     const { t } = useI18n();
     const tip = o.item ? itemTooltipProps(Number(o.item.id)) : {};
+    const size = state.current && !o.optional ? 22 : 16;
     return (
-        <li className="ar-quest-objective" {...tip}>
-            {/* QuestStateBox: ChainedLineTop (9) · WBP_QuestObjectiveCheckbox (Available, mandatory) · ChainedLineBot */}
+        <li
+            className={cn("ar-quest-objective", !state.active && "ar-quest-objective--inactive", o.optional && "ar-quest-objective--optional")}
+            style={{ ["--ar-quest-box" as string]: size }}
+            {...tip}
+        >
             <span className="ar-quest-objective-state" aria-hidden="true">
-                <span className={cn("ar-quest-objective-line", !inOneRound && "invisible")} />
-                <span className={cn("ar-quest-checkbox", o.optional && "ar-quest-checkbox--optional")}><span /></span>
-                <span className={cn("ar-quest-objective-line ar-quest-objective-line--fill", (!inOneRound || last) && "invisible")} />
+                <span className={cn("ar-quest-objective-line ar-quest-objective-line--top", !inOneRound && "invisible")} />
+                <span className="ar-quest-checkbox"><span /></span>
+                <span className={cn("ar-quest-objective-line ar-quest-objective-line--fill", chained && "ar-quest-objective-line--faint", (!inOneRound || last) && "invisible")} />
             </span>
             {/* Overlay padding top 4 / bottom 16 → ObjectiveContent padding 5: Body (wrap 320) + BodyTooltip progress */}
             <span className="ar-quest-objective-content">
-                <span className={cn("block type-ar-body", o.optional && "ar-quest-objective-text--optional")}>
+                <span className="ar-quest-objective-text block type-ar-body">
                     {o.text ? <LocalizedName value={o.text} /> : <span className="opacity-60">{o.type}</span>}
                     {o.hidden && <span className="ar-quest-hidden-tag type-ar-caption">{t("quests.page.hiddenObjective")}</span>}
                 </span>
-                <span className="ar-quest-progress block">0/{formatNumber(o.amount)}</span>
+                {o.amount > 1 && <span className="ar-quest-progress block">0/{formatNumber(o.amount)}</span>}
             </span>
         </li>
     );
 }
 
 function Objectives({ objectives, strings }: { objectives: QuestObjective[]; strings: QuestStrings }) {
-    // UQuestViewModel.bIsInOneMission is set when any objective has a Group. WBP_QuestObjectives then
-    // shows the one "In One Round" header (else a 24 spacer), and UQuestObjectiveEntryWidget::
-    // UpdateVisuals shows ChainedLineTop on every row and ChainedLineBot on all but the last.
-    // Objectives that only follow one another (ParentObjectiveIds) draw no line.
+    // UQuestViewModel: bIsInOneMission when any objective has a Group, bIsChainedQuest when any has
+    // ParentObjectiveIds. WBP_QuestObjectives shows the In-progress "In One Round" header (outlined
+    // diamond + line down to the first box) or a 24 spacer; a chained quest keeps the given order.
     const inOneRound = objectives.some((o) => o.group);
+    const chained = objectives.some((o) => o.after?.length);
+    const optional = new Set(objectives.filter((o) => o.optional).map((o) => o.id));
     return (
         <div>
             {inOneRound ? (
                 <div className="ar-quest-oneround">
-                    <span className="ar-quest-oneround-diamond" aria-hidden="true" />
+                    <span className="ar-quest-oneround-mark" aria-hidden="true"><span /></span>
                     <span className="type-ar-details">{strings.inOneRound}</span>
                 </div>
             ) : (
                 <div className="h-6" />
             )}
             <ul className="px-4">
-                {objectives.map((o, i) => (
-                    <ObjectiveRow key={o.id ?? i} o={o} inOneRound={inOneRound} last={i === objectives.length - 1} />
-                ))}
+                {objectives.map((o, i) => {
+                    const active = !chained || (o.after ?? []).every((id) => optional.has(id));
+                    return (
+                        <ObjectiveRow key={o.id ?? i} o={o} state={{ active, current: chained && active }} inOneRound={inOneRound} chained={chained} last={i === objectives.length - 1} />
+                    );
+                })}
             </ul>
         </div>
     );

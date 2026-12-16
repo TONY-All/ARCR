@@ -105,10 +105,6 @@
 @media (min-width: 1024px) { .ar-quest-panel { width: calc(468px * var(--ar-scale)); } }
 .ar-quest-objectives, .ar-quest-rewards { color: var(--ar-c-fg); }
 .ar-quest-objectives { padding: calc(16px * var(--ar-scale)) calc(16px * var(--ar-scale)) calc(24px * var(--ar-scale)); }
-.ar-quest-progress {                 /* ProgressText: BodyTooltip (14 pt → 18.67) in Secondary */
-    color: var(--ar-c-fg);
-    font: 500 calc(18.67px * var(--ar-scale)) / var(--ar-lh-body) var(--ar-font-body);
-}
 .ar-quest-hidden-tag {
     margin-left: calc(8px * var(--ar-scale));
     padding: 0 calc(4px * var(--ar-scale));
@@ -157,23 +153,38 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* WBP_QuestObjectives "In One Round" header (InOneMissionHeaderInProgress): padding 7 8 7 16;
-   18 × 18 Secondary box rotated 45° (left 8), Details text left 20. */
+/* WBP_QuestObjectives InOneMissionHeaderInProgress: HBox padding 7 8 7 16; SizeBox 18 × 18 (left 8)
+   holding a RoundedBox, BorderWidth 1, Secondary, rotated 45° (an outlined diamond), and
+   InOneMissionHeaderLine 1 × 21 at (8.5, 21) running down to the first box; Details text left 20. */
 .ar-quest-oneround {
     display: flex;
     align-items: center;
     gap: calc(20px * var(--ar-scale));
     padding: calc(8px * var(--ar-scale)) calc(7px * var(--ar-scale)) calc(16px * var(--ar-scale)) calc(15px * var(--ar-scale));
 }
-.ar-quest-oneround-diamond {
-    width: calc(13px * var(--ar-scale));
-    height: calc(13px * var(--ar-scale));
-    border-radius: calc(2px * var(--ar-scale));
+.ar-quest-oneround-mark {
+    position: relative;
+    width: calc(18px * var(--ar-scale));
+    height: calc(18px * var(--ar-scale));
+    flex: none;
+}
+.ar-quest-oneround-mark > span {
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 0 0 1px var(--ar-c-fg);
+    transform: rotate(45deg) scale(0.7071);   /* the 18 box turned 45° spans 18 corner to corner */
+}
+.ar-quest-oneround-mark::after {
+    content: "";
+    position: absolute;
+    left: calc(8.5px * var(--ar-scale));
+    top: calc(21px * var(--ar-scale));
+    width: 1px;
+    height: calc(21px * var(--ar-scale));
     background: var(--ar-c-fg);
-    transform: rotate(45deg);
 }
 /* WBP_QuestObjectiveEntry (DynamicEntryBox padding 0 16): QuestStateBox right 16 = ChainedLineTop
-   (SizeBox 9, 1 px Secondary) · checkbox 16 · ChainedLineBot (fill). */
+   (SizeBox 17 − box / 2, 1 px Secondary) · checkbox (SizeBox width 16, box --ar-quest-box) · ChainedLineBot (fill). */
 .ar-quest-objectives ul { padding: 0 calc(16px * var(--ar-scale)); }
 .ar-quest-objective { display: flex; gap: calc(16px * var(--ar-scale)); border-radius: calc(4px * var(--ar-scale)); }
 .ar-quest-objective[data-item-tooltip]:hover .ar-quest-objective-content { box-shadow: inset 0 0 0 1px var(--ar-c-fg-muted); } /* WBP_HoverBorder */
@@ -184,8 +195,11 @@
     width: calc(16px * var(--ar-scale));
     flex: none;
 }
-.ar-quest-objective-line { width: 1px; height: calc(9px * var(--ar-scale)); background: var(--ar-c-fg); }
-.ar-quest-objective-line--fill { flex: 1; height: auto; }
+.ar-quest-objective-line { width: 1px; background: var(--ar-c-fg); }
+.ar-quest-objective-line--top { height: calc((17px - var(--ar-quest-box) * 0.5px) * var(--ar-scale)); flex: none; }
+.ar-quest-objective-line--fill { flex: 1; }
+.ar-quest-objective-line--faint,
+.ar-quest-objective--inactive .ar-quest-objective-line--top { opacity: 0.4; }   /* Opacity3 */
 .ar-quest-objective-content {
     flex: 1;
     min-width: 0;
@@ -194,31 +208,29 @@
     padding: calc(1px * var(--ar-scale)) calc(5px * var(--ar-scale)) calc(5px * var(--ar-scale));   /* padding 5, Description top −4 */
     border-radius: calc(4px * var(--ar-scale));
 }
-/* WBP_QuestObjectiveCheckbox, Available state (UQuestObjectiveCheckbox::UpdateAvailableVisibility):
-   size AvailableSize 12; mandatory → AvailableDiamond (padding 1, 45°), MandatoryPrimaryColor
-   Secondary at InactiveOpacityState Opacity3 (0.4). */
+.ar-quest-objective-text,
+.ar-quest-progress { color: var(--ar-c-fg); }
+.ar-quest-objective--optional .ar-quest-objective-text,
+.ar-quest-objective--optional .ar-quest-progress { color: var(--ar-tertiary); }                          /* OptionalColor */
+.ar-quest-objective--inactive :is(.ar-quest-objective-text, .ar-quest-progress) { opacity: 0.7; }     /* Opacity2 */
+.ar-quest-progress {                 /* ProgressText: BodyTooltip (14 pt → 18.67) */
+    font: 500 calc(18.67px * var(--ar-scale)) / var(--ar-lh-body) var(--ar-font-body);
+}
+/* WBP_QuestObjectiveCheckbox, Active state: DynamicSizeBox (padding −3 each side) at CurrentSize, ActiveBorder. */
 .ar-quest-checkbox {
     display: grid;
     place-items: center;
     width: calc(16px * var(--ar-scale));
-    height: calc(16px * var(--ar-scale));
+    height: calc(var(--ar-quest-box) * 1px * var(--ar-scale));
     flex: none;
 }
 .ar-quest-checkbox > span {
-    width: calc(10px * var(--ar-scale));
-    height: calc(10px * var(--ar-scale));
-    background: rgb(var(--ar-c-fg-rgb) / 0.4);
-    transform: rotate(45deg);
+    width: calc(var(--ar-quest-box) * 1px * var(--ar-scale));
+    height: calc(var(--ar-quest-box) * 1px * var(--ar-scale));
+    box-shadow: inset 0 0 0 1px var(--ar-c-fg);
 }
-/* Optional objective: AvailableDot (BorderRadius 6, a 12 circle) instead of the diamond, same colour;
-   ObjectiveDescription in OptionalColor = Tertiary (WBP_QuestObjectiveEntry defaults). */
-.ar-quest-checkbox--optional > span {
-    width: calc(12px * var(--ar-scale));
-    height: calc(12px * var(--ar-scale));
-    border-radius: 50%;
-    transform: none;
-}
-.ar-quest-objective-text--optional { color: var(--ar-tertiary); }
+.ar-quest-objective--optional .ar-quest-checkbox > span { border-radius: 50%; box-shadow: inset 0 0 0 1px var(--ar-tertiary); }
+.ar-quest-objective--inactive .ar-quest-checkbox > span { opacity: 0.4; }   /* InactiveOpacityState Opacity3 */
 
 /* ── Skill tree: WBP_EG_SkillTreeMapScreen / WBP_SkillTreeMap ───────────────
    The map is the game's dark map screen in both themes: it carries data-surface="inverse", so the
