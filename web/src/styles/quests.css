@@ -441,8 +441,6 @@
 }
 .ar-quest-graph-links { position: absolute; inset: 0; pointer-events: none; }
 .ar-quest-graph-links path { fill: none; stroke: var(--ar-c-fg); stroke-opacity: 0.3; stroke-width: 1.5; transition: stroke-opacity 120ms; }
-.ar-quest-graph-links path.is-dim { stroke-opacity: 0.08; }
-.ar-quest-graph-links path.is-lit { stroke-opacity: 1; stroke-width: 2; }
 .ar-quest-node {
     position: absolute;
     display: flex;
@@ -454,7 +452,26 @@
     color: var(--ar-c-fg);
     -webkit-user-drag: none;
 }
-.ar-quest-node:hover, .ar-quest-node:focus-visible { box-shadow: inset 0 0 0 2px var(--ar-c-fg); }
+/* Hover / focus: the attention border (README 11.3, .ar-attention) as an outer ring, 4px outside the card. */
+.ar-quest-node { overflow: visible; }
+.ar-quest-node-art { border-radius: 8px 8px 0 0; overflow: hidden; }
+.ar-quest-node::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    box-sizing: border-box;
+    padding: 2px;
+    border-radius: 12px;
+    background: conic-gradient(from var(--ar-attention-angle), transparent 0 0.62turn, rgb(110 40 170 / 0.6) 0.8turn, #009FBC 0.97turn, transparent 0.97turn);
+    pointer-events: none;
+    mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+    mask-clip: content-box, border-box;
+    mask-composite: exclude;
+    opacity: 0;
+    transition: opacity 120ms;
+}
+.ar-quest-node:hover::after, .ar-quest-node:focus-visible::after { opacity: 1; animation: ar-attention-spin 2.08s linear infinite; }
+.ar-quest-node:hover, .ar-quest-node:focus-visible { z-index: 1; }
 .ar-quest-node-art { position: relative; display: grid; place-items: center; height: 108px; flex: none; background: rgb(255 255 255 / 0.04); }
 .ar-quest-node-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .ar-quest-node-text { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 10px; min-height: 0; flex: 1; }
