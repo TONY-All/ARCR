@@ -124,7 +124,7 @@ export const NAV_GROUPS: NavGroupData[] = [
         href: "/breadcrumb-tools",
         iconPath: mdBuild,
         items: [
-            { href: "/crafting", iconPath: mdCalculate, reserved: true },
+            { href: "/crafting", iconPath: mdCalculate },
             { href: "/tracker", iconPath: mdChecklist, reserved: true },
             { href: "/loadout", iconPath: mdTune },
         ],

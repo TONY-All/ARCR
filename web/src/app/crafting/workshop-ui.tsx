@@ -1,6 +1,6 @@
 "use client";
 
-/* Shared pieces of the workshop tool (/crafting): strings, the cost row
+/* Shared pieces of the workshop tool (/crafting): strings (i18n messages, `workshop`), the cost row
    (WBP_CostItems), the quantity stepper (WBP_PurchaseBase) and lookups.
    Game strings are the 0.2.137.147 client's own (ST_Chambers / ST_Offers / ST_Inventory,
    the locres of each language); the rest is site copy. */
@@ -11,175 +11,59 @@ import { Icon, cn } from "@/components/md3";
 import { mdAdd, mdRemove, mdToll } from "@/components/md3/icons";
 import { useI18n } from "@/contexts/I18nContext";
 import type { CatalogEntry } from "@/lib/data/catalog";
-import type { UiLocale } from "@/lib/i18n/locales";
 
 import { CATEGORY_ICONS, ItemTile, ROMAN, formatNumber } from "../items/item-visuals";
 import { itemTooltipProps } from "../items/ItemTooltip";
 
 
-type Strings = {
-    // Game strings (client locres)
-    stations: string;
-    requiredResources: string;
-    benchLevel: string; // {levelNum} {stationName}
-    source: string;
-    input: string;
-    output: string;
-    // Site copy
-    all: string;
-    search: string;
-    upgrade: string;
-    blueprint: string;
-    lockedUnknown: string;
-    quantity: string;
-    crafts: string; // {n}
-    materialTree: string;
-    expandAll: string;
-    collapseAll: string;
-    expand: string;
-    collapse: string;
-    baseMaterials: string;
-    baseValue: string;
-    stationsNeeded: string;
-    leftovers: string;
-    totalCrafts: string; // {n}
-    cycle: string;
-    selectHint: string;
-    looted: string;
-    recipeOption: string;
-    treeNote: string;
-    sources: string; // {version} {date}
-    sell: string;
-    unknownHint: string;
-    add: string;
-    items: string; // {n}
-    noResults: string;
-    partial: string;
-};
+/** Keys under `workshop` in the i18n messages (lib/i18n/messages/<locale>). Templates keep their
+    {placeholders}; fill them with fmt(). */
+const WORKSHOP_KEYS = [
+    "stations",
+    "requiredResources",
+    "benchLevel",
+    "source",
+    "input",
+    "all",
+    "search",
+    "upgrade",
+    "blueprint",
+    "lockedUnknown",
+    "quantity",
+    "crafts",
+    "materialTree",
+    "expandAll",
+    "collapseAll",
+    "expand",
+    "collapse",
+    "baseMaterials",
+    "baseValue",
+    "stationsNeeded",
+    "leftovers",
+    "totalCrafts",
+    "cycle",
+    "selectHint",
+    "looted",
+    "recipeOption",
+    "treeNote",
+    "sources",
+    "unknownHint",
+    "noResults",
+    "partial",
+] as const;
 
-const ZH: Strings = {
-    stations: "工作台",
-    requiredResources: "需要资源",
-    benchLevel: "需要{levelNum}级的{stationName}",
-    source: "来源",
-    input: "输入",
-    output: "可获取资源",
-    all: "全部",
-    search: "搜索物品名称",
-    upgrade: "武器升阶",
-    blueprint: "需要蓝图",
-    lockedUnknown: "需要解锁（服务端快照里没有对应蓝图）",
-    quantity: "数量",
-    crafts: "制作 {n} 次",
-    materialTree: "材料展开",
-    expandAll: "全部展开",
-    collapseAll: "全部收起",
-    expand: "展开",
-    collapse: "收起",
-    baseMaterials: "基础材料合计",
-    baseValue: "基础材料出售价合计",
-    stationsNeeded: "所需工作台",
-    leftovers: "多出的产出",
-    totalCrafts: "共制作 {n} 次",
-    cycle: "循环配方，未继续展开",
-    selectHint: "从左侧选一个配方",
-    looted: "搜刮 / 交易",
-    recipeOption: "配方",
-    treeNote: "展开中间材料会按它的配方继续拆分；合计把同一材料在各分支的需求合并后再按每次产出数量取整。",
-    sources: "配方、回收产出与出售价取自国服服务端下发数据（{version}，{date} 快照）；物品名称与图标取自国服客户端 {version}。",
-    sell: "出售价",
-    unknownHint: "服务端快照里没有这项数值，需要游戏内采集",
-    add: "加入回收清单",
-    items: "{n} 件物品",
-    noResults: "没有匹配的物品",
-    partial: "部分产出无出售价",
-};
-
-const EN: Strings = {
-    stations: "Stations",
-    requiredResources: "Required Resources",
-    benchLevel: "Requires {stationName} of level {levelNum}",
-    source: "Source",
-    input: "Input",
-    output: "Resource Acquired",
-    all: "All",
-    search: "Search items",
-    upgrade: "Weapon upgrade",
-    blueprint: "Requires blueprint",
-    lockedUnknown: "Needs an unlock (no matching blueprint in the server snapshot)",
-    quantity: "Quantity",
-    crafts: "Craft ×{n}",
-    materialTree: "Material breakdown",
-    expandAll: "Expand all",
-    collapseAll: "Collapse all",
-    expand: "Expand",
-    collapse: "Collapse",
-    baseMaterials: "Base materials",
-    baseValue: "Base materials, total sell value",
-    stationsNeeded: "Stations needed",
-    leftovers: "Surplus output",
-    totalCrafts: "{n} crafts in total",
-    cycle: "Recipe loop, not expanded further",
-    selectHint: "Pick a recipe on the left",
-    looted: "Loot / trade",
-    recipeOption: "Recipe",
-    treeNote: "Expanding an intermediate splits it by its own recipe. Totals merge each material's demand across branches, then round up to whole crafts.",
-    sources: "Recipes, recycle output and sell prices are from the CN server data ({version}, snapshot of {date}); names and icons from the CN client {version}.",
-    sell: "Sell",
-    unknownHint: "Not in the server snapshot; needs to be captured in game",
-    add: "Add to recycle list",
-    items: "{n} items",
-    noResults: "No matching items",
-    partial: "Some outputs have no sell price",
-};
-
-const JA: Strings = {
-    stations: "ステーション",
-    requiredResources: "必要な資源",
-    benchLevel: "レベル{levelNum}の{stationName}が必要です",
-    source: "取得元",
-    input: "材料",
-    output: "取得資源",
-    all: "すべて",
-    search: "アイテム名で検索",
-    upgrade: "武器アップグレード",
-    blueprint: "設計図が必要",
-    lockedUnknown: "アンロックが必要（サーバーデータに対応する設計図なし）",
-    quantity: "数量",
-    crafts: "{n}回製作",
-    materialTree: "素材の展開",
-    expandAll: "すべて展開",
-    collapseAll: "すべて折りたたむ",
-    expand: "展開",
-    collapse: "折りたたむ",
-    baseMaterials: "基礎素材の合計",
-    baseValue: "基礎素材の売値合計",
-    stationsNeeded: "必要なステーション",
-    leftovers: "余る生産物",
-    totalCrafts: "合計{n}回製作",
-    cycle: "循環レシピのため展開しません",
-    selectHint: "左からレシピを選んでください",
-    looted: "探索 / 取引",
-    recipeOption: "レシピ",
-    treeNote: "中間素材を展開すると、そのレシピでさらに分解します。合計は各分岐の必要数をまとめてから、1回あたりの生産数で切り上げます。",
-    sources: "レシピ・リサイクル産出・売値は国服サーバー配信データ（{version}、{date} のスナップショット）、名称とアイコンは国服クライアント {version} によります。",
-    sell: "売値",
-    unknownHint: "サーバーデータにない値です。ゲーム内での確認が必要です",
-    add: "リサイクルリストに追加",
-    items: "{n}個のアイテム",
-    noResults: "該当するアイテムがありません",
-    partial: "一部の産出に売値なし",
-};
-
-const STRINGS: Record<UiLocale, Strings> = { "zh-CN": ZH, "en-US": EN, "ja-JP": JA };
+type Strings = Record<(typeof WORKSHOP_KEYS)[number], string>;
 
 export function fmt(template: string, values: Record<string, string | number>): string {
     return template.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? `{${k}}`));
 }
 
 export function useWorkshopStrings(): Strings {
-    const { locale } = useI18n();
-    return STRINGS[locale] ?? ZH;
+    const { t } = useI18n();
+    return React.useMemo(
+        () => Object.fromEntries(WORKSHOP_KEYS.map((k) => [k, t(`workshop.${k}`)])) as Strings,
+        [t],
+    );
 }
 
 /** Item name in the page language; a fallback language is tagged like elsewhere on the site. */
