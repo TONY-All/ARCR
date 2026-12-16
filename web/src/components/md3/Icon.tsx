@@ -2,7 +2,7 @@ import React from "react";
 import { withOverrides } from "./cn";
 
 export interface IconProps extends Omit<React.SVGProps<SVGSVGElement>, "children"> {
-    /** Path data from `@/components/md3/icons` (Material Symbols Rounded). */
+    /** Path data from `@/components/md3/icons` (Material Symbols Rounded), or a game texture URL. */
     path: string;
     /** Size in px (default 24). ARC uses 16 / 20 / 24 / 28 / 32 only (DESIGN.md 10). */
     size?: number;
@@ -16,7 +16,27 @@ export interface IconProps extends Omit<React.SVGProps<SVGSVGElement>, "children
  * host with an ARC role (text-ar-fg, text-ar-control-fg …). Selected states do
  * not swap in a filled glyph; they show through the frame and text color.
  */
-export function Icon({ path, size = 24, label, className, ...rest }: IconProps) {
+export function Icon({ path, size = 24, label, className, style, ...rest }: IconProps) {
+    // Game textures (icons.ts maps most names to /assets/ui/icons/*.webp): drawn as a
+    // mask so they still follow currentColor; "#flip" mirrors the texture.
+    if (path.startsWith("/")) {
+        const [src, flag] = path.split("#");
+        return (
+            <span
+                aria-hidden={label ? undefined : true}
+                role={label ? "img" : undefined}
+                aria-label={label}
+                className={withOverrides("ar-game-icon shrink-0", className)}
+                style={{
+                    width: size,
+                    height: size,
+                    ["--ar-game-icon" as string]: `url("${src}")`,
+                    ...(flag === "flip" ? { transform: "scaleX(-1)" } : null),
+                    ...(style as React.CSSProperties),
+                }}
+            />
+        );
+    }
     return (
         <svg
             xmlns="http://www.w3.org/2000/svg"

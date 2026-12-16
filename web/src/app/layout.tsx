@@ -1,14 +1,5 @@
-// ARC typefaces (DESIGN.md 3.1): latin subset only, just the weights in use.
-// CJK comes from the platform fonts (see styles/arc-tokens.css).
-import "@fontsource/prompt/latin-700.css";
-import "@fontsource/prompt/latin-900.css";
-import "@fontsource/urbanist/latin-500.css";
-import "@fontsource/urbanist/latin-700.css";
-import "@fontsource/urbanist/latin-900.css";
-import "@fontsource/barlow/latin-500.css";
-import "@fontsource/barlow/latin-600.css";
-import "@fontsource/barlow/latin-700.css";
-import "@fontsource/jetbrains-mono/latin-700.css";
+// ARC typefaces (DESIGN.md 3.1): the game's own font files, CJK included (styles/game-fonts.css).
+import "@/styles/game-fonts.css";
 import "./globals.css";
 
 import type { Viewport } from "next";
