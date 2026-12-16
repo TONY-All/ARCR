@@ -6,6 +6,10 @@ import { Button } from "./Button";
 import { LOADING_DELAY_MS, LoadingIndicator, useDelayedFlag } from "./Progress";
 import { mdErrorFill, mdInfo, mdRefresh, mdSearchOff, mdWarningFill } from "./icons";
 import { useI18n } from "@/contexts/I18nContext";
+import { usePathname, useRouter } from "next/navigation";
+import { localizePath, stripRouteLocale } from "@/lib/localized-path";
+import { parentHref } from "@/lib/navigation";
+import { TitleBar } from "./TitleBar";
 
 /* ==========================================================================
    Page-level MD3 patterns shared by every module page.
@@ -34,14 +38,13 @@ export function arEnter(index: number): { className: string; style: React.CSSPro
 }
 
 /**
- * Page header (DESIGN.md 8.12): amber eyebrow, H2 title, subtle description
- * and trailing actions over a faint 1px rule. List and data pages keep the
- * default start alignment so the content stays above the fold;
- * `align="center"` is only for pages whose body is itself a centered, narrower
- * column (auth cards, hubs, forms), so the header shares the body's axis.
- * The header enters staggered (eyebrow step 0, title 1, description 2,
- * actions 3); first-screen blocks below it continue from step 4.
- * `enter={false}` keeps it static.
+ * Page head (design system GUIDELINES 7 database template, .db-head): the game's title bar
+ * (WBP_TopBarTitle: back button → 1×24 rule → H5 title → 16×1 rule → H6 subtitle) with the
+ * page's actions on the right, then one Body paragraph of description (fg-muted, max 640).
+ * `eyebrow` becomes the title bar's subtitle. The back button leads to the page's parent in
+ * the navigation (a section page → its group, a group → home); `backHref={null}` hides it.
+ * `highlight` and `align` are kept for older callers: the highlight joins the title and the
+ * head is always start-aligned.
  */
 export function PageHeader({
     eyebrow,
@@ -49,63 +52,56 @@ export function PageHeader({
     highlight,
     description,
     actions,
-    align = "start",
+    backHref,
     enter = true,
     className,
 }: {
     eyebrow?: React.ReactNode;
     title: React.ReactNode;
-    /** Second part of the title, marked with a highlighter stroke in the character's own color. */
     highlight?: React.ReactNode;
     description?: React.ReactNode;
     actions?: React.ReactNode;
+    /** Back target; default the navigation parent of this page. null hides the back button. */
+    backHref?: string | null;
     align?: "start" | "center";
     /** Staggered entrance on mount (default true). */
     enter?: boolean;
     className?: string;
 }) {
-    const centered = align === "center";
+    const router = useRouter();
+    const pathname = stripRouteLocale(usePathname() ?? "/");
+    const { routeLocale } = useI18n();
+    const target = backHref === undefined ? parentHref(pathname) : backHref;
     const step = (index: number) => (enter ? arEnter(index) : { className: undefined, style: undefined });
-    const eyebrowEnter = step(0);
-    const titleEnter = step(1);
-    const descriptionEnter = step(2);
-    const actionsEnter = step(3);
+    const barEnter = step(0);
+    const descriptionEnter = step(1);
     return (
-        <header className={withOverrides("mb-6 border-b border-ar-line-faint pb-4 sm:mb-8 sm:pb-5", centered && "text-center", className)}>
-            <div className={cn("flex flex-wrap items-end gap-x-4 gap-y-3", centered ? "justify-center" : "justify-between")}>
-                <div className={cn("min-w-0", centered && "mx-auto")}>
-                    {eyebrow && (
-                        <div className={cn("mb-1.5 type-ar-h6 text-ar-accent-text", eyebrowEnter.className)} style={eyebrowEnter.style}>
-                            {eyebrow}
-                        </div>
-                    )}
-                    <h1 className={cn("type-ar-h3 text-ar-fg sm:type-ar-h2", titleEnter.className)} style={titleEnter.style}>
-                        {title}
-                        {highlight && (
-                            <>
-                                {titleGap(title, highlight)}
-                                <span className="brand-mark">{highlight}</span>
-                            </>
-                        )}
-                    </h1>
-                    {description && (
-                        <p
-                            className={cn("mt-2 max-w-3xl type-ar-body text-ar-fg-subtle", centered && "mx-auto", descriptionEnter.className)}
-                            style={descriptionEnter.style}
-                        >
-                            {description}
-                        </p>
-                    )}
-                </div>
-                {actions && (
-                    <div
-                        className={cn("flex min-w-0 max-w-full shrink-0 flex-wrap items-center gap-2", actionsEnter.className)}
-                        style={actionsEnter.style}
-                    >
-                        {actions}
-                    </div>
-                )}
+        <header className={withOverrides("ar-page-head", className)}>
+            <div className={barEnter.className} style={barEnter.style}>
+                <TitleBar
+                    as="h2"
+                    className="h-auto min-h-[var(--ar-h-topbar)] pl-0 pr-0"
+                    title={
+                        <>
+                            {title}
+                            {highlight && (
+                                <>
+                                    {titleGap(title, highlight)}
+                                    {highlight}
+                                </>
+                            )}
+                        </>
+                    }
+                    subtitle={eyebrow}
+                    onBack={target === null ? undefined : () => router.push(localizePath(target, routeLocale))}
+                    headerActions={actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : undefined}
+                />
             </div>
+            {description && (
+                <p className={cn("ar-page-head__desc type-ar-body", descriptionEnter.className)} style={descriptionEnter.style}>
+                    {description}
+                </p>
+            )}
         </header>
     );
 }
@@ -352,6 +348,7 @@ export function LoadMore({
 }
 
 /** Standard page container width + gutters: 1280 / 1440 wide (DESIGN.md 5.2). */
-export function PageContainer({ className, children, wide }: { className?: string; children: React.ReactNode; wide?: boolean }) {
-    return <div className={withOverrides("mx-auto w-full px-4 py-6 sm:px-6 sm:py-8", wide ? "max-w-[1440px]" : "max-w-7xl", className)}>{children}</div>;
+/** Page body: the web layer's .ar-wrap (max 1200, 24 gutters, 16 below 720). `wide` is kept for older callers. */
+export function PageContainer({ className, children }: { className?: string; children: React.ReactNode; wide?: boolean }) {
+    return <div className={withOverrides("ar-wrap pb-8", className)}>{children}</div>;
 }

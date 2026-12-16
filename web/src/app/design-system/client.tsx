@@ -49,18 +49,26 @@ import {
     mdAdd,
     mdArrowForward,
     mdBuild,
+    mdCategory,
+    mdCrisisAlert,
     mdDarkMode,
+    mdDeployedCode,
+    mdDescription,
     mdDesktopWindows,
+    mdExtension,
     mdFilterList,
     mdImage,
     mdKeyboardArrowDown,
     mdLayers,
     mdLightMode,
     mdMedicalServices,
+    mdMemory,
+    mdPayments,
     mdRestartAlt,
     mdSearch,
     mdSettings,
     mdShield,
+    mdStacks,
     mdSwords,
     mdTune,
 } from "@/components/md3/icons";
@@ -176,6 +184,14 @@ const CATEGORY_ICON: Record<CatalogCategory, string> = {
     gadget: mdBuild,
     material: mdLayers,
     consumable: mdMedicalServices,
+    blueprint: mdDescription,
+    mod: mdExtension,
+    augment: mdMemory,
+    throwable: mdCrisisAlert,
+    deployable: mdDeployedCode,
+    currency: mdPayments,
+    ammo: mdStacks,
+    misc: mdCategory,
 };
 
 const RARITY_CLASS = ["", "ar-rarity-1", "ar-rarity-2", "ar-rarity-3", "ar-rarity-4", "ar-rarity-5", "ar-rarity-6"] as const;
@@ -776,7 +792,7 @@ export default function DesignSystemClient() {
     return (
         <MainLayout>
             <PageContainer>
-                <div className="mx-auto max-w-6xl space-y-12 sm:space-y-16">
+                <div className="space-y-12 sm:space-y-16">
                     <PageHeader
                         eyebrow={t("designSystem.eyebrow")}
                         title={t("designSystem.title")}

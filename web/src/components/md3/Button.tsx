@@ -72,10 +72,12 @@ const TEXT_LARGE = "text-[length:var(--ar-text-h4)]";
 // Each size sets --ar-btn-h to its height, so a variant that has to grow
 // (HoldButton's wrapping label) can keep it as a minimum.
 const SIZE: Record<ButtonSize, { box: string; text: string; round: string; square: string; glow: string; icon: number }> = {
-    xs: { box: "[--ar-btn-h:calc(35px*var(--ar-scale))] h-[var(--ar-btn-h)] px-3 font-bold", text: TEXT_COMPACT, round: "rounded-ar-pill", square: "rounded-ar-md", glow: "ar-glow-pill", icon: 20 },
-    s: { box: "[--ar-btn-h:var(--ar-h-compact)] h-[var(--ar-btn-h)] px-4 font-bold", text: TEXT_COMPACT, round: "rounded-ar-pill", square: "rounded-ar-md", glow: "ar-glow-pill", icon: 20 },
-    m: { box: "[--ar-btn-h:var(--ar-h-button)] h-[var(--ar-btn-h)] px-6 font-bold", text: TEXT_BUTTON, round: "rounded-ar-pill", square: "rounded-ar-md", glow: "ar-glow-pill", icon: 20 },
-    l: { box: "[--ar-btn-h:calc(70px*var(--ar-scale))] h-[var(--ar-btn-h)] px-8 font-bold", text: TEXT_LARGE, round: "rounded-ar-pill", square: "rounded-ar-md", glow: "ar-glow-pill", icon: 24 },
+    // The design system has two capsule heights: 40 (--sm) and 56 (standard), README 10.1.
+    // xs and l are kept as aliases of them so older callers stay on spec.
+    xs: { box: "[--ar-btn-h:var(--ar-h-compact)] h-[var(--ar-btn-h)] px-4 font-bold", text: TEXT_COMPACT, round: "rounded-ar-pill", square: "rounded-ar-pill", glow: "ar-glow-pill", icon: 20 },
+    s: { box: "[--ar-btn-h:var(--ar-h-compact)] h-[var(--ar-btn-h)] px-4 font-bold", text: TEXT_COMPACT, round: "rounded-ar-pill", square: "rounded-ar-pill", glow: "ar-glow-pill", icon: 20 },
+    m: { box: "[--ar-btn-h:var(--ar-h-button)] h-[var(--ar-btn-h)] px-6 font-bold", text: TEXT_BUTTON, round: "rounded-ar-pill", square: "rounded-ar-pill", glow: "ar-glow-pill", icon: 20 },
+    l: { box: "[--ar-btn-h:var(--ar-h-button)] h-[var(--ar-btn-h)] px-6 font-bold", text: TEXT_BUTTON, round: "rounded-ar-pill", square: "rounded-ar-pill", glow: "ar-glow-pill", icon: 20 },
     // The large action button is a 12px rounded rectangle in either shape, so it
     // reads as "move the flow forward" next to the pills.
     xl: {
@@ -188,7 +190,7 @@ export function buttonClassName({
         s.box,
         danger && s.text === TEXT_COMPACT ? TEXT_BUTTON : s.text,
         shape === "round" ? s.round : s.square,
-        hasGlow(variant) && cn("ar-glow", shape === "round" || size === "xl" ? s.glow : null),
+        hasGlow(variant) && cn("ar-glow", s.glow),
         variantClass(variant, color, selected),
         fullWidth && "w-full",
         disabled && (variant === "text" || variant === "outlined" ? DISABLED_BARE : DISABLED),

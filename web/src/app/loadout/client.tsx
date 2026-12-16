@@ -4,7 +4,7 @@ import React, { useMemo, useRef, useState } from "react";
 import SelectorModal from "@/components/common/SelectorModal";
 import MainLayout from "@/components/MainLayout";
 import { ItemTooltipLayer, itemTooltipProps } from "@/app/items/ItemTooltip";
-import { EmptySlotTile, ItemTile, RarityChip, formatValue, formatWeight } from "@/app/items/item-visuals";
+import { EmptySlotTile, ItemTile, RarityChip, StatAmount } from "@/app/items/item-visuals";
 import {
     Banner,
     Button,
@@ -121,7 +121,7 @@ export default function LoadoutClient() {
     return (
         <MainLayout>
             <PageContainer>
-                <div className="mx-auto max-w-5xl space-y-6">
+                <div className="space-y-6">
                     <PageHeader
                         eyebrow={LOADOUT_GROUP_LABEL_KEY ? t(LOADOUT_GROUP_LABEL_KEY) : undefined}
                         title={t("loadout.title")}
@@ -176,13 +176,13 @@ export default function LoadoutClient() {
                             <div className="min-w-0 sm:pl-6">
                                 <dt className="type-ar-h6 text-ar-fg-muted">{t("loadout.totalWeight")}</dt>
                                 <dd className="mt-1 font-mono text-[length:var(--ar-text-h2)] font-bold leading-[var(--ar-lh-mono)] tabular-nums text-ar-fg">
-                                    {formatWeight(totalWeight)}
+                                    <StatAmount kind="weight" amount={totalWeight} size={32} />
                                 </dd>
                             </div>
                             <div className="min-w-0 sm:pl-6">
                                 <dt className="type-ar-h6 text-ar-fg-muted">{t("loadout.totalValue")}</dt>
                                 <dd className="mt-1 font-mono text-[length:var(--ar-text-h2)] font-bold leading-[var(--ar-lh-mono)] tabular-nums text-ar-fg">
-                                    {formatValue(totalValue)}
+                                    <StatAmount kind="value" amount={totalValue} size={32} />
                                 </dd>
                             </div>
                         </dl>
@@ -260,7 +260,7 @@ export default function LoadoutClient() {
                                     {equipped && (
                                         <div className="mt-auto flex items-center justify-between gap-2 border-t border-ar-line-faint px-1 pt-2">
                                             <span className="truncate font-mono text-xs font-bold tabular-nums text-ar-fg-subtle">
-                                                {formatWeight(equipped.weightKg)} · {formatValue(equipped.salvageValue)}
+                                                <StatAmount kind="weight" amount={equipped.weightKg} size={12} /> · <StatAmount kind="value" amount={equipped.salvageValue} size={12} />
                                             </span>
                                             <Button
                                                 variant="text"
@@ -367,7 +367,7 @@ export default function LoadoutClient() {
                                     !isSelected && "text-ar-fg-muted",
                                 )}
                             >
-                                {formatWeight(item.weightKg)} · {formatValue(item.salvageValue)}
+                                <StatAmount kind="weight" amount={item.weightKg} size={12} /> · <StatAmount kind="value" amount={item.salvageValue} size={12} />
                             </span>
                         </span>
                     </span>

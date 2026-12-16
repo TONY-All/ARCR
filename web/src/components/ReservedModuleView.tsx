@@ -24,9 +24,13 @@ const FILTER_DRAWER_ID = "filter-drawer";
 const SCHEMA_SKELETON_ROWS = ["w-2/5", "w-3/5", "w-1/3", "w-1/2"] as const;
 
 interface ReservedModuleViewProps {
-    moduleKey: "arcs" | "maps" | "traders" | "tracker";
+    moduleKey: ReservedModuleKey;
     iconPath: string;
 }
+
+export type ReservedModuleKey =
+    | "arcs" | "maps" | "traders" | "tracker" | "weapons" | "quests" | "skills"
+    | "progression" | "ranked" | "conditions" | "calendar" | "crafting" | "recycle";
 
 export default function ReservedModuleView({ moduleKey, iconPath }: ReservedModuleViewProps) {
     const { t } = useI18n();
@@ -72,7 +76,7 @@ export default function ReservedModuleView({ moduleKey, iconPath }: ReservedModu
     return (
         <MainLayout>
             <PageContainer>
-                <div className="mx-auto max-w-5xl space-y-6">
+                <div className="space-y-6">
                     <PageHeader
                         eyebrow={groupLabelKey ? t(groupLabelKey) : undefined}
                         title={t(`navigation.items.${moduleKey}.label`)}
