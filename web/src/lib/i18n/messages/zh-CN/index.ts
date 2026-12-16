@@ -158,6 +158,7 @@ const zhCN = {
             quests: {
                 label: "任务",
                 description: "378 个任务的前置、目标、奖励、发布 NPC 与地图",
+                children: { storylines: "任务线", graph: "依赖关系图", other: "其他任务" },
             },
             skills: {
                 label: "技能树",
@@ -891,6 +892,12 @@ const zhCN = {
             bpDaily: "通行证 · 每日任务",
             other: "其他任务",
         },
+        graph: {
+            subtitle: "{count} 个有前置或后续关系的任务、{links} 条前置关系（服务端 questEdges）。前置任务在左、后续任务在右；拖动可平移，鼠标移到任务上会高亮它的连线。",
+        },
+        other: {
+            subtitle: "{count} 个不在任务线里的任务，按任务类型分组。",
+        },
         list: {
             subtitle: "{count} 个任务：剧情任务按地图和任务线的幕排列，其余任务（商人任务链外的、项目、里程碑、精通与通行证）在「其他」。标题、目标、奖励与任务线取自服务端下发数据，配图和地点名取自客户端。",
             sections: "任务分类",
@@ -899,7 +906,6 @@ const zhCN = {
             empty: "没有匹配的任务",
             locationSep: "、",
             maps: "任务地图",
-            other: "其他",
             hiddenAct: "隐藏支线",
             lines: { onboarding: "新手任务线", veteran: "老兵任务线" },
         },

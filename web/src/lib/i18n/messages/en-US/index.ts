@@ -158,6 +158,7 @@ const enUS = {
             quests: {
                 label: "Quests",
                 description: "Prerequisites, objectives, rewards, givers, and maps for 378 quests",
+                children: { storylines: "Storylines", graph: "Dependency graph", other: "Other quests" },
             },
             skills: {
                 label: "Skill Tree",
@@ -891,6 +892,12 @@ const enUS = {
             bpDaily: "Pass · Daily",
             other: "Other quests",
         },
+        graph: {
+            subtitle: "{count} quests with a prerequisite or follow-up, {links} prerequisite links (server questEdges). Prerequisites on the left, follow-ups on the right; drag to pan, hover a quest to light its links.",
+        },
+        other: {
+            subtitle: "{count} quests outside the storylines, by quest type.",
+        },
         list: {
             subtitle: "{count} quests: story quests by map and storyline act; the rest (outside the storylines, projects, milestones, mastery and pass quests) under Other. Titles, objectives, rewards and storylines come from the server data; images and location names from the client.",
             sections: "Quest sections",
@@ -899,7 +906,6 @@ const enUS = {
             empty: "No matching quests",
             locationSep: ", ",
             maps: "Quest maps",
-            other: "Other",
             hiddenAct: "Hidden side story",
             lines: { onboarding: "Onboarding storyline", veteran: "Veteran storyline" },
         },

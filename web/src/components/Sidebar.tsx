@@ -13,7 +13,7 @@ import { useInterpRect } from "@/hooks/useInterpRect";
 import { rectsEqual, type InterpRect } from "@/lib/interp";
 import { stripRouteLocale } from "@/lib/locale-routing";
 import { arEaseStandard, md3EffectsDefault, md3SpatialDefault, reducedMotionFade } from "@/lib/motion";
-import { NAV_GROUPS, NAV_GROUP_LABEL_KEYS, NAV_ITEM_LABEL_KEYS } from "@/lib/navigation";
+import { NAV_GROUPS, NAV_GROUP_LABEL_KEYS, NAV_ITEM_LABEL_KEYS, navChildFor } from "@/lib/navigation";
 import { clampIndex, isKeyboardEventComposing } from "@/lib/shortcuts";
 import { useReleaseModalOnExit } from "@/components/md3/useReleaseModalOnExit";
 
@@ -56,6 +56,9 @@ interface SidebarNavProps {
     /** What the frame shows: the clicked item while its page loads, else the current page. */
     isSelected: (href: string) => boolean;
     onNavigate: (href: string, event: React.MouseEvent<HTMLElement>) => void;
+    /** The current page and what the frame shows (the clicked href while its page loads), locale stripped. */
+    path: string;
+    selectedPath: string;
     className?: string;
 }
 
@@ -66,7 +69,7 @@ interface SidebarNavProps {
  * - ArrowUp / ArrowDown move between links and stop at the ends, Home / End
  *   jump; Tab still visits every link.
  */
-function SidebarNav({ variant, isActive, isSelected, onNavigate, className }: SidebarNavProps) {
+function SidebarNav({ variant, isActive, isSelected, onNavigate, path, selectedPath, className }: SidebarNavProps) {
     const { t } = useI18n();
     const listRef = useRef<HTMLDivElement>(null);
     const frameNodeRef = useRef<HTMLSpanElement | null>(null);
@@ -124,7 +127,7 @@ function SidebarNav({ variant, isActive, isSelected, onNavigate, className }: Si
 
     const selectionKey = [{ href: "/" }, ...NAV_GROUPS.flatMap((group) => group.items)]
         .map((item) => (isSelected(item.href) ? "1" : "0"))
-        .join("");
+        .join("") + `|${selectedPath}`;
 
     // Selection moved (click or route change): slide.
     useLayoutEffect(() => {
@@ -217,17 +220,40 @@ function SidebarNav({ variant, isActive, isSelected, onNavigate, className }: Si
                         {variant === "mobile" && group.iconPath && <Icon path={group.iconPath} size={16} />}
                         <span>{groupLabel(group.href)}</span>
                     </div>
-                    {group.items.map((item) => (
-                        <NavigationDrawerItem
-                            key={item.href}
-                            {...linkProps(item.href)}
-                            icon={item.iconPath}
-                            label={itemLabel(item.href)}
-                            reserved={item.reserved}
-                            reservedLabel={reservedLabel}
-                            className="px-4"
-                        />
-                    ))}
+                    {group.items.map((item) => {
+                        // Second level: open while the section is shown; the frame then sits on the child.
+                        const selChild = navChildFor(item, selectedPath);
+                        const curChild = navChildFor(item, path);
+                        return (
+                            <React.Fragment key={item.href}>
+                                <NavigationDrawerItem
+                                    {...linkProps(item.href)}
+                                    active={curChild ? false : isActive(item.href)}
+                                    selected={selChild ? false : isSelected(item.href)}
+                                    icon={item.iconPath}
+                                    label={itemLabel(item.href)}
+                                    reserved={item.reserved}
+                                    reservedLabel={reservedLabel}
+                                    className="px-4"
+                                />
+                                {selChild && item.children && (
+                                    <div className="space-y-1 pl-9">
+                                        {item.children.map((c) => (
+                                            <NavigationDrawerItem
+                                                key={c.href}
+                                                {...linkProps(c.href)}
+                                                active={curChild === c.href}
+                                                selected={selChild === c.href}
+                                                label={t(c.labelKey)}
+                                                density="compact"
+                                                className="px-4"
+                                            />
+                                        ))}
+                                    </div>
+                                )}
+                            </React.Fragment>
+                        );
+                    })}
                 </div>
             ))}
         </div>
@@ -279,6 +305,8 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                         isActive={isActive}
                         isSelected={isSelected}
                         onNavigate={onNavigate}
+                        path={internalPath}
+                        selectedPath={pendingHref ?? internalPath}
                         className="hidden sidebar-collapsed:flex"
                     />
                     <SidebarNav
@@ -286,6 +314,8 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                         isActive={isActive}
                         isSelected={isSelected}
                         onNavigate={onNavigate}
+                        path={internalPath}
+                        selectedPath={pendingHref ?? internalPath}
                         className="sidebar-collapsed:hidden"
                     />
                 </div>
@@ -338,6 +368,8 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                                     isActive={isActive}
                                     isSelected={isSelected}
                                     onNavigate={onMobileNavigate}
+                                    path={internalPath}
+                                    selectedPath={pendingHref ?? internalPath}
                                 />
                             </nav>
                         </motion.div>

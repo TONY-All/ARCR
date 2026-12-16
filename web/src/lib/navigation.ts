@@ -25,10 +25,17 @@ import {
     mdTune,
 } from "@/components/md3/icons";
 
+export interface NavSubItemData {
+    href: string;
+    labelKey: string;
+}
+
 export interface NavItemData {
     href: string;
     iconPath?: string;
     reserved?: boolean;
+    /** Second-level entries, shown under the item while its section is open. */
+    children?: NavSubItemData[];
 }
 
 export interface NavGroupData {
@@ -92,7 +99,15 @@ export const NAV_GROUPS: NavGroupData[] = [
             { href: "/items", iconPath: mdBackpack },
             { href: "/weapons", iconPath: mdSwords, reserved: true },
             { href: "/arcs", iconPath: mdPrecisionManufacturing, reserved: true },
-            { href: "/quests", iconPath: mdAssignment },
+            {
+                href: "/quests",
+                iconPath: mdAssignment,
+                children: [
+                    { href: "/quests", labelKey: "navigation.items.quests.children.storylines" },
+                    { href: "/quests/graph", labelKey: "navigation.items.quests.children.graph" },
+                    { href: "/quests/other", labelKey: "navigation.items.quests.children.other" },
+                ],
+            },
             { href: "/traders", iconPath: mdStorefront },
             { href: "/skills", iconPath: mdAccountTree },
             { href: "/progression", iconPath: mdMilitaryTech, reserved: true },
@@ -163,4 +178,17 @@ export function parentHref(pathname: string): string {
     const info = findNavInfo(clean);
     if (info) return clean === info.item.href ? info.group.href : info.item.href;
     return "/";
+}
+
+function hrefMatches(path: string, href: string): boolean {
+    const clean = href.replace(/\/$/, "") || "/";
+    return clean === "/" ? path === "/" : path === clean || path.startsWith(clean + "/");
+}
+
+/** The second-level entry a path belongs to: the longest matching child href (quest details fall under the first). */
+export function navChildFor(item: NavItemData, path: string): string | null {
+    if (!item.children || !hrefMatches(path, item.href)) return null;
+    let best: string | null = null;
+    for (const c of item.children) if (hrefMatches(path, c.href) && (!best || c.href.length > best.length)) best = c.href;
+    return best;
 }

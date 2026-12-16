@@ -158,6 +158,7 @@ const jaJP = {
             quests: {
                 label: "任務",
                 description: "378 件の任務の前提条件、目標、報酬、依頼人、マップ",
+                children: { storylines: "ストーリーライン", graph: "依存関係図", other: "その他の任務" },
             },
             skills: {
                 label: "スキルツリー",
@@ -891,6 +892,12 @@ const jaJP = {
             bpDaily: "パス · デイリー",
             other: "その他の任務",
         },
+        graph: {
+            subtitle: "前提または後続のある任務 {count} 件、前提関係 {links} 本（サーバー questEdges）。前提が左、後続が右。ドラッグで移動、任務にカーソルを合わせると線が強調されます。",
+        },
+        other: {
+            subtitle: "ストーリーライン外の任務 {count} 件（任務タイプ別）。",
+        },
         list: {
             subtitle: "{count} 件の任務：ストーリー任務はマップとストーリーラインの幕ごと、それ以外（ライン外・プロジェクト・マイルストーン・マスタリー・パス）は「その他」。タイトル・目標・報酬・ストーリーラインはサーバーデータ、画像と地名はクライアントから。",
             sections: "任務の分類",
@@ -899,7 +906,6 @@ const jaJP = {
             empty: "該当する任務はありません",
             locationSep: "、",
             maps: "任務マップ",
-            other: "その他",
             hiddenAct: "隠しサイドストーリー",
             lines: { onboarding: "新人ストーリーライン", veteran: "ベテランストーリーライン" },
         },
