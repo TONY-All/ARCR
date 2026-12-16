@@ -237,6 +237,32 @@
 }
 .ar-quest-objective--optional .ar-quest-checkbox > span { border-radius: 50%; box-shadow: inset 0 0 0 1px var(--ar-tertiary); }
 .ar-quest-objective--inactive .ar-quest-checkbox > span { opacity: 0.4; }   /* InactiveOpacityState Opacity3 */
+/* Completed objective (bIsCompleted, not the deliver visuals): ActiveBorder BorderWidth 0 fills the box
+   in Secondary, ActiveCheckmark (T_Icon_Checkmark_Small, fills the box) in MandatorySecondaryColor Primary. */
+.ar-quest-objective--done .ar-quest-checkbox > span { position: relative; background: var(--ar-c-fg); box-shadow: none; }
+.ar-quest-objective--done.ar-quest-objective--optional .ar-quest-checkbox > span { background: var(--ar-tertiary); }
+.ar-quest-objective--done .ar-quest-checkbox > span::after,
+.ar-quest-oneround--completed .ar-quest-oneround-mark > span::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--ar-primary);
+    mask: url("/assets/ui/traders/T_Icon_Checkmark_Small.webp") center / contain no-repeat;
+}
+.ar-quest-objective--done.ar-quest-objective--optional .ar-quest-checkbox > span::after { background: var(--ar-secondary-mid, var(--ar-primary)); }
+/* InOneMissionHeaderCompleted: HBox padding 7 8 7 16; SizeBox 20 × 20 (left 7) holding a filled
+   Secondary RoundedBox (BorderWidth 0, not turned) with Checkmark 16 in Primary, and
+   InOneMissionHeaderLine_1 1 × 22 at (9.5, 20) at RenderOpacity 0.3; Details text left 14. */
+.ar-quest-oneround--completed { gap: calc(14px * var(--ar-scale)); padding-left: calc(14px * var(--ar-scale)); }
+.ar-quest-oneround--completed .ar-quest-oneround-mark { width: calc(20px * var(--ar-scale)); height: calc(20px * var(--ar-scale)); }
+.ar-quest-oneround--completed .ar-quest-oneround-mark > span { background: var(--ar-c-fg); box-shadow: none; transform: none; }
+.ar-quest-oneround--completed .ar-quest-oneround-mark > span::after { inset: calc(2px * var(--ar-scale)); }
+.ar-quest-oneround--completed .ar-quest-oneround-mark::after {
+    left: calc(9.5px * var(--ar-scale));
+    top: calc(20px * var(--ar-scale));
+    height: calc(22px * var(--ar-scale));
+    opacity: 0.3;
+}
 
 /* ── Skill tree: WBP_EG_SkillTreeMapScreen / WBP_SkillTreeMap ───────────────
    The map is the game's dark map screen in both themes: it carries data-surface="inverse", so the

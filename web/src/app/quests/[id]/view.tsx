@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useSyncExternalStore } from "react";
 import LocalizedLink from "@/components/LocalizedLink";
 import MainLayout from "@/components/MainLayout";
 import { Icon, IconButton, PageContainer, cn } from "@/components/md3";
@@ -98,7 +98,23 @@ function RewardTile({ item, refs }: { item: EntityRef; refs: Record<string, Ques
  *   on a quest that is not chained, else Opacity3. Both only on in-one-round quests (bot not on the last).
  * - ProgressText only when more than one is needed.
  */
-interface ObjectiveState { active: boolean; current: boolean }
+interface ObjectiveState { active: boolean; current: boolean; done?: boolean }
+
+/**
+ * Which state the objective list draws: "accepted" (just taken, nothing done) or "completed" (every
+ * objective done, the quest ready to claim: bQuestCompleted / bCanClaim). Kept for later use; the
+ * page shows "accepted". Preview: ?objectives=completed.
+ */
+export type ObjectivesVariant = "accepted" | "completed";
+
+const noopSubscribe = () => () => {};
+function usePreviewVariant(): ObjectivesVariant | null {
+    return useSyncExternalStore(
+        noopSubscribe,
+        () => (new URLSearchParams(window.location.search).get("objectives") === "completed" ? "completed" : null),
+        () => null,
+    );
+}
 
 function ObjectiveRow({ o, state, inOneRound, chained, last }: { o: QuestObjective; state: ObjectiveState; inOneRound: boolean; chained: boolean; last: boolean }) {
     const { t } = useI18n();
@@ -106,7 +122,7 @@ function ObjectiveRow({ o, state, inOneRound, chained, last }: { o: QuestObjecti
     const size = state.current && !o.optional ? 22 : 16;
     return (
         <li
-            className={cn("ar-quest-objective", !state.active && "ar-quest-objective--inactive", o.optional && "ar-quest-objective--optional")}
+            className={cn("ar-quest-objective", !state.active && "ar-quest-objective--inactive", state.done && "ar-quest-objective--done", o.optional && "ar-quest-objective--optional")}
             style={{ ["--ar-quest-box" as string]: size }}
             {...tip}
         >
@@ -121,13 +137,15 @@ function ObjectiveRow({ o, state, inOneRound, chained, last }: { o: QuestObjecti
                     {o.text ? <LocalizedName value={o.text} /> : <span className="opacity-60">{o.type}</span>}
                     {o.hidden && <span className="ar-quest-hidden-tag type-ar-caption">{t("quests.page.hiddenObjective")}</span>}
                 </span>
-                {o.amount > 1 && <span className="ar-quest-progress block">0/{formatNumber(o.amount)}</span>}
+                {o.amount > 1 && <span className="ar-quest-progress block">{state.done ? formatNumber(o.amount) : 0}/{formatNumber(o.amount)}</span>}
             </span>
         </li>
     );
 }
 
-function Objectives({ objectives, strings }: { objectives: QuestObjective[]; strings: QuestStrings }) {
+function Objectives({ objectives, strings, variant: given = "accepted" }: { objectives: QuestObjective[]; strings: QuestStrings; variant?: ObjectivesVariant }) {
+    const variant = usePreviewVariant() ?? given;
+    const completed = variant === "completed";
     // UQuestViewModel: bIsInOneMission when any objective has a Group, bIsChainedQuest when any has
     // ParentObjectiveIds. WBP_QuestObjectives shows the In-progress "In One Round" header (outlined
     // diamond + line down to the first box) or a 24 spacer; a chained quest keeps the given order.
@@ -137,7 +155,7 @@ function Objectives({ objectives, strings }: { objectives: QuestObjective[]; str
     return (
         <div>
             {inOneRound ? (
-                <div className="ar-quest-oneround">
+                <div className={cn("ar-quest-oneround", completed && "ar-quest-oneround--completed")}>
                     <span className="ar-quest-oneround-mark" aria-hidden="true"><span /></span>
                     <span className="type-ar-details">{strings.inOneRound}</span>
                 </div>
@@ -146,9 +164,11 @@ function Objectives({ objectives, strings }: { objectives: QuestObjective[]; str
             )}
             <ul className="px-4">
                 {objectives.map((o, i) => {
-                    const active = !chained || (o.after ?? []).every((id) => optional.has(id));
+                    // Completed quest: every box is the filled check, and bQuestCompleted makes them all
+                    // inactive (Opacity3 box and lines, Opacity2 text); no current objective.
+                    const active = !completed && (!chained || (o.after ?? []).every((id) => optional.has(id)));
                     return (
-                        <ObjectiveRow key={o.id ?? i} o={o} state={{ active, current: chained && active }} inOneRound={inOneRound} chained={chained} last={i === objectives.length - 1} />
+                        <ObjectiveRow key={o.id ?? i} o={o} state={{ active, current: chained && active, done: completed }} inOneRound={inOneRound} chained={chained || completed} last={i === objectives.length - 1} />
                     );
                 })}
             </ul>
