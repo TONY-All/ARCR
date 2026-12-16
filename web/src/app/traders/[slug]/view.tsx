@@ -14,7 +14,7 @@ import type { EntityRef, LocalizedText } from "@/lib/data/types";
 import { CATEGORY_ICONS, ItemTile, formatNumber, type ItemTileEntry } from "../../items/item-visuals";
 import { ItemTooltipLayer, itemTooltipProps } from "../../items/ItemTooltip";
 import { RotationControls, TradeCountdown, useTradeMinute } from "../rotation";
-import { tradeSchedule } from "../schedule";
+import { beijingTime, tradeSchedule } from "../schedule";
 import { COIN_ID, LocalizedName, MaskIcon, UI_ICON } from "../shared";
 
 /** An offered or priced item: its tile from the shared item-art table, plus catalog facts when it is in the catalog. */
@@ -181,6 +181,35 @@ function ValueCost({ cost, refs, strings, times }: { cost: OfferValueCost; refs:
 
 /* ── WBP_ItemPurchasePreview (468, min 756, Primary) + ActionSlot WBP_PurchaseBase ───────── */
 
+/** Remaining time as whole days, or hours under a day. */
+function spanText(ms: number, t: (key: string, vars?: Record<string, string | number>) => string): string {
+    const hours = Math.max(0, ms) / 3_600_000;
+    return hours >= 24 ? t("traders.page.spanDays", { n: Math.floor(hours / 24) }) : t("traders.page.spanHours", { n: Math.max(1, Math.ceil(hours)) });
+}
+
+/** "2026-12-14 05:00" → "12-14 05:00"; the export truncates seconds, so 04:59 is the last minute. */
+const windowDate = (value: string) => value.slice(5, 16);
+
+function OfferWindow({ start, end }: { start: string | null; end: string | null }) {
+    const { t } = useI18n();
+    const now = useTradeMinute(true);
+    const from = start ? beijingTime(start) : null;
+    const to = end ? beijingTime(end) + 60_000 : null;
+    let state: string | null = null;
+    if (now !== null) {
+        if (from !== null && now < from) state = t("traders.page.windowOpensIn", { span: spanText(from - now, t) });
+        else if (to !== null && now >= to) state = t("traders.page.windowEnded");
+        else if (to !== null) state = t("traders.page.windowLeft", { span: spanText(to - now, t) });
+    }
+    return (
+        <p className="ar-purchase-reqs">
+            <MaskIcon src={UI_ICON.timer} size={16} className="ar-purchase-reqs-icon" />
+            {t("traders.page.window", { start: start ? windowDate(start) : "…", end: end ? windowDate(end) : "…" })}
+            {state && ` · ${state}`}
+        </p>
+    );
+}
+
 function PurchasePreview({ offer, refs, entry, strings }: { offer: TraderPageOffer; refs: Record<string, OfferRefInfo>; entry: CatalogEntry | undefined; strings: TraderStrings }) {
     const { t, locale } = useI18n();
     const out = offer.items[0];
@@ -270,6 +299,8 @@ function PurchasePreview({ offer, refs, entry, strings }: { offer: TraderPageOff
                         ].join(" · ")}
                     </p>
                 )}
+                {/* Site addition: the offer's own sale window from the server snapshot (Beijing time). */}
+                {(offer.start || offer.end) && <OfferWindow start={offer.start ?? null} end={offer.end ?? null} />}
             </div>
 
             {/* ActionSlot: WBP_PurchaseBase */}
