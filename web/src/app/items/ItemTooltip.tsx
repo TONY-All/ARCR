@@ -3,12 +3,11 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon, cn } from "@/components/md3";
-import { mdToll, mdWeight } from "@/components/md3/icons";
 import { useI18n } from "@/contexts/I18nContext";
 import { getInputModality } from "@/lib/inputModality";
-import type { LoadoutSlotKind, SampleCatalogEntry } from "@/lib/sample-catalog";
+import type { SampleCatalogEntry } from "@/lib/sample-catalog";
 import { getTopModal } from "@/lib/uiEvents";
-import { CATEGORY_ICONS, formatNumber, formatWeight } from "./item-visuals";
+import { CATEGORY_ICONS, ItemTile, ROMAN } from "./item-visuals";
 
 /* ==========================================================================
    Item tooltip (design system README 10.6 "item", gaps TT-1 / TT-3)
@@ -22,10 +21,10 @@ import { CATEGORY_ICONS, formatNumber, formatWeight } from "./item-visuals";
        list shortcuts' data-shortcut-focused) at once; touch never.
      The card is portalled to <body>, placed beside the control (right, then
      left, below, above) and clamped to the viewport. It sits beside the
-     control, never over it, so it does not block its click. A pointer card
-     is hoverable (WCAG 1.4.13): leaving the control waits 100ms, and moving
-     onto the card keeps it open until the pointer leaves the card; a focus
-     card takes no pointer events. role="tooltip" + aria-describedby on the
+     control, never over it, so it does not block its click. Like the game's
+     item tooltip it takes no pointer events and hides the moment the pointer
+     leaves the control, so a card lying over neighbouring tiles never blocks
+     them: hovering one of them switches the card to it at once. role="tooltip" + aria-describedby on the
      control while shown. Pointer down, scroll (pointer mode), resize, a
      modal opening over the control or Esc hide it. Esc is consumed only when
      the card belongs to the focused control (so it does not also clear the
@@ -44,7 +43,6 @@ export function itemTooltipProps(id: number): { "data-item-tooltip": string } {
 
 const SHOW_DELAY_MS = 300;
 /** Leaving the control waits this long, so the pointer can move onto the card (like the simple tooltip). */
-const LEAVE_GRACE_MS = 100;
 /** Moving from one item straight onto the next within this window skips the delay. */
 const SWITCH_GRACE_MS = 150;
 const GAP = 8;
@@ -53,15 +51,6 @@ const VIEWPORT_MARGIN = 8;
 const Z_INDEX = 250;
 const FINE_HOVER_QUERY = "(hover: hover) and (pointer: fine)";
 const CONTROL_SELECTOR = "button, a[href], [role='button'], [data-shortcut-item]";
-
-/** Loadout slot kinds → the slot label keys (two gadget slots share one kind). */
-const SLOT_LABEL_KEYS: Record<LoadoutSlotKind, string> = {
-    primary: "loadout.slots.primary",
-    secondary: "loadout.slots.secondary",
-    shield: "loadout.slots.shield",
-    gadget: "items.categories.gadget",
-    consumable: "loadout.slots.consumable",
-};
 
 export interface ItemTooltipCardProps {
     entry: SampleCatalogEntry;
@@ -75,17 +64,54 @@ export interface ItemTooltipCardProps {
     style?: React.CSSProperties;
 }
 
-/** The item tooltip card (README 10.6 order). Purely presentational. */
+/* The game's item tooltip, WBP_ItemInfoContentPane (UItemInfoContentPaneWidget::SetViewData,
+   0.2.137.147). Sections, in the game's order:
+   1 category widget (ItemCategoryWidget::CreateViewDataFromItem): icon segment + the display tag's
+     name + the quality name (ST_Rarity), on the quality colour; text and icon in Primary on
+     RarityNone and Epic, else Secondary. No matching display tag → no category widget.
+   2 name (H4) · 3 description
+   4 info boxes (InfoEntryBox: Traits, DisplayType InfoBox)
+   5 stat rows (StatsEntryBox: Traits, DisplayType Default: header / formatted value)
+   6 effect rows (EffectsEntryBox: ItemEffectData, static title + value, or one line with a ▲/▼ icon)
+   7 "Recycles into" tiles (RecycleSection, 40 × 40 each)
+   8 amount / weight / value strip, icons T_UI_Icon_Overweight and T_UI_GrindCurrencyImproved;
+     amount only when the max stack is over 1, value only when known, no strip for currency.
+   Catalog entries are not stacks, so the strip shows one item: 1/max, its weight, its sell price. */
+const UI_ICON = {
+    weight: "/assets/ui/T_UI_Icon_Overweight.webp",
+    value: "/assets/ui/T_UI_GrindCurrencyImproved.webp",
+    pos: "/assets/ui/T_UI_Icon_System_Arrow_Positive.webp",
+    neg: "/assets/ui/T_UI_Icon_System_Arrow_Negative.webp",
+} as const;
+
+function UiIcon({ src, className }: { src: string; className?: string }) {
+    return (
+        <span
+            aria-hidden="true"
+            className={cn("ar-tt-uiicon", className)}
+            style={{ ["--ar-ui-icon" as string]: `url("${src}")` }}
+        />
+    );
+}
+
+/** FText::AsNumber with SetMinimumFractionalDigits(1): 0.5, 1.0, 12.25. */
+function formatGameWeight(kg: number, locale: string): string {
+    return kg.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 3 });
+}
+
 export function ItemTooltipCard({ entry, embedded = false, id, className, style }: ItemTooltipCardProps) {
     const { locale, t } = useI18n();
     const rarity = `ar-rarity-${entry.tier}`;
-    const categoryLabel = t(`items.categories.${entry.category}`);
+    const data = entry.tooltips?.[locale] ?? null;
+    // GetColorFromQualityLevel: 1 → RarityNone … 5 → Legendary; anything else → RarityNone.
+    const lightText = entry.tier <= 1 || entry.tier > 5 || entry.tier === 4;
+    const tagLabel = data?.tagLabel;
+    const showStrip = entry.category !== "currency";
 
     return (
         <div
             id={id}
             className={cn(
-                // Embedded, --ar-tt-px is 0, so .ar-tt-stats' bleed (--ar-tt-bleed) is 0 too.
                 embedded ? "ar-tooltip--item w-auto" : "ar-tooltip ar-tooltip--item",
                 className,
             )}
@@ -95,65 +121,197 @@ export function ItemTooltipCard({ entry, embedded = false, id, className, style 
                     : style
             }
         >
-            {/* 1 · category / rarity chips: icon segment + category + rarity, all in the rarity color. */}
-            <div className="ar-tooltip__tags">
-                <span className={cn("ar-tt-chip ar-tt-chip--icon", rarity)} aria-hidden="true">
-                    <Icon path={CATEGORY_ICONS[entry.category]} size={20} />
-                </span>
-                <span className={cn("ar-tt-chip", rarity)}>{categoryLabel}</span>
-                <span className={cn("ar-tt-chip", rarity)}>{t(`items.tiers.t${entry.tier}`)}</span>
-            </div>
+            {tagLabel && (
+                <div className={cn("ar-tooltip__tags", lightText ? "ar-tt-tags--light" : "ar-tt-tags--dark")}>
+                    <span className={cn("ar-tt-chip ar-tt-chip--icon", rarity)} aria-hidden="true">
+                        {entry.typeIconUrl ? (
+                            <span className="ar-tt-chip__glyph" style={{ ["--ar-type-icon" as string]: `url("${entry.typeIconUrl}")` }} />
+                        ) : (
+                            <Icon path={CATEGORY_ICONS[entry.category]} size={20} />
+                        )}
+                    </span>
+                    <span className={cn("ar-tt-chip", rarity)}>{tagLabel}</span>
+                    {entry.tier >= 1 && entry.tier <= 5 && <span className={cn("ar-tt-chip", rarity)}>{t(`items.tiers.t${entry.tier}`)}</span>}
+                </div>
+            )}
 
-            {/* 2 · name */}
-            {!embedded && <p className="ar-tooltip__title">{entry.names[locale]}</p>}
-
-            {/* 3 · description */}
-            <p className="ar-tooltip__body">{entry.schemaNotes[locale]}</p>
-
-            {/* 4 · uses: the catalog tags stand in for "used to craft …" */}
-            {entry.tags.length > 0 && (
-                <p className="ar-tooltip__meta">
-                    {t("items.tooltip.uses")}: {entry.tags.map((tag) => `#${tag}`).join(" · ")}
+            {/* Upgradeable weapons carry their tier in the name: 复仇者 IV. */}
+            {!embedded && (
+                <p className="ar-tooltip__title">
+                    {entry.category === "weapon" && entry.level ? `${entry.names[locale]} ${ROMAN[entry.level] ?? entry.level}` : entry.names[locale]}
                 </p>
             )}
 
-            {/* 5 · stat rows */}
-            <div className="ar-tt-stats">
-                <div className="ar-tt-stat">
-                    <span>{t("items.tooltip.id")}</span>
-                    <span>
-                        #{entry.id} · {entry.code}
-                    </span>
-                </div>
-                {entry.slot && (
-                    <div className="ar-tt-stat">
-                        <span>{t("items.tooltip.slot")}</span>
-                        <span className="font-body">{t(SLOT_LABEL_KEYS[entry.slot])}</span>
-                    </div>
-                )}
-                <div className="ar-tt-stat">
-                    <span>{t("items.tooltip.craftable")}</span>
-                    <span className="font-body">{entry.craftable ? t("items.fields.yes") : t("items.fields.no")}</span>
-                </div>
-            </div>
+            {entry.schemaNotes[locale] && <p className="ar-tooltip__body">{entry.schemaNotes[locale]}</p>}
 
-            {/* 9 · value strip: quantity / weight / value in equal thirds. */}
-            <div className={cn("ar-statbar", embedded && "rounded-ar-md")}>
-                <span>
-                    <span className="sr-only">{t("items.tooltip.stack")}: </span>
-                    {`×${entry.stackSize}`}
-                </span>
-                <span>
-                    <Icon path={mdWeight} size={24} />
-                    <span className="sr-only">{t("items.tooltip.weight")}: </span>
-                    {formatWeight(entry.weightKg)}
-                </span>
-                <span>
-                    <Icon path={mdToll} size={24} />
-                    <span className="sr-only">{t("items.tooltip.value")}: </span>
-                    {formatNumber(entry.salvageValue)}
-                </span>
-            </div>
+            {/* ModificationSlotsContainer (top 8, sides -2, bottom 4): WBP_InventoryModSlot tiles
+                40 × 40, 6 apart; an empty slot is a r8 1px SecondaryDark outline around the
+                slot type's EmptySlotImage in SecondaryDark. */}
+            {data?.mods?.length ? (
+                <div className="ar-tt-mods">
+                    {data.mods.map((src, i) => (
+                        <span key={i} className="ar-tt-mod">
+                            {src && <UiIcon src={src} className="ar-tt-mod__icon" />}
+                        </span>
+                    ))}
+                </div>
+            ) : null}
+
+            {data?.info?.length ? (
+                <div className="ar-tt-info">
+                    {data.info.map((text, i) => (
+                        <p key={i}>{text}</p>
+                    ))}
+                </div>
+            ) : null}
+
+            {data?.stats?.length ? (
+                <div className="ar-tt-stats">
+                    {/* WBP_InventoryTooltipStat: every second row shows its Backplate
+                        (SecondaryPale, Opacity3); DataIcon 20px Secondary, 4 left of the value. */}
+                    {data.stats.map((row, i) => (
+                        <div key={i} className={cn("ar-tt-stat", i % 2 === 1 && "ar-tt-stat--alt")}>
+                            <span>{row.h}</span>
+                            <span className="ar-tt-stat__value">
+                                {row.i && <UiIcon src={row.i} className="ar-tt-stat__icon" />}
+                                {row.v}
+                            </span>
+                        </div>
+                    ))}
+                </div>
+            ) : null}
+
+            {/* AugmentPreviewWidget (WBP_AugmentMiniPreview, top 16 bottom 4): three columns 0.3 / 0.4 / 0.3,
+                8 apart. Left: augment + shield boxes (32 high, 4 apart), two weapon boxes 64 high.
+                Middle: backpack 192 high with ×N. Right: quick use 64, auxiliary 32, safe pocket 32,
+                all 8 apart. Each box is a r4 1px SecondaryDark outline; icons and counts Secondary. */}
+            {data?.loadout ? (
+                <div className="ar-tt-loadout" aria-hidden="true">
+                    <div className="ar-tt-loadout__col ar-tt-loadout__col--side">
+                        <div className="ar-tt-loadout__pair">
+                            <span className="ar-tt-loadout__box ar-tt-loadout__box--s">{data.loadout.augIcon && <UiIcon src={data.loadout.augIcon} />}</span>
+                            <span className="ar-tt-loadout__box ar-tt-loadout__box--s">{data.loadout.armorIcon && <UiIcon src={data.loadout.armorIcon} />}</span>
+                        </div>
+                        {Array.from({ length: data.loadout.weapons }, (_, i) => (
+                            <span key={i} className="ar-tt-loadout__box ar-tt-loadout__box--m">
+                                {data.loadout!.weaponIcon && <UiIcon src={data.loadout!.weaponIcon} className="ar-tt-loadout__weapon" />}
+                            </span>
+                        ))}
+                    </div>
+                    <div className="ar-tt-loadout__col ar-tt-loadout__col--mid">
+                        <span className="ar-tt-loadout__box ar-tt-loadout__box--l">
+                            {data.loadout.backpackIcon && <UiIcon src={data.loadout.backpackIcon} />}×{data.loadout.backpack}
+                        </span>
+                    </div>
+                    <div className="ar-tt-loadout__col ar-tt-loadout__col--side">
+                        <span className="ar-tt-loadout__box ar-tt-loadout__box--m">
+                            {data.loadout.beltIcon && <UiIcon src={data.loadout.beltIcon} />}×{data.loadout.belt}
+                        </span>
+                        {data.loadout.aux > 0 && (
+                            <span className="ar-tt-loadout__box ar-tt-loadout__box--s">
+                                {data.loadout.auxIcon && <UiIcon src={data.loadout.auxIcon} />}×{data.loadout.aux}
+                            </span>
+                        )}
+                        <span className="ar-tt-loadout__box ar-tt-loadout__box--s">
+                            {data.loadout.safeIcon && <UiIcon src={data.loadout.safeIcon} />}×{data.loadout.safe}
+                        </span>
+                    </div>
+                </div>
+            ) : null}
+
+            {/* RequiredItemsWidget (WBP_CostItems, top 8 bottom 4): a blueprint lists the materials of
+                the recipe it unlocks. Each row is WBP_CostItemListEntry: a 48px tile, the name 16px
+                to its right, then the amount (in game "owned/required"; the catalog has no stash). */}
+            {entry.recipeInputs && entry.recipeInputs.length > 0 && (
+                <div className="ar-tt-section ar-tt-cost">
+                    <p className="ar-tt-section__title">{t("items.tooltip.requiredResources")}</p>
+                    <div className="ar-tt-cost__rule" aria-hidden="true" />
+                    {entry.recipeInputs.map((r, i) => (
+                        <div key={`${r.id}-${i}`} className="ar-tt-cost__row">
+                            <ItemTile entry={{ ...r, stackSize: 1 }} bar={false} className="ar-tt-cost__tile" />
+                            <span className="ar-tt-cost__name">{r.names[locale]}</span>
+                            <span className="ar-tt-cost__qty">{`×${r.qty}`}</span>
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            {/* UpgradeModifiersText (H6 SecondaryDark, top 12 bottom -8): only on upgradeable weapons. */}
+            {data?.effects?.length && data.effectsTitle ? <p className="ar-tt-effects-title">{data.effectsTitle}</p> : null}
+
+            {data?.effects?.length ? (
+                <div className={cn("ar-tt-stats ar-tt-stats--effects", data.effectsTitle && "ar-tt-stats--titled")}>
+                    {data.effects.map((row, i) => (
+                        <div key={i} className="ar-tt-stat ar-tt-stat--effect">
+                            {/* EffectsEntryBox uses the same WBP_InventoryTooltipStat as the stat rows:
+                                header left, value right, no backplate and no icon (the game shows no
+                                ▲/▼ here; see verify-shots A5_1 / A5_7 and the 复仇者 IV capture). */}
+                            <span>{row.l}</span>
+                            {row.r && <span>{row.r}</span>}
+                        </div>
+                    ))}
+                </div>
+            ) : null}
+
+            {/* ThemesSection (top 8 bottom 8): header H6 Secondary, then a wrap box (12 × 4 apart,
+                top 4) of WBP_ItemThemeListEntry: WBP_LootIcon (20px, M_UI_LootThemeMarker) 8px
+                left of the theme name in Details, both in the tooltip's foreground colour. */}
+            {data?.themes?.length ? (
+                <div className="ar-tt-themes">
+                    <p className="ar-tt-section__title">{t("items.tooltip.foundIn")}</p>
+                    <div className="ar-tt-themes__list">
+                        {data.themes.map((th, i) => (
+                            <span key={i} className="ar-tt-theme">
+                                <span
+                                    aria-hidden="true"
+                                    className="ar-loot-marker"
+                                    style={th.i ? { ["--ar-loot-icon" as string]: `url("${th.i}")` } : undefined}
+                                />
+                                {th.l}
+                            </span>
+                        ))}
+                    </div>
+                </div>
+            ) : null}
+
+            {entry.recycle && entry.recycle.length > 0 && (
+                <div className="ar-tt-section">
+                    <p className="ar-tt-section__title">{t("items.tooltip.recyclesInto")}</p>
+                    <div className="ar-tt-recycle">
+                        {entry.recycle.map((r, i) => (
+                            <span
+                                key={`${r.id}-${i}`}
+                                aria-hidden="true"
+                                className={cn("ar-tt-recycle__tile", `ar-rarity-${r.tier}`)}
+                                style={r.iconUrl ? { ["--ar-recycle-icon" as string]: `url("${r.iconUrl}")` } : undefined}
+                            />
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {showStrip && (
+                <div className={cn("ar-statbar", embedded && "rounded-ar-md")}>
+                    {entry.stackSize > 1 && (
+                        <span>
+                            <span className="sr-only">{t("items.tooltip.stack")}: </span>
+                            {`1/${entry.stackSize}`}
+                        </span>
+                    )}
+                    <span>
+                        <UiIcon src={UI_ICON.weight} />
+                        <span className="sr-only">{t("items.tooltip.weight")}: </span>
+                        {formatGameWeight(entry.weightKg, locale)}
+                    </span>
+                    {entry.salvageValue > 0 && (
+                        <span>
+                            <UiIcon src={UI_ICON.value} />
+                            <span className="sr-only">{t("items.tooltip.value")}: </span>
+                            {entry.salvageValue.toLocaleString(locale)}
+                        </span>
+                    )}
+                </div>
+            )}
         </div>
     );
 }
@@ -251,7 +409,6 @@ const LAYER_STYLE: React.CSSProperties = {
     visibility: "hidden",
     pointerEvents: "none",
 };
-const HOVERABLE_LAYER_STYLE: React.CSSProperties = { ...LAYER_STYLE, pointerEvents: "auto" };
 
 export interface ItemTooltipLayerProps {
     /** Entries the triggers' ids resolve against. */
@@ -269,7 +426,6 @@ export function ItemTooltipLayer({ items, disabled = false }: ItemTooltipLayerPr
     const [state, setState] = useState<TooltipState | null>(null);
     const stateRef = useRef<TooltipState | null>(null);
     const showTimer = useRef(0);
-    const hideTimer = useRef(0);
     const lastHiddenAt = useRef(-Infinity);
     /** Control the user dismissed with Esc: stays shut until the pointer or focus leaves it. */
     const dismissedRef = useRef<HTMLElement | null>(null);
@@ -293,7 +449,6 @@ export function ItemTooltipLayer({ items, disabled = false }: ItemTooltipLayerPr
 
     const hide = useCallback(() => {
         window.clearTimeout(showTimer.current);
-        window.clearTimeout(hideTimer.current);
         if (stateRef.current) commit(null);
     }, [commit]);
 
@@ -327,7 +482,6 @@ export function ItemTooltipLayer({ items, disabled = false }: ItemTooltipLayerPr
             if (!trigger || !anchor) return;
             if (event.relatedTarget instanceof Node && anchor.contains(event.relatedTarget)) return;
             if (dismissedRef.current === anchor) return;
-            window.clearTimeout(hideTimer.current);
             // One cursor: while the keyboard drives a focus tooltip, hovering does not steal it.
             if (stateRef.current?.mode === "focus") return;
             window.clearTimeout(showTimer.current);
@@ -350,14 +504,8 @@ export function ItemTooltipLayer({ items, disabled = false }: ItemTooltipLayerPr
             if (current?.mode === "focus") return;
             window.clearTimeout(showTimer.current);
             if (current?.anchor !== anchor) return;
-            // Straight onto the card: it stays (hoverable). Otherwise a short grace
-            // first, so a pointer on its way to the card does not lose it.
-            const card = document.getElementById(tooltipId);
-            if (card && event.relatedTarget instanceof Node && card.contains(event.relatedTarget)) return;
-            window.clearTimeout(hideTimer.current);
-            hideTimer.current = window.setTimeout(() => {
-                if (stateRef.current === current) commit(null);
-            }, LEAVE_GRACE_MS);
+            // Leaving the control hides the card at once (the card itself is not hoverable).
+            commit(null);
         };
 
         const onPointerDown = () => {
@@ -414,7 +562,6 @@ export function ItemTooltipLayer({ items, disabled = false }: ItemTooltipLayerPr
         window.addEventListener("keydown", onKeyDown, true);
         return () => {
             window.clearTimeout(showTimer.current);
-            window.clearTimeout(hideTimer.current);
             document.removeEventListener("pointerover", onPointerOver, true);
             document.removeEventListener("pointerout", onPointerOut, true);
             document.removeEventListener("pointerdown", onPointerDown, true);
@@ -422,7 +569,7 @@ export function ItemTooltipLayer({ items, disabled = false }: ItemTooltipLayerPr
             document.removeEventListener("focusout", onFocusOut, true);
             window.removeEventListener("keydown", onKeyDown, true);
         };
-    }, [commit, hide, show, tooltipId]);
+    }, [commit, hide, show]);
 
     // While shown: aria-describedby on the control; viewport and modal watchers.
     useEffect(() => {
@@ -461,30 +608,13 @@ export function ItemTooltipLayer({ items, disabled = false }: ItemTooltipLayerPr
         };
     }, [visible, tooltipId, hide]);
 
-    // Pointer card hover: entering keeps it open, leaving it (anywhere but back onto
-    // its control) hides it.
-    const onCardPointerEnter = useCallback(() => window.clearTimeout(hideTimer.current), []);
-    const onCardPointerLeave = useCallback(
-        (event: React.PointerEvent) => {
-            const current = stateRef.current;
-            if (!current || current.mode !== "pointer") return;
-            if (event.relatedTarget instanceof Node && current.anchor.contains(event.relatedTarget)) return;
-            hide();
-        },
-        [hide],
-    );
-
     if (!visible) return null;
-    const hoverable = visible.mode === "pointer";
     return createPortal(
         <PlacedCard
             key={`${visible.entry.id}`}
             entry={visible.entry}
             anchor={visible.anchor}
             id={tooltipId}
-            hoverable={hoverable}
-            onPointerEnter={hoverable ? onCardPointerEnter : undefined}
-            onPointerLeave={hoverable ? onCardPointerLeave : undefined}
         />,
         document.body,
     );
@@ -494,13 +624,9 @@ interface PlacedCardProps {
     entry: SampleCatalogEntry;
     anchor: HTMLElement;
     id: string;
-    /** Pointer cards take pointer events, so the pointer can rest on them. */
-    hoverable: boolean;
-    onPointerEnter?: () => void;
-    onPointerLeave?: (event: React.PointerEvent) => void;
 }
 
-function PlacedCard({ entry, anchor, id, hoverable, onPointerEnter, onPointerLeave }: PlacedCardProps) {
+function PlacedCard({ entry, anchor, id }: PlacedCardProps) {
     const ref = useRef<HTMLDivElement>(null);
 
     useLayoutEffect(() => {
@@ -514,10 +640,8 @@ function PlacedCard({ entry, anchor, id, hoverable, onPointerEnter, onPointerLea
             ref={ref}
             id={id}
             role="tooltip"
-            style={hoverable ? HOVERABLE_LAYER_STYLE : LAYER_STYLE}
+            style={LAYER_STYLE}
             className="ar-fade-in"
-            onPointerEnter={onPointerEnter}
-            onPointerLeave={onPointerLeave}
         >
             <ItemTooltipCard entry={entry} />
         </div>

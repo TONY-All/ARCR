@@ -1,19 +1,30 @@
 const PUBLIC_CACHE_ROOTS = new Set([
     "about",
     "arcs",
+    "calendar",
+    "conditions",
+    "crafting",
     "design-system",
     "items",
     "loadout",
     "maps",
+    "progression",
+    "quests",
+    "ranked",
+    "recycle",
+    "skills",
     "tracker",
     "traders",
+    "weapons",
 ]);
 
 const PUBLIC_DETAIL_CACHE_ROOTS = new Set([
     "arcs",
     "items",
     "maps",
+    "quests",
     "traders",
+    "weapons",
 ]);
 
 const LIST_ORIGIN_MAX_AGE_SECONDS = 3600;

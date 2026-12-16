@@ -1,7 +1,12 @@
+import type { ItemTooltipData } from "@/lib/data/types";
 import type { UiLocale } from "@/lib/i18n/locales";
 
-export type CatalogCategory = "weapon" | "shield" | "gadget" | "material" | "consumable";
-export type RarityTier = 1 | 2 | 3 | 4 | 5;
+/** Catalog categories (the site data's ItemCategory; the sample entries use a subset). */
+export type CatalogCategory =
+    | "material" | "weapon" | "blueprint" | "mod" | "augment" | "consumable" | "throwable"
+    | "deployable" | "gadget" | "currency" | "shield" | "ammo" | "misc";
+/** 0 = no quality level in the game data (blueprints, currencies, …). */
+export type RarityTier = 0 | 1 | 2 | 3 | 4 | 5;
 export type LoadoutSlotKind = "primary" | "secondary" | "shield" | "gadget" | "consumable";
 
 export interface SampleCatalogEntry {
@@ -18,6 +23,22 @@ export interface SampleCatalogEntry {
     names: Record<UiLocale, string>;
     tags: string[];
     schemaNotes: Record<UiLocale, string>;
+    /** Item art (WebP under /assets/<data version>/icons/); the category glyph stands in without it. */
+    iconUrl?: string;
+    /** 底栏类型图标（游戏原图，白色单色，由 CSS 染成 Primary） */
+    typeIconUrl?: string;
+    /** Game tooltip content per UI language (category label, info boxes, stats, effects). */
+    tooltips?: Partial<Record<UiLocale, ItemTooltipData | null>>;
+    /** "Recycles into" tiles in the tooltip (workbench recycle outputs). */
+    recycle?: { id: number; tier: RarityTier; iconUrl?: string }[];
+    /** Blueprints: the materials of the recipe they unlock (tooltip "Required Resources"). */
+    recipeInputs?: { id: number; category: CatalogCategory; tier: RarityTier; iconUrl?: string; names: Record<UiLocale, string>; qty: number }[];
+    /** Rank in the game's stash category order (0 = first); items in none of its categories sort last. */
+    stashCategoryRank?: number;
+    /** 阶级图标（T_UI_Icon_System_Tiers 的第 level 格） */
+    levelIconUrl?: string;
+    /** Weapon tier I–IV, shown as a Roman numeral in the tile bar. */
+    level?: number;
 }
 
 /**
@@ -293,6 +314,7 @@ export const SAMPLE_CATALOG_ITEMS: readonly SampleCatalogEntry[] = [
 
 /** Rarity block classes (DESIGN.md 2.2); always pair with a tier name or number. */
 export const TIER_BADGE_CLASSES: Record<RarityTier, string> = {
+    0: "ar-rarity-0",
     1: "ar-rarity-1",
     2: "ar-rarity-2",
     3: "ar-rarity-3",
