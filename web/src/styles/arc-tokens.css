@@ -724,7 +724,7 @@
          <span>name …</span>
        </button>
        The tile is already position: relative with --ar-glow-host-radius. */
-    .ar-item-tile .ar-glow-fx {
+    :is(.ar-item-tile, .ar-offer-tile) .ar-glow-fx {
         position: absolute;
         inset: calc(-1 * var(--ar-glow-offset));
         z-index: 3;
@@ -739,7 +739,7 @@
         mask-composite: exclude;
     }
 
-    .ar-item-tile .ar-glow-fx::before {
+    :is(.ar-item-tile, .ar-offer-tile) .ar-glow-fx::before {
         content: "";
         position: absolute;
         left: 0;
@@ -755,29 +755,29 @@
     /* Hover lights the tile, except while the keyboard drives the grid: then
        only the focused tile glows (one cursor, README 12 / KB-9). */
     @media (hover: hover) {
-        html:not([data-input="keyboard"]) :is(button, a, [role="button"]):hover > .ar-item-tile .ar-glow-fx {
+        html:not([data-input="keyboard"]) :is(button, a, [role="button"]):hover > :is(.ar-item-tile, .ar-offer-tile) .ar-glow-fx {
             display: block;
         }
     }
 
-    :is(button, a, [role="button"]):focus-visible > .ar-item-tile .ar-glow-fx,
-    [data-shortcut-focused="true"] > .ar-item-tile .ar-glow-fx,
-    [data-glow="on"] > .ar-item-tile .ar-glow-fx {
+    :is(button, a, [role="button"]):focus-visible > :is(.ar-item-tile, .ar-offer-tile) .ar-glow-fx,
+    [data-shortcut-focused="true"] > :is(.ar-item-tile, .ar-offer-tile) .ar-glow-fx,
+    [data-glow="on"] > :is(.ar-item-tile, .ar-offer-tile) .ar-glow-fx {
         display: block;
     }
 
-    :is(button, a, [role="button"]):is(:disabled, [aria-disabled="true"]) > .ar-item-tile .ar-glow-fx {
+    :is(button, a, [role="button"]):is(:disabled, [aria-disabled="true"]) > :is(.ar-item-tile, .ar-offer-tile) .ar-glow-fx {
         display: none;
     }
 
     /* The focus ring moves to the tile with the glow; the host keeps no ring
        of its own, so there is a single indicator. */
-    :is(button, a, [role="button"]):has(> .ar-item-tile .ar-glow-fx):is(:focus-visible, [data-shortcut-focused="true"]) {
+    :is(button, a, [role="button"]):has(> :is(.ar-item-tile, .ar-offer-tile) .ar-glow-fx):is(:focus-visible, [data-shortcut-focused="true"]) {
         outline: none;
     }
 
-    :is(button, a, [role="button"]):focus-visible > .ar-item-tile:has(.ar-glow-fx),
-    [data-shortcut-focused="true"] > .ar-item-tile:has(.ar-glow-fx) {
+    :is(button, a, [role="button"]):focus-visible > :is(.ar-item-tile, .ar-offer-tile):has(.ar-glow-fx),
+    [data-shortcut-focused="true"] > :is(.ar-item-tile, .ar-offer-tile):has(.ar-glow-fx) {
         outline: 2px solid var(--ar-c-fg);
         outline-offset: 0;
     }
@@ -1734,7 +1734,7 @@
 @media (prefers-reduced-motion: reduce) {
     /* The ring still shows as the hover / focus indicator; the band stands still. */
     .ar-glow > .ar-glow-fx::before,
-    .ar-item-tile .ar-glow-fx::before {
+    :is(.ar-item-tile, .ar-offer-tile) .ar-glow-fx::before {
         animation: none !important;
     }
 }

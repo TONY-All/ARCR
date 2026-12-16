@@ -88,6 +88,7 @@ function OfferTile({ offer, refs, expired, isNew = false }: { offer: TraderPageO
     return (
         <ItemTile
             size="offer"
+            glow
             entry={info ?? { tier: 0 }}
             className={cn(expired && "opacity-45")}
             status={status}
@@ -313,6 +314,7 @@ function StashTile({ stash, level }: { stash: StashService; level: number }) {
     return (
         <ItemTile
             size="offer"
+            glow
             // SetSelectedIconColor(true, Secondary): the white glyph turns dark on the selected well
             entry={{ tier: 0, category: null, iconUrl: stash.iconUrl ?? undefined, invertSelected: true }}
             className="ar-offer-tile--stash"
