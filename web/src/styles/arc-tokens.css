@@ -519,7 +519,7 @@
          × 0.4 over linear (0.1, 0.1, 0.5) = #5959BC. In tile units: minor every 12.346cqw from
          2.469cqw, major every 24.691cqw from 1.235cqw (x) / 0 (y), all 1.235cqw wide. */
     .ar-item-tile--grid { --ar-tile-img: url("/assets/ui/tiles/q0-grid.png"); }
-    .ar-item-tile--grid.ar-item-tile--bare { --ar-tile-img: url("/assets/ui/tiles/q0-grid-bare.png"); }
+    .ar-item-tile--grid.ar-item-tile--bare { --ar-tile-img: url("/assets/ui/tiles/q0-grid-small.png"); }
     .ar-item-tile-grid {
         position: absolute;
         inset: 0;
@@ -545,13 +545,18 @@
     .ar-item-tile.ar-rarity-3 { --ar-tile-img: url("/assets/ui/tiles/q3.png"); }
     .ar-item-tile.ar-rarity-4 { --ar-tile-img: url("/assets/ui/tiles/q4.png"); }
     .ar-item-tile:is(.ar-rarity-5, .ar-rarity-6) { --ar-tile-img: url("/assets/ui/tiles/q5.png"); }
-    /* Bar-less tiles (list rows, small references): the 72-high content area stretched to 96. */
-    .ar-item-tile--bare { --ar-tile-img: url("/assets/ui/tiles/q0-bare.png"); }
-    .ar-item-tile--bare.ar-rarity-1 { --ar-tile-img: url("/assets/ui/tiles/q1-bare.png"); }
-    .ar-item-tile--bare.ar-rarity-2 { --ar-tile-img: url("/assets/ui/tiles/q2-bare.png"); }
-    .ar-item-tile--bare.ar-rarity-3 { --ar-tile-img: url("/assets/ui/tiles/q3-bare.png"); }
-    .ar-item-tile--bare.ar-rarity-4 { --ar-tile-img: url("/assets/ui/tiles/q4-bare.png"); }
-    .ar-item-tile--bare:is(.ar-rarity-5, .ar-rarity-6) { --ar-tile-img: url("/assets/ui/tiles/q5-bare.png"); }
+    /* Bar-less small tiles (WBP_CostItem, WBP_TradeInputItem, list rows), designed at 48 × 48. The tile
+       material works in widget pixels (Size = local size), so corner radius 8, outline 1 and the badge do
+       not shrink with the tile; small tiles pass QualityBadgeScale 0.7 (UCostItemWidget::Init,
+       UTradeInputItemWidget::Init), i.e. 0.7 × the 96-tile badge. Baked by item_tile_bake/bake.py
+       (bake_small) and checked against the trader capture (badge radius 38.1 / 45.8 vs 38.6 / 45.5). */
+    .ar-item-tile--bare { border-radius: 16.6667%; }
+    .ar-item-tile--bare { --ar-tile-img: url("/assets/ui/tiles/q0-small.png"); }
+    .ar-item-tile--bare.ar-rarity-1 { --ar-tile-img: url("/assets/ui/tiles/q1-small.png"); }
+    .ar-item-tile--bare.ar-rarity-2 { --ar-tile-img: url("/assets/ui/tiles/q2-small.png"); }
+    .ar-item-tile--bare.ar-rarity-3 { --ar-tile-img: url("/assets/ui/tiles/q3-small.png"); }
+    .ar-item-tile--bare.ar-rarity-4 { --ar-tile-img: url("/assets/ui/tiles/q4-small.png"); }
+    .ar-item-tile--bare:is(.ar-rarity-5, .ar-rarity-6) { --ar-tile-img: url("/assets/ui/tiles/q5-small.png"); }
 
     /* Item art: 72/96, centred in the 72-high area above the bar (centre at 36/96). */
     .ar-item-tile:not(.ar-item-tile--empty) > img,
@@ -568,9 +573,10 @@
 
     .ar-item-tile--bare > img,
     .ar-item-tile--bare > svg:first-child {
+        /* ItemImageSmall at 40 × 40, centred (WBP_CostItem). */
         top: 50%;
-        width: 84%;
-        height: 84%;
+        width: 83.3333%;
+        height: 83.3333%;
     }
 
     /* IconScalingOnHovered = 1.05 (UInventoryTileWidget constructor). */
@@ -591,6 +597,7 @@
         mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
         pointer-events: none;
     }
+    .ar-item-tile--bare > .ar-item-tile-edge { padding: max(1px, 2.0833cqw); }   /* 1 of 48 */
 
     /* Selected (UInventoryTileWidget::SetSelected → material IsSelected), measured on the game
        screenshot of a selected ammo stack (UI scale 2): the well turns Primary, the quality badge,
