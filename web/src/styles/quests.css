@@ -202,7 +202,8 @@
 .ar-quest-objective-line--faint,
 .ar-quest-objective--inactive .ar-quest-objective-line--top { opacity: 0.4; }   /* Opacity3 */
 .ar-quest-objective-content {
-    flex: 1;
+    /* Hugs its text, so the hover border frames the text rather than the whole row. */
+    flex: 0 1 auto;
     min-width: 0;
     max-width: calc(330px * var(--ar-scale));
     margin: calc(4px * var(--ar-scale)) 0 calc(16px * var(--ar-scale));
