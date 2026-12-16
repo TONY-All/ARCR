@@ -10,11 +10,9 @@ export interface UseInterpRectOptions {
     speed?: number;
     /**
      * Where the first move starts from, e.g. the rect a remounted shell left
-     * behind. Without it the first move snaps. A function is read at the
-     * first move, not at render, so it sees a rect written after this
-     * component rendered (by the shell it replaces, as that one unmounts).
+     * behind. Without it the first move snaps.
      */
-    initial?: InterpRect | null | (() => InterpRect | null | undefined);
+    initial?: InterpRect | null;
     /** Called once each time an animation reaches its target. */
     onSettle?: (rect: InterpRect) => void;
 }
@@ -62,7 +60,7 @@ export function useInterpRect<T extends HTMLElement = HTMLElement>(
     const { speed, initial } = options;
     const elementRef = useRef<T | null>(null);
     const onSettleRef = useRef(options.onSettle);
-    const initialRef = useRef<UseInterpRectOptions["initial"]>(initial);
+    const initialRef = useRef<InterpRect | null>(initial ?? null);
     const interpolatorRef = useRef<{ speed: number | undefined; instance: RectInterpolator } | null>(null);
 
     useEffect(() => {
@@ -102,9 +100,8 @@ export function useInterpRect<T extends HTMLElement = HTMLElement>(
                 interpolator.snap(rect);
                 return;
             }
-            if (!interpolator.getCurrent()) {
-                const from = typeof initialRef.current === "function" ? initialRef.current() : initialRef.current;
-                if (from) interpolator.snap(from);
+            if (!interpolator.getCurrent() && initialRef.current) {
+                interpolator.snap(initialRef.current);
             }
             initialRef.current = null;
             interpolator.moveTo(rect);

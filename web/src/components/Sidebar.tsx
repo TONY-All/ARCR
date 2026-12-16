@@ -27,13 +27,6 @@ const exitTransition: Transition = { type: "tween", duration: 0.2, ease: arEaseS
 
 type NavVariant = "drawer" | "rail" | "mobile";
 
-/**
- * Where each list's selection frame last stood. Every page renders its own
- * MainLayout, so the shell remounts on navigation; the new frame slides on
- * from here instead of appearing at its target.
- */
-const lastFrameRects: Partial<Record<NavVariant, InterpRect>> = {};
-
 function navHrefMatches(internalPath: string, href: string): boolean {
     const clean = href.replace(/\/$/, "") || "/";
     if (clean === "/") return internalPath === "/";
@@ -74,17 +67,11 @@ function SidebarNav({ variant, isActive, isSelected, onNavigate, path, selectedP
     const listRef = useRef<HTMLDivElement>(null);
     const frameNodeRef = useRef<HTMLSpanElement | null>(null);
     const lastTargetRef = useRef<InterpRect | null>(null);
-    // "init" until the first measure (which may slide from the previous shell's rect).
+    // "init" until the first measure, which places the frame without a slide.
+    // The sidebar lives in the persistent AppFrame, so later moves all slide
+    // within this one list.
     const frameStateRef = useRef<"init" | "shown" | "hidden">("init");
-    // The mobile drawer opens fresh each time: its frame starts in place.
-    const remembers = variant !== "mobile";
-    const frame = useInterpRect<HTMLSpanElement>({
-        initial: () => (remembers ? lastFrameRects[variant] : null),
-        onSettle: (rect) => {
-            if (remembers) lastFrameRects[variant] = rect;
-        },
-    });
-    const { ref: frameRef, moveTo, getRect } = frame;
+    const { ref: frameRef, moveTo } = useInterpRect<HTMLSpanElement>();
 
     const setFrameNode = useCallback(
         (node: HTMLSpanElement | null) => {
@@ -155,18 +142,6 @@ function SidebarNav({ variant, isActive, isSelected, onNavigate, path, selectedP
             ro.disconnect();
         };
     }, [syncFrame]);
-
-    // Hand the frame's position to the next shell (it may unmount mid-slide).
-    // A layout cleanup runs before the next shell's layout effects read it.
-    useLayoutEffect(
-        () => () => {
-            if (!remembers) return;
-            const rect = getRect();
-            if (rect && frameStateRef.current === "shown") lastFrameRects[variant] = rect;
-            else delete lastFrameRects[variant];
-        },
-        [getRect, variant, remembers],
-    );
 
     const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
         if (e.defaultPrevented || isKeyboardEventComposing(e.nativeEvent)) return;
@@ -277,6 +252,13 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     // item shows as selected until the route changes; aria-current stays on
     // the real page.
     const [pending, setPending] = useState<{ href: string; from: string } | null>(null);
+    // The shell persists across pages: drop a stale pending click once the
+    // route moves, so returning to `from` later does not revive it.
+    const [pendingPath, setPendingPath] = useState(pathname);
+    if (pendingPath !== pathname) {
+        setPendingPath(pathname);
+        if (pending) setPending(null);
+    }
 
     const internalPath = stripRouteLocale(pathname).internalPath.replace(/\/$/, "") || "/";
     const pendingHref = pending && pending.from === pathname ? pending.href : null;

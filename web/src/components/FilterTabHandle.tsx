@@ -14,7 +14,7 @@ const FAB_ENTER = { type: "tween", duration: 0.25, ease: arEaseEmphasis } as con
 const FAB_EXIT = { type: "tween", duration: 0.17, ease: arEaseStandard } as const;
 
 interface FilterTabHandleProps {
-    /** Kept for API compatibility with MainLayout; the FAB is viewport-anchored. */
+    /** Kept for API compatibility with AppFrame; the FAB is viewport-anchored. */
     isSidebarOpen: boolean;
 }
 

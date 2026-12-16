@@ -43,7 +43,7 @@ interface FilterDrawerProps {
  *
  * - `>= 1600px (xlarge)`: docked pane, a dark `layer-1` panel flush beside the
  *   navigation drawer and below the top app bar, edged by a faint 1px line on the
- *   left. The content column is pushed over by `--dual-rail-w` (see MainLayout);
+ *   left. The content column is pushed over by `--dual-rail-w` (see AppFrame);
  *   no scrim, no focus trap. Collapsing narrows it to `--filter-rail-w` in place.
  * - `640–1599px`: modal side sheet with a scrim (blur 8, like SideSheet), on the
  *   right edge beside the FAB that opens it (FilterTabHandle); the navigation
@@ -333,7 +333,7 @@ export default function FilterDrawer({ isSidebarOpen }: FilterDrawerProps) {
             </AnimatePresence>
 
             {/* Docked pane: stays mounted and narrows to a rail in place when collapsed. It spans
-                exactly the gutter MainLayout reserves (--filter-drawer-w open, --filter-rail-w
+                exactly the gutter AppFrame reserves (--filter-drawer-w open, --filter-rail-w
                 collapsed) and its width eases like the content column's padding, so the pane's edge
                 and the content move as one; the sheet fades out before the rail's contents fade in.
                 It draws no left edge of its own: the Sidebar's right 1px line already separates

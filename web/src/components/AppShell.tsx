@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
+import AppFrame from "@/components/AppFrame";
 import { BreadcrumbProvider } from "@/contexts/BreadcrumbContext";
 import { I18nProvider } from "@/contexts/I18nContext";
 import { QuickFilterProvider } from "@/contexts/QuickFilterContext";
@@ -45,7 +46,9 @@ export default function AppShell({
             <ThemeProvider>
                 <SnackbarProvider>
                     <BreadcrumbProvider>
-                        <QuickFilterProvider>{children}</QuickFilterProvider>
+                        <QuickFilterProvider>
+                            <AppFrame>{children}</AppFrame>
+                        </QuickFilterProvider>
                     </BreadcrumbProvider>
                 </SnackbarProvider>
             </ThemeProvider>
