@@ -12,13 +12,15 @@ import type { QuestEntry, QuestLink, QuestObjective, QuestSection, QuestStrings 
 import type { EntityRef, LocalizedText } from "@/lib/data/types";
 import type { CatalogCategory, RarityTier } from "@/lib/sample-catalog";
 
-import { ItemTile, formatNumber } from "../../items/item-visuals";
+import { ItemTile, type ItemTileEntry, formatNumber } from "../../items/item-visuals";
 import { ItemTooltipLayer, itemTooltipProps } from "../../items/ItemTooltip";
 import { LocalizedName, MaskIcon, UI_ICON } from "../../traders/shared";
 
-export interface QuestRefInfo {
-    tier: RarityTier;
-    category: CatalogCategory;
+export interface QuestRefInfo extends ItemTileEntry {
+    tier: RarityTier | number;
+    category?: CatalogCategory | null;
+    /** In the item catalog: links to its page and has a tooltip. Cosmetics are not. */
+    inCatalog: boolean;
     iconUrl?: string;
     typeIconUrl?: string;
     level?: number;
@@ -56,6 +58,14 @@ function RewardTile({ item, refs }: { item: EntityRef; refs: Record<string, Ques
             <li className="ar-quest-reward ar-quest-reward--text" title={name}>
                 <span className="line-clamp-3">{name}</span>
                 {item.qty !== undefined && item.qty > 1 && <span className="ar-quest-reward-qty">×{formatNumber(item.qty)}</span>}
+            </li>
+        );
+    }
+    if (!info.inCatalog) {
+        // A cosmetic (outfit, emote…): the shared tile, without an item page to link to.
+        return (
+            <li className="ar-quest-reward" title={name}>
+                <ItemTile entry={info} quantity={item.qty ?? 1} fluid />
             </li>
         );
     }

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { loadCatalog } from "@/lib/data/catalog";
+import { loadItemArt, tileEntry } from "@/lib/data/item-art";
 import { getDataVersion } from "@/lib/data/load";
 import { loadQuestPage, questRefIds } from "@/lib/data/quests";
 import { buildLocalizedMetadata, getRequestSeoLocale } from "@/lib/seo-metadata";
@@ -40,16 +41,20 @@ export default async function QuestDetailPage({ params }: Params) {
 
     const ids = questRefIds(quest);
     const tooltipItems = catalog.filter((c) => ids.has(String(c.id)));
+    const art = await loadItemArt();
+    const byId = new Map(tooltipItems.map((c) => [String(c.id), c]));
     const refs: Record<string, QuestRefInfo> = {};
-    for (const c of tooltipItems) {
-        refs[String(c.id)] = {
-            tier: c.tier,
-            category: c.category,
-            iconUrl: c.iconUrl,
-            typeIconUrl: c.typeIconUrl,
-            level: c.level,
-            levelIconUrl: c.levelIconUrl,
-            stackSize: c.stackSize,
+    for (const rid of ids) {
+        // Tile art always from the shared item-art table (cosmetics included); catalog facts only for catalog items.
+        const tile = tileEntry(art, rid);
+        const c = byId.get(rid);
+        if (!tile && !c) continue;
+        refs[rid] = {
+            ...(tile ?? { tier: c!.tier, category: c!.category, iconUrl: c!.iconUrl, typeIconUrl: c!.typeIconUrl }),
+            level: c?.level,
+            levelIconUrl: c?.levelIconUrl,
+            stackSize: c?.stackSize ?? 1,
+            inCatalog: !!c,
         };
     }
     // The section this quest is listed in, for the previous / next quest in that list.
