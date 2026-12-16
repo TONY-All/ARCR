@@ -24,7 +24,43 @@ import type * as Leaflet from "leaflet";
  * 触控板的滑动 / 捏合本身由系统做了平滑，仍然跟手直接生效。
  */
 const BLEND_SPEED = 8;
+/**
+ * 收尾最低缩放速度（级 / 秒）。纯指数逼近的拖尾很长（剩 1 级时要约 0.8 秒才进 0.002 级），
+ * 而最后几百毫秒每帧只挪零点几像素、肉眼只看到图标在抖。剩余量 × 8 低于这个速度后改为匀速走完，
+ * 一次滚动的收尾从约 700 ms 缩到约 300 ms，终点不跳。
+ */
+const MIN_ZOOM_SPEED = 0.6;
+
+/**
+ * 图标不取整：Leaflet 的 Marker.update 把位置 round() 到整数像素，而瓦片层按小数像素缩放，
+ * 缩放收尾时底图每帧挪零点几像素、图标却一格一格跳 1 像素，看起来就是图标在抖。
+ * （latLngToLayerPoint 本身也取整）。改成小数像素定位后图标和底图同步移动（像素原点仍取整，图标与瓦片共用它，不会错开）。
+ */
+let markerPatched = false;
+function patchMarkerSubpixel(L: typeof Leaflet) {
+    if (markerPatched) return;
+    markerPatched = true;
+    type M = Leaflet.Marker & { _icon?: HTMLElement; _map?: Leaflet.Map; _latlng: Leaflet.LatLng; _setPos(p: Leaflet.Point): void };
+    L.Marker.include({
+        update(this: M) {
+            // latLngToLayerPoint 内部也会 _round()，这里直接 project − 像素原点
+            if (this._icon && this._map) this._setPos(this._map.project(this._latlng).subtract(this._map.getPixelOrigin()));
+            return this;
+        },
+    });
+    // 瓦片层同理：GridLayer._setZoomTransform 把每一级的平移 round() 了，缩放中整层底图会相对图标错开最多半像素
+    type G = Leaflet.GridLayer & { _map: Leaflet.Map & { _getNewPixelOrigin(c: Leaflet.LatLng, z: number): Leaflet.Point } };
+    type Level = { el: HTMLElement; origin: Leaflet.Point; zoom: number };
+    L.GridLayer.include({
+        _setZoomTransform(this: G, level: Level, center: Leaflet.LatLng, zoom: number) {
+            const scale = this._map.getZoomScale(zoom, level.zoom);
+            const translate = level.origin.multiplyBy(scale).subtract(this._map._getNewPixelOrigin(center, zoom));
+            L.DomUtil.setTransform(level.el, translate, scale);
+        },
+    });
+}
 export function installWheelInput(m: Leaflet.Map, L: typeof Leaflet): () => void {
+    patchMarkerSubpixel(L);
     const el = m.getContainer();
     let pendZoom = 0;
     let pendPan: [number, number] = [0, 0];
@@ -98,7 +134,8 @@ export function installWheelInput(m: Leaflet.Map, L: typeof Leaflet): () => void
         let busy = false;
         if (tz !== null) {
             const z = m.getZoom();
-            const next = Math.abs(tz - z) < 0.002 ? tz : z + (tz - z) * a;
+            const d = tz - z, step = Math.max(Math.abs(d) * a, MIN_ZOOM_SPEED * dt);
+            const next = Math.abs(d) <= step ? tz : z + Math.sign(d) * step;
             zoomAround(next, zAnchor);
             if (next === tz || m.getZoom() !== next) tz = null; // 到达或被上下限挡住
             else busy = true;

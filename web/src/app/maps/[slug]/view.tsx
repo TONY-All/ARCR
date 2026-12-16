@@ -75,6 +75,8 @@ function pointArcs(p: MapPoint, items: Record<string, MapItem>): string[] {
 const CLUSTER_PX = 28;
 /** 游戏 UMapWidget::LayerBlendSpeed：切换地表 / 地下时层值每秒逼近目标的速率。 */
 const LAYER_BLEND_SPEED = 12;
+/** 地名避让换位时的淡出 / 淡入时长。 */
+const LABEL_FADE_MS = 150;
 /** 不在当前层的图标最低透明度（游戏不按层区分图标，这是网站自加的）。 */
 const OFF_LAYER_OPACITY = 0.3;
 
@@ -142,7 +144,7 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
     const host = useRef<HTMLDivElement>(null);
     const lf = useRef<LeafletState | null>(null);
     /** 地名避让：当前地名（含屏幕尺寸）、当前图标位置与半径，declutter 在缩放/平移结束和重建后重排。 */
-    const labelRef = useRef<{ l: MapPoints["labels"][number]; mk: import("leaflet").Marker; el: HTMLElement | null; hidden: boolean }[]>([]);
+    const labelRef = useRef<{ l: MapPoints["labels"][number]; mk: import("leaflet").Marker; el: HTMLElement | null; hidden: boolean; dx: number; dy: number; timer: number }[]>([]);
     const iconRef = useRef<{ ll: [number, number]; r: number }[]>([]);
     const markerCache = useRef<{ map: Map<string, { mk: Leaflet.Marker; ly: number }>; deps: { items: unknown; t: unknown; group: unknown } }>({ map: new Map(), deps: { items: null, t: null, group: null } });
     const declutterRef = useRef<() => void>(() => {});
@@ -268,7 +270,9 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
                 interactive: false, keyboard: false, opacity: 0,
                 icon: L.divIcon({ className: "", iconSize: [0, 0], html: `<div class="ar-map-label">${esc(text)}</div>` }),
             }).addTo(labels);
-            return { l, mk, el: (mk.getElement()?.firstElementChild as HTMLElement | null) ?? null, hidden: false };
+            const el = (mk.getElement()?.firstElementChild as HTMLElement | null) ?? null;
+            if (el) el.style.transition = `opacity ${LABEL_FADE_MS}ms`;
+            return { l, mk, el, hidden: true, dx: 0, dy: 0, timer: 0 };
         });
         labelRef.current = built;
         const baseOp = (l: MapPoints["labels"][number], s: number) => labelOpacity(l.zl, s) * (1 - Math.abs(layerS.current - l.layer));
@@ -294,7 +298,7 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
             const size = m.getSize();
             const order = built.map((b, i) => ({ b, i })).filter(({ b }) => baseOp(b.l, s) >= 0.05)
                 .sort((a, z) => a.b.l.zl - z.b.l.zl || a.i - z.i);
-            for (const b of built) b.hidden = true;
+            const plan = new Map<(typeof built)[number], [number, number]>();
             for (const { b } of order) {
                 const el = b.el;
                 if (!el) continue;
@@ -307,10 +311,42 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
                     const box: [number, number, number, number] = [pt.x + dx - w, pt.y + dy - h, pt.x + dx + w, pt.y + dy + h];
                     if (hit(box)) continue;
                     boxes.push(box);
-                    b.hidden = false;
-                    el.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+                    plan.set(b, [dx, dy]);
                     break;
                 }
+            }
+            // 换位 / 出现 / 消失都淡入淡出，不瞬间跳：要动的先淡出，LABEL_FADE_MS 后再换位、淡入
+            const place = (b: (typeof built)[number], to: [number, number] | undefined) => {
+                b.hidden = !to;
+                if (to && b.el) {
+                    [b.dx, b.dy] = to;
+                    b.el.style.transform = `translate(calc(-50% + ${to[0]}px), calc(-50% + ${to[1]}px))`;
+                }
+            };
+            for (const b of built) {
+                const to = plan.get(b);
+                const same = to ? !b.hidden && b.dx === to[0] && b.dy === to[1] : b.hidden;
+                window.clearTimeout(b.timer);
+                b.timer = 0;
+                if (!b.el) { place(b, to); continue; }
+                if (same) { b.el.style.opacity = "1"; continue; }
+                if (b.hidden) {
+                    // 原来不显示：放到新位置，从 0 淡入
+                    b.el.style.transition = "none";
+                    b.el.style.opacity = "0";
+                    place(b, to);
+                    void b.el.offsetWidth;
+                    b.el.style.transition = `opacity ${LABEL_FADE_MS}ms`;
+                    b.el.style.opacity = "1";
+                    continue;
+                }
+                b.el.style.opacity = "0";
+                b.timer = window.setTimeout(() => {
+                    b.timer = 0;
+                    place(b, to);
+                    apply();
+                    if (b.el) b.el.style.opacity = "1";
+                }, LABEL_FADE_MS);
             }
             apply();
         };
@@ -319,7 +355,11 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
         declutter();
         m.on("zoom", apply);
         m.on("zoomend moveend", declutter);
-        return () => { m.off("zoom", apply); m.off("zoomend moveend", declutter); declutterRef.current = () => {}; labelApplyRef.current = () => {}; };
+        return () => {
+            m.off("zoom", apply); m.off("zoomend moveend", declutter);
+            for (const b of built) window.clearTimeout(b.timer);
+            declutterRef.current = () => {}; labelApplyRef.current = () => {};
+        };
     }, [ready, points.labels, data.labels, scale]);
 
     // 标记：缩小时同类点位合并
