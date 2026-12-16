@@ -25,6 +25,12 @@
     color: var(--ar-primary);
 }
 .ar-quest-record > img { width: 100%; height: 100%; object-fit: cover; }
+/* Quests without an image: a narrow text row (no scrim), the run spanning the grid in the same columns. */
+.ar-quest-records-text { grid-column: 1 / -1; }
+.ar-quest-record--text { aspect-ratio: auto; min-height: calc(64px * var(--ar-scale)); display: flex; align-items: center; }
+.ar-quest-record--text::after { content: none; }
+.ar-quest-record--text .ar-quest-record-text { position: static; padding: calc(10px * var(--ar-scale)) calc(20px * var(--ar-scale)); min-width: 0; width: 100%; }
+.ar-quest-record--text .text-ar-secondary-light { color: var(--ar-secondary-dark); }
 .ar-quest-record-empty { display: grid; width: 100%; height: 100%; place-items: center; color: var(--ar-secondary-dark); }
 .ar-quest-record::after {           /* text on an image: dark scrim + cream text in both themes */
     content: "";
