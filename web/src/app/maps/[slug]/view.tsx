@@ -122,15 +122,38 @@ export default function MapView({ data, map, points, arcs, conditions, feed: ini
         return { named: ["Standard", ...named], coded };
     }, [evCodes, data.events, evName]);
     const [evOpen, setEvOpen] = useState(false);
-    const pickEvent = (c: string) => { setEvent(c); setSelected(null); setEvOpen(false); };
     const present = useMemo(() => {
         const c: Record<string, number> = {};
         for (const p of points.points) if (inEvent(p)) c[p.i] = (c[p.i] ?? 0) + 1;
         return c;
     }, [points.points, inEvent]);
-    const defaults = useMemo(() => new Set(data.items.filter((i) => i.on && present[i.id]).map((i) => i.id)), [data.items, present]);
+    /** Layers on by default under an event: the game's default markers that have a point in it. */
+    const defaultsFor = useCallback((code: string) => {
+        const idx = evCodes.indexOf(code);
+        const has = new Set<string>();
+        for (const p of points.points) if (!p.ev || p.ev.includes(idx)) has.add(p.i);
+        return new Set(data.items.filter((i) => i.on && has.has(i.id)).map((i) => i.id));
+    }, [evCodes, points.points, data.items]);
+    const defaults = useMemo(() => defaultsFor(event), [defaultsFor, event]);
 
     const [enabled, setEnabled] = useState<Set<string>>(defaults);
+    /** Layers the visitor switched on or off by hand: they keep their state when the event changes. */
+    const touched = useRef<Set<string>>(new Set());
+    const pickEvent = (c: string) => {
+        setEvent(c);
+        setSelected(null);
+        setEvOpen(false);
+        // The new event's default layers, except the ones switched by hand, which stay as they are.
+        const next = defaultsFor(c);
+        setEnabled((prev) => {
+            const n = new Set(next);
+            for (const id of touched.current) {
+                if (prev.has(id)) n.add(id);
+                else n.delete(id);
+            }
+            return n;
+        });
+    };
     const [focusArc, setFocusArc] = useState<string | null>(() => {
         const a = searchParams.get("arc");
         return a && arcs[a] ? a : null;
@@ -439,6 +462,7 @@ export default function MapView({ data, map, points, arcs, conditions, feed: ini
 
     const toggle = (id: string) => {
         setFocusArc(null);
+        touched.current.add(id);
         setEnabled((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
     };
     const q = query.trim().toLowerCase();
@@ -637,8 +661,8 @@ export default function MapView({ data, map, points, arcs, conditions, feed: ini
                                         aria-label={t("mapsPage.search")}
                                     />
                                     <div className="flex flex-wrap gap-2">
-                                        <Button variant="text" size="xs" onClick={() => { setFocusArc(null); setEnabled(new Set(Object.keys(present))); }}>{t("mapsPage.showAll")}</Button>
-                                        <Button variant="text" size="xs" onClick={() => { setFocusArc(null); setEnabled(new Set(defaults)); }}>{t("mapsPage.hideDefault")}</Button>
+                                        <Button variant="text" size="xs" onClick={() => { setFocusArc(null); Object.keys(present).forEach((id) => touched.current.add(id)); setEnabled(new Set(Object.keys(present))); }}>{t("mapsPage.showAll")}</Button>
+                                        <Button variant="text" size="xs" onClick={() => { setFocusArc(null); touched.current.clear(); setEnabled(new Set(defaults)); }}>{t("mapsPage.hideDefault")}</Button>
                                     </div>
                                 </div>
                                 <div className="ar-map-legend__scroll">

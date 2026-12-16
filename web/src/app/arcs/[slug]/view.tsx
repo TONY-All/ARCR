@@ -118,13 +118,15 @@ export default function ArcDetailView({ arc, list, mapNames }: { arc: Arc; list:
 
                             <section className="ar-wb-section" aria-labelledby="arc-parts">
                                 <h2 id="arc-parts" className="ar-wb-section__title">{t("arcsPage.parts")}</h2>
+                                {/* Part and variant names are the site's own labels: say so, and show the game's raw tags on hover */}
+                                <p className="ar-wb-entry__prose ar-wb-sitenote">{t("arcsPage.siteLabels")}</p>
                                 {variants.length > 1 && (
                                     <Tabs
                                         scrollable
                                         aria-label={t("arcsPage.variants")}
                                         value={vi}
                                         onValueChange={setVi}
-                                        items={variants.map((v, i) => ({ value: String(i), label: v.label ?? v.name?.text ?? v.asset }))}
+                                        items={variants.map((v, i) => ({ value: String(i), label: <span title={v.asset}>{v.label ?? v.name?.text ?? v.asset}</span> }))}
                                     />
                                 )}
                                 {variant.parts.length === 0 ? (
@@ -134,7 +136,7 @@ export default function ArcDetailView({ arc, list, mapNames }: { arc: Arc; list:
                                         <dl className="ar-wb-stats">
                                             {main.map((p, i) => (
                                                 <div key={i} className="ar-wb-stat ar-wb-stat--bar">
-                                                    <dt>{p.label}</dt>
+                                                    <dt className="ar-wb-sitelabel" title={p.tags.join("\n")}>{p.label}</dt>
                                                     <dd className="ar-wb-bar" aria-hidden="true"><i style={{ width: `${(p.hp / maxHp) * 100}%` }} /></dd>
                                                     <dd>{fmtInt(p.hp)}</dd>
                                                 </div>
@@ -147,7 +149,7 @@ export default function ArcDetailView({ arc, list, mapNames }: { arc: Arc; list:
                                                 <dl className="ar-wb-stats">
                                                     {odd.map(({ part: p, why }, i) => (
                                                         <div key={i} className="ar-wb-stat">
-                                                            <dt>{p.label}</dt>
+                                                            <dt className="ar-wb-sitelabel" title={p.tags.join("\n")}>{p.label}</dt>
                                                             <dd className="ar-wb-stat__muted">{t(`arcsPage.odd.${why}`)}</dd>
                                                             <dd>{fmtInt(p.hp)}</dd>
                                                         </div>

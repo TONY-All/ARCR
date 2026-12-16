@@ -130,6 +130,10 @@
 }
 .ar-wb-entry__text { display: flex; flex-direction: column; gap: calc(16px * var(--ar-scale)); padding-top: calc(16px * var(--ar-scale)); }
 .ar-wb-entry__prose { font-family: var(--ar-font-body); font-size: var(--ar-text-body); line-height: var(--ar-lh-body); color: var(--ar-c-fg-muted); }
+/* Site-labelled names (part / variant): a note under the section title, and a dotted rule on the
+   name itself; hovering shows the game's raw tags (title). */
+.ar-wb-sitenote { margin: 0 0 calc(8px * var(--ar-scale)); font-size: var(--ar-text-details); }
+.ar-wb-sitelabel { cursor: help; text-decoration: underline dotted var(--ar-c-line); text-underline-offset: 0.2em; }
 
 /* 段标题：同物品提示框「可发现于」，H6 全大写 */
 .ar-wb-section { display: flex; flex-direction: column; gap: calc(8px * var(--ar-scale)); padding-top: calc(16px * var(--ar-scale)); }
