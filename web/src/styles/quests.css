@@ -189,6 +189,14 @@
 .ar-quest-objectives ul { padding: 0 calc(16px * var(--ar-scale)); }
 .ar-quest-objective { display: flex; gap: calc(16px * var(--ar-scale)); border-radius: calc(4px * var(--ar-scale)); }
 .ar-quest-objective[data-item-tooltip]:hover .ar-quest-objective-content { box-shadow: inset 0 0 0 1px var(--ar-c-fg-muted); } /* WBP_HoverBorder */
+/* An objective with an item card: a dotted underline and the help cursor say it can be hovered. */
+.ar-quest-objective[data-item-tooltip] .ar-quest-objective-content { cursor: help; }
+.ar-quest-objective[data-item-tooltip] .ar-quest-objective-label {
+    text-decoration: underline dotted;
+    text-decoration-color: color-mix(in srgb, currentColor 60%, transparent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+}
 .ar-quest-objective-state {
     display: flex;
     flex-direction: column;

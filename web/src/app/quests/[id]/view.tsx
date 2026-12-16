@@ -134,7 +134,7 @@ function ObjectiveRow({ o, state, inOneRound, chained, last }: { o: QuestObjecti
             {/* Overlay padding top 4 / bottom 16 → ObjectiveContent padding 5: Body (wrap 320) + BodyTooltip progress */}
             <span className="ar-quest-objective-content">
                 <span className="ar-quest-objective-text block type-ar-body">
-                    {o.text ? <LocalizedName value={o.text} /> : <span className="opacity-60">{o.type}</span>}
+                    {o.text ? <span className="ar-quest-objective-label"><LocalizedName value={o.text} /></span> : <span className="opacity-60">{o.type}</span>}
                     {o.hidden && <span className="ar-quest-hidden-tag type-ar-caption">{t("quests.page.hiddenObjective")}</span>}
                 </span>
                 {o.amount > 1 && <span className="ar-quest-progress block">{state.done ? formatNumber(o.amount) : 0}/{formatNumber(o.amount)}</span>}
