@@ -85,16 +85,16 @@ function RewardTile({ item, refs }: { item: EntityRef; refs: Record<string, Ques
 
 /* ── WBP_QuestObjectiveEntry: checkbox (Available diamond) + Body text (wrap 320) + progress ── */
 
-function ObjectiveRow({ o, chained, first, last }: { o: QuestObjective; chained: boolean; first: boolean; last: boolean }) {
+function ObjectiveRow({ o, inOneRound, last }: { o: QuestObjective; inOneRound: boolean; last: boolean }) {
     const { t } = useI18n();
     const tip = o.item ? itemTooltipProps(Number(o.item.id)) : {};
     return (
         <li className="ar-quest-objective" {...tip}>
             {/* QuestStateBox: ChainedLineTop (9) · WBP_QuestObjectiveCheckbox (Available, mandatory) · ChainedLineBot */}
             <span className="ar-quest-objective-state" aria-hidden="true">
-                <span className={cn("ar-quest-objective-line", (!chained || first) && "invisible")} />
+                <span className={cn("ar-quest-objective-line", !inOneRound && "invisible")} />
                 <span className="ar-quest-checkbox"><span /></span>
-                <span className={cn("ar-quest-objective-line ar-quest-objective-line--fill", (last || !chained) && "invisible")} />
+                <span className={cn("ar-quest-objective-line ar-quest-objective-line--fill", (!inOneRound || last) && "invisible")} />
             </span>
             {/* Overlay padding top 4 / bottom 16 → ObjectiveContent padding 5: Body (wrap 320) + BodyTooltip progress */}
             <span className="ar-quest-objective-content">
@@ -109,33 +109,26 @@ function ObjectiveRow({ o, chained, first, last }: { o: QuestObjective; chained:
 }
 
 function Objectives({ objectives, strings }: { objectives: QuestObjective[]; strings: QuestStrings }) {
-    // Consecutive objectives with the same groupId run in one round: WBP_QuestObjectives puts the
-    // "In One Round" header above them and chains their checkboxes with a line.
-    const blocks: { group?: string; items: QuestObjective[] }[] = [];
-    for (const o of objectives) {
-        const lastBlock = blocks[blocks.length - 1];
-        if (o.group && lastBlock?.group === o.group) lastBlock.items.push(o);
-        else blocks.push({ group: o.group, items: [o] });
-    }
+    // UQuestViewModel.bIsInOneMission is set when any objective has a Group. WBP_QuestObjectives then
+    // shows the one "In One Round" header (else a 24 spacer), and UQuestObjectiveEntryWidget::
+    // UpdateVisuals shows ChainedLineTop on every row and ChainedLineBot on all but the last.
+    // Objectives that only follow one another (ParentObjectiveIds) draw no line.
+    const inOneRound = objectives.some((o) => o.group);
     return (
         <div>
-            {blocks.map((b, bi) => (
-                <div key={bi}>
-                    {b.group ? (
-                        <div className="ar-quest-oneround">
-                            <span className="ar-quest-oneround-diamond" aria-hidden="true" />
-                            <span className="type-ar-details">{strings.inOneRound}</span>
-                        </div>
-                    ) : (
-                        bi === 0 && <div className="h-6" />
-                    )}
-                    <ul className="px-4">
-                        {b.items.map((o, i) => (
-                            <ObjectiveRow key={o.id ?? i} o={o} chained={!!b.group && b.items.length > 1} first={i === 0} last={i === b.items.length - 1} />
-                        ))}
-                    </ul>
+            {inOneRound ? (
+                <div className="ar-quest-oneround">
+                    <span className="ar-quest-oneround-diamond" aria-hidden="true" />
+                    <span className="type-ar-details">{strings.inOneRound}</span>
                 </div>
-            ))}
+            ) : (
+                <div className="h-6" />
+            )}
+            <ul className="px-4">
+                {objectives.map((o, i) => (
+                    <ObjectiveRow key={o.id ?? i} o={o} inOneRound={inOneRound} last={i === objectives.length - 1} />
+                ))}
+            </ul>
         </div>
     );
 }
