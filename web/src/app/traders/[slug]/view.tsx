@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+
+const noSubscribe = () => () => {};
 import LocalizedLink from "@/components/LocalizedLink";
 import MainLayout from "@/components/MainLayout";
 import { Icon, PageContainer, cn } from "@/components/md3";
@@ -57,7 +59,7 @@ const UI_ICONS = {
 
 const STASH_KEY = "service:stash";
 
-function OfferTile({ offer, refs, expired, isNew = false }: { offer: TraderPageOffer; refs: Record<string, OfferRefInfo>; expired: boolean; isNew?: boolean }) {
+function OfferTile({ offer, refs, expired, isNew = false, upcoming = false }: { offer: TraderPageOffer; refs: Record<string, OfferRefInfo>; expired: boolean; isNew?: boolean; upcoming?: boolean }) {
     const { locale } = useI18n();
     const out = offer.items[0];
     const info = out ? refs[out.id] : undefined;
@@ -77,10 +79,10 @@ function OfferTile({ offer, refs, expired, isNew = false }: { offer: TraderPageO
             : priceInfo?.typeIconUrl ?? (priceInfo?.category ? CATEGORY_ICONS[priceInfo.category] : undefined);
         cost = <>{glyph && costIcon(glyph)}<span className="ar-offer-text">{tileCost(price.qty ?? 0, locale)}</span></>;
     }
-    const status = offer.tier !== null || offer.limit?.refreshS || isNew ? (
+    const status = offer.tier !== null || offer.limit?.refreshS || isNew || upcoming ? (
         <>
             {offer.tier !== null && <span style={{ ["--ar-mask" as string]: `url("${UI_ICON.lock}")` }} />}
-            {offer.limit?.refreshS && <span style={{ ["--ar-mask" as string]: `url("${UI_ICON.timer}")` }} />}
+            {(offer.limit?.refreshS || upcoming) && <span style={{ ["--ar-mask" as string]: `url("${UI_ICON.timer}")` }} />}
             {/* NewIcon: M_NewThingMarker 16 × 16, Primary — here it marks offers that open with the chosen rotation */}
             {isNew && <span className="ar-new" />}
         </>
@@ -90,7 +92,7 @@ function OfferTile({ offer, refs, expired, isNew = false }: { offer: TraderPageO
             size="offer"
             glow
             entry={info ?? { tier: 0 }}
-            className={cn(expired && "opacity-45")}
+            className={cn(expired && "opacity-45", upcoming && "ar-offer-tile--upcoming")}
             status={status}
             amount={offer.limit ? `${offer.limit.max}/${offer.limit.max}` : out?.qty !== undefined && out.qty > 1 ? `×${out.qty}` : undefined}
             cost={cost}
@@ -183,7 +185,8 @@ function ValueCost({ cost, refs, strings, times }: { cost: OfferValueCost; refs:
 
 /** The dated shelf: one section per sale window, headed by the window (Beijing time) and its countdown
  *  (to closing when live, to opening when upcoming). The sections scroll together under the services row. */
-function TradeGroups({ groups, current, refs, strings, onSelect }: {
+function TradeGroups({ groups, current, refs, strings, onSelect, variant }: {
+    variant: "dim" | "fold";
     groups: TradeGroup[];
     current: string | null;
     refs: Record<string, OfferRefInfo>;
@@ -191,11 +194,25 @@ function TradeGroups({ groups, current, refs, strings, onSelect }: {
     onSelect: (offerId: string) => void;
 }) {
     const { t } = useI18n();
+    const [open, setOpen] = useState(false);
     if (!groups.length) return <p className="ar-npc-empty" role="status">{strings.noTrades}</p>;
+    const upcoming = groups.filter((g) => !g.live);
+    const upcomingCount = upcoming.reduce((n, g) => n + g.offers.length, 0);
+    // Version B folds the upcoming windows behind one toggle; version A shows them dimmed.
+    const shown = variant === "fold" && !open ? groups.filter((g) => g.live) : groups;
+    const toggle = variant === "fold" && upcoming.length > 0 && (
+        <button type="button" className="ar-trade-fold" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+            <span>{t("traders.page.upcomingCount", { count: upcomingCount })}</span>
+            <Icon path={mdChevronRight} size={22} className={cn("ar-trade-fold-chevron", open && "rotate-90")} />
+        </button>
+    );
+    const firstUpcoming = shown.findIndex((g) => !g.live);
     return (
         <div className="ar-trade-groups">
-            {groups.map((g) => (
-                <section key={g.key} className={cn("ar-trade-group", !g.live && "ar-trade-group--upcoming")} aria-label={`${g.start ?? ""} – ${g.end ?? ""}`}>
+            {shown.map((g, gi) => (
+                <React.Fragment key={g.key}>
+                {variant === "fold" && gi === firstUpcoming && toggle}
+                <section className={cn("ar-trade-group", !g.live && "ar-trade-group--upcoming")} aria-label={`${g.start ?? ""} – ${g.end ?? ""}`}>
                     <div className="ar-trade-section-head">
                         <div className="ar-trade-section-row">
                             <span>
@@ -230,14 +247,16 @@ function TradeGroups({ groups, current, refs, strings, onSelect }: {
                                         }}
                                         {...(out && refs[out.id]?.inCatalog ? itemTooltipProps(Number(out.id)) : {})}
                                     >
-                                        <OfferTile offer={o} refs={refs} expired={false} isNew={false} />
+                                        <OfferTile offer={o} refs={refs} expired={false} isNew={false} upcoming={variant === "dim" && !g.live} />
                                     </button>
                                 </li>
                             );
                         })}
                     </ul>
                 </section>
+                </React.Fragment>
             ))}
+            {variant === "fold" && firstUpcoming < 0 && toggle}
             <p className="ar-rotation-note">{t("traders.page.groupNote")} {t("traders.page.scheduleNote")}</p>
         </div>
     );
@@ -505,6 +524,12 @@ export default function TraderDetailView({ trader, strings, refs, tooltipItems, 
     // Dated shelves (the nomad trader): no weekly view, every offer under its own sale window.
     const groups = useMemo(() => (hasRotations ? tradeGroups(trader.offers, clock) : null), [hasRotations, trader.offers, clock]);
     const offers = groups ? groups.flatMap((g) => g.offers) : shelf;
+    // Trial: two ways to set upcoming windows apart, switched with ?shelf=dim (default) or ?shelf=fold.
+    const shelfVariant = useSyncExternalStore(
+        noSubscribe,
+        () => (new URLSearchParams(window.location.search).get("shelf") === "fold" ? "fold" : "dim"),
+        () => "dim" as const,
+    );
     const entries = useMemo(() => new Map(tooltipItems.map((c) => [String(c.id), c])), [tooltipItems]);
 
     const [selected, setSelected] = useState<string | null>(null);
@@ -577,7 +602,7 @@ export default function TraderDetailView({ trader, strings, refs, tooltipItems, 
                                         </div>
                                     )}
                                     {groups ? (
-                                        <TradeGroups groups={groups} current={stashSelected ? null : current?.offerId ?? null} refs={refs} strings={strings} onSelect={setSelected} />
+                                        <TradeGroups variant={shelfVariant} groups={groups} current={stashSelected ? null : current?.offerId ?? null} refs={refs} strings={strings} onSelect={setSelected} />
                                     ) : !offers.length ? (
                                         <p className="ar-npc-empty" role="status">{strings.noTrades}</p>
                                     ) : (

@@ -851,6 +851,7 @@ const zhCN = {
             rotationCounts: "新增 {added} 项 · 延续 {kept} 项",
             added: "新增",
             kept: "延续",
+            upcomingCount: "即将开售 · {count} 件",
             groupNote: "按上架时间段分组，时间均为北京时间。",
             scheduleNote: "排期来自服务端快照，请以游戏内实际交易为准。",
             noSchedule: "当前快照没有后续交易排期。",
