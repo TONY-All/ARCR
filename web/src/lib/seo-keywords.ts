@@ -150,12 +150,6 @@ const PAGE_SEO: Record<UiLocale, Record<SeoPageKey, SeoPageConfig>> = {
             description: "ARC Raiders 国服制作配方计算器：材料树与基础材料汇总（建设中）。",
             keywords: ["ARC Raiders 配方", "制作计算器", "材料", "ARCR.cc"],
         },
-        recycle: {
-            path: "/recycle/",
-            title: "回收与出售",
-            description: "ARC Raiders 国服物品出售价与回收产出对比（建设中）。",
-            keywords: ["ARC Raiders 回收", "出售价格", "拆解", "ARCR.cc"],
-        },
         breadcrumbMaps: {
             path: "/breadcrumb-maps/",
             title: "地图与日历",
@@ -290,12 +284,6 @@ const PAGE_SEO: Record<UiLocale, Record<SeoPageKey, SeoPageConfig>> = {
             description: "ARC Raiders CN crafting calculator: material tree and base totals (in progress).",
             keywords: ["ARC Raiders recipes", "crafting calculator", "materials", "ARCR.cc"],
         },
-        recycle: {
-            path: "/recycle/",
-            title: "Recycle & Sell",
-            description: "ARC Raiders CN item sell prices and recycle yields compared (in progress).",
-            keywords: ["ARC Raiders recycle", "sell prices", "salvage", "ARCR.cc"],
-        },
         breadcrumbMaps: {
             path: "/breadcrumb-maps/",
             title: "Maps & Calendar",
@@ -429,12 +417,6 @@ const PAGE_SEO: Record<UiLocale, Record<SeoPageKey, SeoPageConfig>> = {
             title: "クラフト計算機",
             description: "ARC Raiders 中国版のクラフト計算機：素材ツリーと合計（準備中）。",
             keywords: ["ARC Raiders レシピ", "クラフト計算機", "素材", "ARCR.cc"],
-        },
-        recycle: {
-            path: "/recycle/",
-            title: "リサイクルと売却",
-            description: "ARC Raiders 中国版の売却価格とリサイクル産出の比較（準備中）。",
-            keywords: ["ARC Raiders リサイクル", "売却価格", "分解", "ARCR.cc"],
         },
         breadcrumbMaps: {
             path: "/breadcrumb-maps/",

@@ -11,7 +11,6 @@ const PUBLIC_CACHE_ROOTS = new Set([
     "progression",
     "quests",
     "ranked",
-    "recycle",
     "skills",
     "tracker",
     "traders",

@@ -14,7 +14,6 @@ export type SeoPageKey =
     | "conditions"
     | "calendar"
     | "crafting"
-    | "recycle"
     | "designSystem"
     | "about"
     | "leave"
@@ -51,7 +50,6 @@ export const SEO_ROUTES: readonly SeoRouteDefinition[] = [
     { path: "/conditions/", pageKey: "conditions", indexable: true },
     { path: "/calendar/", pageKey: "calendar", indexable: true },
     { path: "/crafting/", pageKey: "crafting", indexable: true },
-    { path: "/recycle/", pageKey: "recycle", indexable: true },
     { path: "/design-system/", pageKey: "designSystem", indexable: false },
     { path: "/about/", pageKey: "about", indexable: true },
     { path: "/leave/", pageKey: "leave", indexable: false },

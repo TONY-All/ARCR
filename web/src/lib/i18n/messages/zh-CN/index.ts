@@ -184,10 +184,6 @@ const zhCN = {
                 label: "配方计算器",
                 description: "选目标物品，展开完整材料树与基础材料总量",
             },
-            recycle: {
-                label: "回收与出售",
-                description: "批量对比物品的出售价与回收产出",
-            },
             designSystem: {
                 label: "组件与交互规范",
                 description: "通用弹窗、通用筛选器与 ARC 风格界面原语",
@@ -579,9 +575,6 @@ const zhCN = {
         },
         crafting: {
             schemaHint: "后续接入工作台配方（服务端下发，192 条）：选定目标物品与数量，递归展开材料树，汇总基础材料与所需工作台等级。",
-        },
-        recycle: {
-            schemaHint: "后续接入每个物品的出售价、工作台回收产出与局内拆解产出（服务端下发），批量比较卖钱还是回收更划算。",
         },
     },
     designSystem: {

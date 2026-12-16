@@ -184,10 +184,6 @@ const enUS = {
                 label: "Crafting Calculator",
                 description: "Pick a target item and expand the full material tree and base totals",
             },
-            recycle: {
-                label: "Recycle & Sell",
-                description: "Compare sell prices and recycle yields in bulk",
-            },
             designSystem: {
                 label: "Design System",
                 description: "Universal modals, universal filters, and ARC-inspired UI primitives",
@@ -579,9 +575,6 @@ const enUS = {
         },
         crafting: {
             schemaHint: "Planned: workbench recipes (server data, 192 recipes) — pick a target and quantity, expand the material tree recursively, and total base materials and workbench levels.",
-        },
-        recycle: {
-            schemaHint: "Planned: per-item sell prices, workbench recycle yields, and field salvage yields (server data) to compare selling and recycling in bulk.",
         },
     },
     designSystem: {

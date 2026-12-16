@@ -184,10 +184,6 @@ const jaJP = {
                 label: "クラフト計算機",
                 description: "目標アイテムを選び、素材ツリーと基本素材の合計を展開",
             },
-            recycle: {
-                label: "リサイクルと売却",
-                description: "売却価格とリサイクル産出を一括比較",
-            },
             designSystem: {
                 label: "デザインシステム",
                 description: "汎用モーダル・汎用フィルター・ARC 風 UI コンポーネント一覧",
@@ -579,9 +575,6 @@ const jaJP = {
         },
         crafting: {
             schemaHint: "予定：作業台レシピ（サーバー配信、192 件）。目標と数量を選ぶと素材ツリーを展開し、基本素材と必要な作業台レベルを集計します。",
-        },
-        recycle: {
-            schemaHint: "予定：アイテムごとの売却価格、作業台リサイクル産出、現地分解の産出（サーバー配信）を一括比較します。",
         },
     },
     designSystem: {

@@ -1,4 +1,4 @@
-/* Workshop tools (/crafting, /recycle), after the 0.2.137.147 client widgets:
+/* Workshop tools (/crafting), after the 0.2.137.147 client widgets:
    WBP_GeneratorScreenCraftTab (left column 512: H3 header + WBP_OfferGridWidget),
    WBP_OfferTile 152 × 96, WBP_ItemPurchasePreview 468 (RoundedBox Primary) + WBP_PurchaseBase,
    WBP_CostItems rows, WBP_QuickCraftModal (Source 256 / Input 322 / Resource Acquired 320).
@@ -134,7 +134,6 @@
 .ar-ws-amount-value input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 
 /* ── Small tiles: WBP_CostItem 48, WBP_InventoryTooltipRecycleTile 40, QuickCraftRequiredTile 64 ── */
-.ar-ws-tile64 { --ar-size-tile: calc(64px * var(--ar-scale)); display: inline-flex; flex: none; }
 .ar-ws-tile48 { --ar-size-tile: calc(48px * var(--ar-scale)); display: inline-flex; flex: none; }
 .ar-ws-tile40 { --ar-size-tile: calc(40px * var(--ar-scale)); display: inline-flex; flex: none; }
 
@@ -160,7 +159,7 @@
     border-top: 1px solid var(--ar-c-line-faint);
 }
 
-/* Material tree and recycle rows: list rows (row height 56 × scale, faint separators). */
+/* Material tree rows: list rows (row height 56 × scale, faint separators). */
 .ar-ws-row {
     display: flex;
     align-items: center;
@@ -191,27 +190,3 @@
     padding: calc(16px * var(--ar-scale)) calc(24px * var(--ar-scale));
 }
 
-/* WBP_InventoryTooltipRecycleTile: a 40 tile on a SecondaryLight backplate (the tooltip's
-   own colours, so palette tokens). "可回收为" in the recycle list. */
-.ar-ws-recycle-tile {
-    display: inline-flex;
-    flex-direction: column;
-    align-items: center;
-    padding: calc(4px * var(--ar-scale));
-    border-radius: var(--ar-radius-sm);
-    background: var(--ar-secondary-light);
-    color: var(--ar-secondary);
-}
-.ar-ws-recycle-tile > b {
-    padding-top: calc(2px * var(--ar-scale));
-    font: 700 var(--ar-text-caption)/1 var(--ar-font-body);
-    font-variant-numeric: tabular-nums;
-}
-
-/* WBP_Scrap / Sell NotificationWidget backplates: SecondaryLight at OpacityState Backplate
-   (0.6) on the cream dialog, padding 16. */
-.ar-ws-backplate {
-    padding: calc(16px * var(--ar-scale));
-    border-radius: var(--ar-radius-md);
-    background: rgb(206 193 176 / var(--ar-op-backplate));
-}

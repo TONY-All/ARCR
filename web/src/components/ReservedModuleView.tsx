@@ -30,7 +30,7 @@ interface ReservedModuleViewProps {
 
 export type ReservedModuleKey =
     | "arcs" | "maps" | "traders" | "tracker" | "weapons" | "quests" | "skills"
-    | "progression" | "ranked" | "conditions" | "calendar" | "crafting" | "recycle";
+    | "progression" | "ranked" | "conditions" | "calendar" | "crafting";
 
 export default function ReservedModuleView({ moduleKey, iconPath }: ReservedModuleViewProps) {
     const { t } = useI18n();
