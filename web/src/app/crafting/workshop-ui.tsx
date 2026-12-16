@@ -325,12 +325,13 @@ export function Coins({ value, size = 16, className }: { value: number; size?: n
 }
 
 /** Small item tile (no bar) from a catalog entry; its size comes from --ar-size-tile of the parent. */
-export function MiniTile({ entry, className }: { entry: CatalogEntry | undefined; className?: string }) {
+export function MiniTile({ entry, className, badge = true }: { entry: CatalogEntry | undefined; className?: string; badge?: boolean }) {
     if (!entry) return <span className={cn("inline-block size-[var(--ar-size-tile)] shrink-0 rounded-ar-md bg-ar-tile-well", className)} />;
     return (
         <ItemTile
             entry={{ category: entry.category, tier: entry.tier, stackSize: 1, iconUrl: entry.iconUrl, typeIconUrl: entry.typeIconUrl }}
             bar={false}
+            badge={badge}
             className={className}
         />
     );

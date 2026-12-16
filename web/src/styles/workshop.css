@@ -8,85 +8,7 @@
    where the game surface keeps its colour in both themes (item tiles, the cream preview card),
    role colours (--ar-c-*) everywhere else (GUIDELINES 3.2). Sizes are design px x --ar-scale. */
 
-/* ── WBP_OfferTile: WBP_InventoryTileAndBorderWidget at the offer grid's entry size 152 × 96 ──
-   The square tile is one baked image per quality (arc-tokens.css .ar-item-tile). A 152-wide tile
-   is the same material on a wider quad, so the image is 9-sliced: the left 72 design px (well
-   light and the quality badge) and the right 9.6 px (outline) stay as they are, the strip in
-   between stretches. The tile CSS is written in container units of a 96-wide square; a 96-high
-   offer tile re-expresses them in cqh. */
-.ar-item-tile.ar-ws-offer-tile {
-    width: calc(152px * var(--ar-scale));
-    height: calc(96px * var(--ar-scale));
-    border-radius: calc(8px * var(--ar-scale));
-    background: none;
-    border-style: solid;
-    border-width: 0;
-    border-image-source: var(--ar-tile-img, url("/assets/ui/tiles/q0.png"));
-    border-image-slice: 0 10% 0 75% fill;
-    border-image-width: 0 calc(9.6px * var(--ar-scale)) 0 calc(72px * var(--ar-scale));
-    border-image-repeat: stretch;
-}
-.ar-item-tile.ar-ws-offer-tile:not(.ar-item-tile--empty) > img,
-.ar-item-tile.ar-ws-offer-tile:not(.ar-item-tile--empty) > svg:first-child {
-    width: auto;
-    height: 75%;
-    aspect-ratio: 1;
-}
-.ar-ws-offer-tile > .ar-item-tile-edge { padding: max(1px, 1.0417cqh); }
-:is([data-selected="true"], [aria-pressed="true"]) > .ar-item-tile.ar-ws-offer-tile { border-image-source: none; background: var(--ar-tile-fg); }
-:is([data-selected="true"], [aria-pressed="true"]) > .ar-ws-offer-tile > .ar-item-tile-edge { background: var(--ar-secondary-dark); }
-/* Bottom bar: TypeIcon 20 · AmountTextBlock (Details) · fill · CostSection (CurrencyIcon 16 + right 2, CostTextBlock Details). */
-.ar-ws-offer-tile > .ar-item-tile-bar {
-    gap: 0;
-    padding: 0 3.125cqh 3.125cqh;
-    border-radius: 0 0 calc(8px * var(--ar-scale)) calc(8px * var(--ar-scale));
-}
-.ar-ws-offer-tile .ar-item-tile-type { width: 20.833cqh; height: 20.833cqh; }
-.ar-ws-offer-tile .ar-ws-offer-text {
-    font-family: "Barlow", var(--ar-font-body);
-    font-size: 17.1cqh;
-    font-weight: 500;
-    line-height: 1;
-    font-variant-numeric: lining-nums tabular-nums;
-    text-shadow: 0 0 1px rgb(23 22 27 / 0.6), 0 0 1px rgb(23 22 27 / 0.6);
-    white-space: nowrap;
-}
-.ar-ws-offer-cost {
-    display: inline-flex;
-    align-items: center;
-    margin-left: auto;
-    padding-right: 2.083cqh;
-}
-.ar-ws-offer-cost-icon {
-    flex: none;
-    width: 16.667cqh;
-    height: 16.667cqh;
-    margin-right: 2.083cqh;
-}
-.ar-ws-offer-cost-icon--img { object-fit: contain; }
-.ar-ws-offer-cost-icon--mask,
-.ar-ws-offer-status > span {
-    background-color: currentColor;
-    -webkit-mask: var(--ar-mask) center / contain no-repeat;
-    mask: var(--ar-mask) center / contain no-repeat;
-}
-/* Status icons top-right (HorizontalBox padding top 4 right 4; each 20 × 20, Primary). */
-.ar-ws-offer-status {
-    position: absolute;
-    top: 4.1667cqh;
-    right: 4.1667cqh;
-    z-index: 2;
-    display: flex;
-    color: var(--ar-primary);
-}
-.ar-ws-offer-status > span { width: 20.833cqh; height: 20.833cqh; }
-.ar-ws-offer-more {
-    position: absolute;
-    top: 4.1667cqh;
-    left: 6.25cqh;
-    z-index: 2;
-    color: var(--ar-primary);
-}
+/* The offer tile itself (WBP_OfferTile) is the shared ItemTile size="offer": styles/item-tile.css. */
 
 /* ── Offer grid (WBP_OfferGridWidget: EmbarkTileView entries 152 × 96, spacing 8) ──
    The button is the glow host (HoverBorder 4 out); rows sit 16 apart on the site so two
@@ -100,7 +22,6 @@
     position: relative;
     display: block;
     border-radius: var(--ar-radius-md);
-    --ar-glow-host-radius: var(--ar-radius-md);
     cursor: pointer;
 }
 /* Section head of the grid (WBP_NPCTradeScreen ServicesLabel): Body label, padding 4 4 12,

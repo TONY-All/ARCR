@@ -16,7 +16,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import LocalizedLink from "@/components/LocalizedLink";
 import MainLayout from "@/components/MainLayout";
-import { Button, Card, Icon, IconButton, PageContainer, PageHeader, SegmentedButton, Tabs, TextField, cn } from "@/components/md3";
+import { Button, Card, Icon, IconButton, PageContainer, PageHeader, SegmentedButton, Tabs, TextField } from "@/components/md3";
 import { mdBuild, mdDeployedCode, mdKeyboardArrowDown, mdKeyboardArrowUp, mdLock, mdSearch } from "@/components/md3/icons";
 import { useI18n } from "@/contexts/I18nContext";
 import type { CatalogEntry } from "@/lib/data/catalog";
@@ -24,6 +24,7 @@ import type { WorkshopData, WorkshopRecipe } from "@/lib/data/workshop";
 import { NAV_GROUP_LABEL_KEYS, findNavInfo } from "@/lib/navigation";
 
 import { ItemTile, formatNumber } from "../items/item-visuals";
+import { UI_ICON } from "../traders/shared";
 import { ItemTooltipLayer, itemTooltipProps } from "../items/ItemTooltip";
 import { buildTree, computeTotals, craftableBelow, indexRecipes, type PlanNode } from "./plan";
 import { Coins, CostRow, ItemCategoryTags, ItemName, MiniTile, QuantityStepper, fmt, useWorkshopStrings } from "./workshop-ui";
@@ -56,25 +57,15 @@ function useStationName(data: WorkshopData) {
    on the workbench). ── */
 
 function OfferTile({ recipe, entry }: { recipe: WorkshopRecipe; entry: CatalogEntry | undefined }) {
+    // The shared WBP_OfferTile (same widget as the trader shelves); the workbench leaves CostSection empty.
     return (
-        <span className={cn("ar-item-tile ar-ws-offer-tile", `ar-rarity-${entry?.tier ?? 0}`, entry?.category === "blueprint" && "ar-item-tile--grid")}>
-            {entry?.category === "blueprint" && <span className="ar-item-tile-grid" aria-hidden="true" />}
-            {entry?.iconUrl && <img src={entry.iconUrl} alt="" loading="lazy" decoding="async" draggable={false} />}
-            {(recipe.blueprint || recipe.lockedUnknown) && (
-                <span className="ar-ws-offer-status" aria-hidden="true">
-                    <span style={{ ["--ar-mask" as string]: `url("${mdLock}")` }} />
-                </span>
-            )}
-            <span className="ar-item-tile-bar">
-                {entry?.typeIconUrl ? (
-                    <span className="ar-item-tile-type" style={{ ["--ar-type-icon" as string]: `url("${entry.typeIconUrl}")` }} />
-                ) : (
-                    <span className="ar-item-tile-type ar-item-tile-type--none" />
-                )}
-                {recipe.outQty > 1 && <span className="ar-ws-offer-text">×{recipe.outQty}</span>}
-            </span>
-            <span className="ar-item-tile-edge" aria-hidden="true" />
-        </span>
+        <ItemTile
+            size="offer"
+            glow
+            entry={{ category: entry?.category ?? null, tier: entry?.tier ?? 0, iconUrl: entry?.iconUrl, typeIconUrl: entry?.typeIconUrl }}
+            amount={recipe.outQty > 1 ? `×${recipe.outQty}` : undefined}
+            status={recipe.blueprint || recipe.lockedUnknown ? <span style={{ ["--ar-mask" as string]: `url("${UI_ICON.lock}")` }} /> : undefined}
+        />
     );
 }
 
@@ -379,7 +370,7 @@ export default function CraftingClient({ data, catalog }: Props) {
                                             <li key={r.offerId}>
                                                 <button
                                                     type="button"
-                                                    className="ar-ws-offer-btn ar-glow focus-ring"
+                                                    className="ar-ws-offer-btn focus-ring"
                                                     aria-pressed={selected === r.offerId}
                                                     aria-label={byId.get(r.output)?.names[locale] ?? r.output}
                                                     data-shortcut-item="true"
@@ -389,7 +380,6 @@ export default function CraftingClient({ data, catalog }: Props) {
                                                     {...itemTooltipProps(Number(r.output))}
                                                 >
                                                     <OfferTile recipe={r} entry={byId.get(r.output)} />
-                                                    <span className="ar-glow-fx" aria-hidden="true" />
                                                 </button>
                                             </li>
                                         ))}
@@ -439,7 +429,7 @@ export default function CraftingClient({ data, catalog }: Props) {
                                                                 data-ar-hover-sound={TILE_HOVER_SOUND}
                                                                 {...itemTooltipProps(Number(b.id))}
                                                             >
-                                                                {e ? <ItemTile entry={e} quantity={b.qty} fluid glow /> : <span className="ar-item-tile aspect-square h-auto w-full" />}
+                                                                {e ? <ItemTile entry={e} quantity={b.qty} fluid glow badge={false} /> : <span className="ar-item-tile aspect-square h-auto w-full" />}
                                                                 <span className="line-clamp-2 min-h-[2.6em] px-0.5 type-ar-caption font-bold leading-[1.3]">
                                                                     <ItemName entry={e} id={b.id} />
                                                                 </span>

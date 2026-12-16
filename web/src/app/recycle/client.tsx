@@ -80,13 +80,13 @@ function Verdict({ diff, s }: { diff: number | null; s: Strings }) {
     );
 }
 
-/** WBP_InventoryTooltipRecycleTile per output: 40 tile, SecondaryLight backplate, amount under it. */
+/** WBP_InventoryTooltipRecycleTile per output: 40 tile (QualityBadgeScale 0: no badge), SecondaryLight backplate, amount under it. */
 function Outputs({ out, byId }: { out: Qty[]; byId: Map<string, CatalogEntry> }) {
     return (
         <span className="flex w-max gap-[calc(4px*var(--ar-scale))]">
             {out.map((o) => (
                 <LocalizedLink key={o.id} href={`/items/${o.id}`} className="ar-ws-recycle-tile focus-ring" {...itemTooltipProps(Number(o.id))}>
-                    <span className="ar-ws-tile40"><MiniTile entry={byId.get(o.id)} /></span>
+                    <span className="ar-ws-tile40"><MiniTile entry={byId.get(o.id)} badge={false} /></span>
                     <b>×{o.qty}</b>
                 </LocalizedLink>
             ))}
