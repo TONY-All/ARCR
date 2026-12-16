@@ -22,48 +22,41 @@ export function matchesQuery(c: QuestCard | undefined, query: string): boolean {
 
 const CARD_MIN = 256;
 const GAP = 8;
-/** Text rows: 72 high (two lines: map + title). */
-const TEXT_H = 72;
 
 function scaleOf(el: HTMLElement): number {
     const v = parseFloat(getComputedStyle(el).getPropertyValue("--ar-scale"));
     return Number.isFinite(v) && v > 0 ? v : 1;
 }
 
-/** Column count of the board, from its width (the old auto-fill grid's columns: min 256 + gap 8, scaled). */
+/** Column count and width (unscaled px) of the board, from its width (the old auto-fill grid's columns: min 256 + gap 8, scaled). */
 function useColumns() {
     const ref = useRef<HTMLDivElement>(null);
-    const [cols, setCols] = useState(4);
+    const [grid, setGrid] = useState({ cols: 4, colW: CARD_MIN });
     useLayoutEffect(() => {
         const el = ref.current;
         if (!el) return;
         const measure = () => {
             const k = scaleOf(el);
-            setCols(Math.max(1, Math.floor((el.clientWidth + GAP * k) / ((CARD_MIN + GAP) * k))));
+            const cols = Math.max(1, Math.floor((el.clientWidth + GAP * k) / ((CARD_MIN + GAP) * k)));
+            const colW = (el.clientWidth - GAP * k * (cols - 1)) / cols / k;
+            setGrid((g) => (g.cols === cols && Math.abs(g.colW - colW) < 0.1 ? g : { cols, colW }));
         };
         measure();
         const ro = new ResizeObserver(measure);
         ro.observe(el);
         return () => ro.disconnect();
     }, []);
-    return { ref, cols };
+    return { ref, ...grid };
 }
 
 /**
  * WBP_EG_Quest_RecordsEntryPreviewWidget: 288 square, image fills, H6 title bottom-left (20 / 10).
  * Quests without an image are narrow text rows. Both share a masonry board: in list order, each quest
- * goes into the shortest column (heights in column widths: a card is 1, a text row 72 / column width).
+ * goes into the shortest column. A text row is half a card: two of them and the gap between stack to one card.
  */
 export function QuestRecords({ ids, cards, eager = 0 }: { ids: string[]; cards: Record<string, QuestCard>; eager?: number }) {
     const { t } = useI18n();
-    const { ref, cols } = useColumns();
-    const [colW, setColW] = useState(CARD_MIN);
-    useLayoutEffect(() => {
-        const el = ref.current;
-        if (!el) return;
-        const k = scaleOf(el);
-        setColW((el.clientWidth - GAP * k * (cols - 1)) / cols / k);
-    }, [cols, ref]);
+    const { ref, cols, colW } = useColumns();
 
     const columns: string[][] = Array.from({ length: cols }, () => []);
     const heights = new Array<number>(cols).fill(0);
@@ -73,14 +66,14 @@ export function QuestRecords({ ids, cards, eager = 0 }: { ids: string[]; cards: 
         let best = 0;
         for (let j = 1; j < cols; j++) if (heights[j] < heights[best] - 0.5) best = j;
         columns[best].push(id);
-        heights[best] += (c.thumb ? colW : TEXT_H) + GAP;
+        heights[best] += (c.thumb ? colW : (colW - GAP) / 2) + GAP;
     }
     const order = new Map(ids.map((id, i) => [id, i]));
 
     const locations = (c: QuestCard) =>
         c.locations.length > 0 && <span className="block truncate type-ar-details text-ar-secondary-light">{c.locations.join(t("quests.list.locationSep"))}</span>;
     return (
-        <div ref={ref} className="ar-quest-board" style={{ ["--ar-quest-cols" as string]: cols }}>
+        <div ref={ref} className="ar-quest-board" style={{ ["--ar-quest-cols" as string]: cols, ["--ar-quest-colw" as string]: `${colW}px` }}>
             {columns.map((col, j) => (
                 <ul key={j} className="ar-quest-board-col">
                     {col.map((id) => {
@@ -100,7 +93,7 @@ export function QuestRecords({ ids, cards, eager = 0 }: { ids: string[]; cards: 
                                         <MaskIcon src={UI_ICON.quest} size={24} className="shrink-0 text-ar-fg-muted" />
                                         <span className="min-w-0">
                                             {c.locations.length > 0 && <span className="block truncate type-ar-details text-ar-fg-muted">{c.locations.join(t("quests.list.locationSep"))}</span>}
-                                            <span className="block truncate type-ar-h6"><LocalizedName value={c.title} fallback={`#${c.id}`} /></span>
+                                            <span className="block line-clamp-2 type-ar-h6"><LocalizedName value={c.title} fallback={`#${c.id}`} /></span>
                                         </span>
                                     </LocalizedLink>
                                 )}

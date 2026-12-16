@@ -28,12 +28,12 @@
 /* Quest board (masonry): columns side by side, each a stack; cards and text rows fill the shortest column. */
 .ar-quest-board { display: grid; grid-template-columns: repeat(var(--ar-quest-cols, 4), minmax(0, 1fr)); gap: calc(8px * var(--ar-scale)); align-items: start; }
 .ar-quest-board-col { display: flex; flex-direction: column; gap: calc(8px * var(--ar-scale)); min-width: 0; }
-/* Quests without an image: a text row on the panel colour with a 1px line (DESIGN layered surface), 72 high. */
+/* Quests without an image: a text row on the panel colour with a 1px line, half a card high (two rows + gap = one card). */
 .ar-quest-textrow {
     display: flex;
     align-items: center;
     gap: calc(12px * var(--ar-scale));
-    height: calc(72px * var(--ar-scale));
+    height: calc((var(--ar-quest-colw, 256px) - 8px) / 2 * var(--ar-scale));
     padding: 0 calc(16px * var(--ar-scale));
     border-radius: calc(8px * var(--ar-scale));
     background: var(--ar-c-panel);
