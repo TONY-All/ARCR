@@ -34,6 +34,8 @@ const nextConfig: NextConfig = {
     "localhost",
     "127.0.0.1",
     "0.0.0.0",
+    "192.168.50.81",
+    "192.168.*.*",
   ],
   env: {
     NEXT_PUBLIC_GIT_COMMIT_DATE: gitCommitDate,
