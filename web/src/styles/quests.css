@@ -162,6 +162,7 @@
     gap: calc(20px * var(--ar-scale));
     padding: calc(8px * var(--ar-scale)) calc(7px * var(--ar-scale)) calc(16px * var(--ar-scale)) calc(15px * var(--ar-scale));
 }
+.ar-quest-oneround > .type-ar-details { line-height: 1.2; }   /* Slate line height: 22.4 at 18.67 */
 .ar-quest-oneround-mark {
     position: relative;
     width: calc(18px * var(--ar-scale));
@@ -172,7 +173,7 @@
     position: absolute;
     inset: 0;
     box-shadow: inset 0 0 0 1px var(--ar-c-fg);
-    transform: rotate(45deg) scale(0.7071);   /* the 18 box turned 45° spans 18 corner to corner */
+    transform: rotate(45deg);   /* RenderTransform Angle 45: the 18 box itself, ~25.5 corner to corner */
 }
 .ar-quest-oneround-mark::after {
     content: "";
@@ -210,21 +211,26 @@
 }
 .ar-quest-objective-text,
 .ar-quest-progress { color: var(--ar-c-fg); }
+/* ObjectiveDescription: Body at 14 pt (18.67), Slate line height = Barlow ascent + descent (1.2);
+   a row is then 4 + 5 − 4 + 22.4 + 5 + 16 ≈ 48, as measured in the game (box pitch 48). */
+.ar-quest-objective-text { font-size: calc(18.67px * var(--ar-scale)); line-height: 1.2; }
 .ar-quest-objective--optional .ar-quest-objective-text,
 .ar-quest-objective--optional .ar-quest-progress { color: var(--ar-tertiary); }                          /* OptionalColor */
 .ar-quest-objective--inactive :is(.ar-quest-objective-text, .ar-quest-progress) { opacity: 0.7; }     /* Opacity2 */
 .ar-quest-progress {                 /* ProgressText: BodyTooltip (14 pt → 18.67) */
-    font: 500 calc(18.67px * var(--ar-scale)) / var(--ar-lh-body) var(--ar-font-body);
+    font: 500 calc(18.67px * var(--ar-scale)) / 1.2 var(--ar-font-body);
 }
 /* WBP_QuestObjectiveCheckbox, Active state: DynamicSizeBox (padding −3 each side) at CurrentSize, ActiveBorder. */
-.ar-quest-checkbox {
-    display: grid;
-    place-items: center;
+.ar-quest-checkbox {                 /* DynamicSizeBox padding −3: a 22 box stays centred on the 16 column */
+    display: flex;
+    justify-content: center;
+    align-items: center;
     width: calc(16px * var(--ar-scale));
     height: calc(var(--ar-quest-box) * 1px * var(--ar-scale));
     flex: none;
 }
 .ar-quest-checkbox > span {
+    flex: none;
     width: calc(var(--ar-quest-box) * 1px * var(--ar-scale));
     height: calc(var(--ar-quest-box) * 1px * var(--ar-scale));
     box-shadow: inset 0 0 0 1px var(--ar-c-fg);
