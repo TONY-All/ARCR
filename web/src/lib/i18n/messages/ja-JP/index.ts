@@ -893,7 +893,10 @@ const jaJP = {
             other: "その他の任務",
         },
         graph: {
-            subtitle: "前提または後続のある任務 {count} 件、前提関係 {links} 本（サーバー questEdges）。前提が左、後続が右。ドラッグで移動、任務にカーソルを合わせると線が強調されます。",
+            subtitle: "前提または後続のある任務 {count} 件、前提関係 {links} 本（サーバー questEdges）。前提が左、後続が右。ホイールで拡大縮小、ドラッグで移動、任務にカーソルを合わせると線が強調されます。",
+            zoomIn: "拡大",
+            zoomOut: "縮小",
+            fit: "全体表示",
         },
         other: {
             subtitle: "ストーリーライン外の任務 {count} 件（任務タイプ別）。",

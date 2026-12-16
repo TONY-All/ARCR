@@ -893,7 +893,10 @@ const zhCN = {
             other: "其他任务",
         },
         graph: {
-            subtitle: "{count} 个有前置或后续关系的任务、{links} 条前置关系（服务端 questEdges）。前置任务在左、后续任务在右；拖动可平移，鼠标移到任务上会高亮它的连线。",
+            subtitle: "{count} 个有前置或后续关系的任务、{links} 条前置关系（服务端 questEdges）。前置任务在左、后续任务在右；滚轮缩放、拖动平移，鼠标移到任务上会高亮它的连线。",
+            zoomIn: "放大",
+            zoomOut: "缩小",
+            fit: "适应全图",
         },
         other: {
             subtitle: "{count} 个不在任务线里的任务，按任务类型分组。",
