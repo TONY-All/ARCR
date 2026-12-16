@@ -16,7 +16,8 @@ const MIN_SCALE = 0.1;
 const MAX_SCALE = 2;
 /** Cards open at half size. */
 const START_SCALE = 0.5;
-const STEP = 1.25;
+/** Buttons: half a level, like a wheel notch. */
+const STEP = Math.SQRT2;
 
 interface View {
     x: number;
@@ -26,68 +27,158 @@ interface View {
 
 const clampScale = (k: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, k));
 
+/** Scale v by f keeping the board point under (cx, cy) (viewport coordinates) in place. */
+function zoomView(v: View, f: number, cx: number, cy: number): View {
+    const k = clampScale(v.k * f);
+    return { k, x: cx - ((cx - v.x) * k) / v.k, y: cy - ((cy - v.y) * k) / v.k };
+}
+
+/** The map's smoothing (game UMapWidget PanAndZoomBlendSpeed): current chases the target by dt × 8 each frame. */
+const BLEND_SPEED = 8;
+/** Wheel events less than this apart belong to one stream and keep its first event's verdict. */
+const STREAM_MS = 150;
+
+/** A mouse wheel notch (wheelDeltaY a multiple of 120, or line / page steps), not a trackpad swipe. */
+function isMouseWheel(e: WheelEvent): boolean {
+    if (e.deltaMode !== 0) return true;
+    const wdy = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY;
+    if (typeof wdy === "number" && wdy !== 0) return wdy % 120 === 0 && e.deltaX === 0;
+    return e.deltaX === 0 && Math.abs(e.deltaY) >= 50;
+}
+
 /**
- * The board's pan and zoom: wheel zooms about the cursor, dragging pans, two fingers pinch.
+ * The board's pan and zoom, with the map page's input rules (maps/[slug]/wheelInput.ts):
+ * - trackpad pinch (ctrlKey wheel; Safari gesture events) zooms with the fingers;
+ * - a mouse wheel zooms by notches (half a level, ×√2) about the cursor, smoothed;
+ * - a trackpad two-finger swipe pans; mouse drag pans (smoothed), touch drags and pinches directly.
  * A drag that moved swallows the click that ends it, so cards still open on a plain click.
  */
 function useZoomPan(contentW: number, contentH: number) {
     const ref = useRef<HTMLDivElement>(null);
     const [view, setView] = useState<View>({ x: 0, y: 0, k: START_SCALE });
+    const cur = useRef<View>(view);
+    const target = useRef<View>(view);
+    const raf = useRef(0);
     const pointers = useRef(new Map<number, { x: number; y: number }>());
-    const gesture = useRef<{ moved: boolean; dist: number } | null>(null);
+    const gesture = useRef<{ moved: boolean; dist: number; mouse: boolean } | null>(null);
 
-    /** Zoom to scale k keeping the board point under (cx, cy) (viewport coordinates) in place. */
-    const zoomAt = useCallback((k: number, cx: number, cy: number) => {
-        setView((v) => {
-            const nk = clampScale(k);
-            return { k: nk, x: cx - ((cx - v.x) * nk) / v.k, y: cy - ((cy - v.y) * nk) / v.k };
-        });
+    const show = useCallback((v: View) => {
+        cur.current = v;
+        setView(v);
     }, []);
+    /** Jump: current and target both (trackpad, touch, buttons). */
+    const jump = useCallback(
+        (v: View) => {
+            if (raf.current) cancelAnimationFrame(raf.current);
+            raf.current = 0;
+            target.current = v;
+            show(v);
+        },
+        [show],
+    );
+    /** Glide: move the target and let current chase it (mouse). */
+    const glide = useCallback(
+        (v: View) => {
+            target.current = v;
+            if (raf.current) return;
+            let last = 0;
+            const step = (now: number) => {
+                const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
+                last = now;
+                const a = Math.min(1, dt * BLEND_SPEED);
+                const c = cur.current;
+                const t = target.current;
+                const done = Math.abs(t.k - c.k) < 0.0005 && Math.hypot(t.x - c.x, t.y - c.y) < 0.5;
+                show(done ? t : { k: c.k + (t.k - c.k) * a, x: c.x + (t.x - c.x) * a, y: c.y + (t.y - c.y) * a });
+                raf.current = done ? 0 : requestAnimationFrame(step);
+            };
+            raf.current = requestAnimationFrame(step);
+        },
+        [show],
+    );
 
     const zoomBy = useCallback(
         (f: number) => {
             const el = ref.current;
-            if (!el) return;
-            setView((v) => {
-                const nk = clampScale(v.k * f);
-                const cx = el.clientWidth / 2;
-                const cy = el.clientHeight / 2;
-                return { k: nk, x: cx - ((cx - v.x) * nk) / v.k, y: cy - ((cy - v.y) * nk) / v.k };
-            });
+            if (el) glide(zoomView(target.current, f, el.clientWidth / 2, el.clientHeight / 2));
         },
-        [],
+        [glide],
     );
 
     const fit = useCallback(() => {
         const el = ref.current;
         if (!el || !contentW || !contentH) return;
         const k = clampScale(Math.min(el.clientWidth / contentW, el.clientHeight / contentH));
-        setView({ k, x: (el.clientWidth - contentW * k) / 2, y: (el.clientHeight - contentH * k) / 2 });
-    }, [contentW, contentH]);
+        glide({ k, x: (el.clientWidth - contentW * k) / 2, y: (el.clientHeight - contentH * k) / 2 });
+    }, [contentW, contentH, glide]);
 
-    // Wheel needs a non-passive listener to keep the page from scrolling.
+    // Wheel and Safari gesture events need non-passive listeners to keep the page from scrolling or zooming.
     useEffect(() => {
         const el = ref.current;
         if (!el) return;
+        let lastT = -Infinity;
+        let lastMouse = false;
+        let pinch: { k0: number } | null = null;
+        const local = (e: { clientX: number; clientY: number }) => {
+            const r = el.getBoundingClientRect();
+            return [e.clientX - r.left, e.clientY - r.top] as const;
+        };
         const onWheel = (e: WheelEvent) => {
             e.preventDefault();
-            const r = el.getBoundingClientRect();
-            const f = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015));
-            setView((v) => {
-                const nk = clampScale(v.k * f);
-                const cx = e.clientX - r.left;
-                const cy = e.clientY - r.top;
-                return { k: nk, x: cx - ((cx - v.x) * nk) / v.k, y: cy - ((cy - v.y) * nk) / v.k };
-            });
+            const [cx, cy] = local(e);
+            const px = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1;
+            if (e.ctrlKey) {
+                // Pinch: deltaY 100 = one level (×2), with the fingers.
+                lastT = e.timeStamp;
+                if (pinch) return;
+                jump(zoomView(cur.current, 2 ** ((-e.deltaY * px) / 100), cx, cy));
+                return;
+            }
+            if (e.timeStamp - lastT >= STREAM_MS) lastMouse = isMouseWheel(e);
+            lastT = e.timeStamp;
+            if (lastMouse) {
+                // Mouse wheel: half a level per notch (120), smoothed.
+                const step = Math.max(-1, Math.min(1, (-e.deltaY * px) / 200));
+                glide(zoomView(target.current, 2 ** step, cx, cy));
+            } else {
+                // Trackpad swipe: pan.
+                const c = cur.current;
+                jump({ ...c, x: c.x - e.deltaX * px, y: c.y - e.deltaY * px });
+            }
+        };
+        const onGestureStart = (e: Event) => {
+            e.preventDefault();
+            pinch = { k0: cur.current.k };
+        };
+        const onGestureChange = (e: Event) => {
+            e.preventDefault();
+            const g = e as Event & { scale: number; clientX?: number; clientY?: number };
+            if (!pinch) pinch = { k0: cur.current.k };
+            const [cx, cy] = typeof g.clientX === "number" ? local(g as unknown as { clientX: number; clientY: number }) : [el.clientWidth / 2, el.clientHeight / 2];
+            jump(zoomView(cur.current, (pinch.k0 * g.scale) / cur.current.k, cx, cy));
+        };
+        const onGestureEnd = (e: Event) => {
+            e.preventDefault();
+            pinch = null;
         };
         el.addEventListener("wheel", onWheel, { passive: false });
-        return () => el.removeEventListener("wheel", onWheel);
-    }, []);
+        el.addEventListener("gesturestart", onGestureStart);
+        el.addEventListener("gesturechange", onGestureChange);
+        el.addEventListener("gestureend", onGestureEnd);
+        return () => {
+            el.removeEventListener("wheel", onWheel);
+            el.removeEventListener("gesturestart", onGestureStart);
+            el.removeEventListener("gesturechange", onGestureChange);
+            el.removeEventListener("gestureend", onGestureEnd);
+        };
+    }, [glide, jump]);
+
+    useEffect(() => () => cancelAnimationFrame(raf.current), []);
 
     const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
         if (e.pointerType === "mouse" && e.button !== 0) return;
         pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (!gesture.current) gesture.current = { moved: false, dist: 0 };
+        if (!gesture.current) gesture.current = { moved: false, dist: 0, mouse: e.pointerType === "mouse" };
         if (pointers.current.size === 2) {
             const [a, b] = [...pointers.current.values()];
             gesture.current.dist = Math.hypot(a.x - b.x, a.y - b.y);
@@ -101,18 +192,13 @@ function useZoomPan(contentW: number, contentH: number) {
         if (!prev || !g || !el) return;
         const next = { x: e.clientX, y: e.clientY };
         if (pointers.current.size >= 2) {
+            // Touch pinch.
             pointers.current.set(e.pointerId, next);
             const [a, b] = [...pointers.current.values()];
             const dist = Math.hypot(a.x - b.x, a.y - b.y);
             if (g.dist > 0) {
                 const r = el.getBoundingClientRect();
-                const f = dist / g.dist;
-                setView((v) => {
-                    const nk = clampScale(v.k * f);
-                    const cx = (a.x + b.x) / 2 - r.left;
-                    const cy = (a.y + b.y) / 2 - r.top;
-                    return { k: nk, x: cx - ((cx - v.x) * nk) / v.k, y: cy - ((cy - v.y) * nk) / v.k };
-                });
+                jump(zoomView(cur.current, dist / g.dist, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top));
             }
             g.dist = dist;
             g.moved = true;
@@ -124,7 +210,13 @@ function useZoomPan(contentW: number, contentH: number) {
         if (!g.moved) el.setPointerCapture(e.pointerId);
         g.moved = true;
         pointers.current.set(e.pointerId, next);
-        setView((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
+        if (g.mouse) {
+            const t = target.current;
+            glide({ ...t, x: t.x + dx, y: t.y + dy });
+        } else {
+            const c = cur.current;
+            jump({ ...c, x: c.x + dx, y: c.y + dy });
+        }
     };
 
     const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -146,7 +238,6 @@ function useZoomPan(contentW: number, contentH: number) {
     return {
         ref,
         view,
-        zoomAt,
         zoomBy,
         fit,
         handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp },
