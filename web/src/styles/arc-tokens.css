@@ -571,16 +571,17 @@
         transition: transform var(--ar-motion-fast, 120ms) ease-out;
     }
 
-    .ar-item-tile--bare > img,
-    .ar-item-tile--bare > svg:first-child {
+    /* Same specificity as the rule above (it would otherwise win and keep 75% at 37.5%). */
+    .ar-item-tile--bare:not(.ar-item-tile--empty) > img,
+    .ar-item-tile--bare:not(.ar-item-tile--empty) > svg:first-child {
         /* ItemImageSmall at 40 × 40, centred (WBP_CostItem). */
         top: 50%;
         width: 83.3333%;
         height: 83.3333%;
     }
 
-    /* IconScalingOnHovered = 1.05 (UInventoryTileWidget constructor). */
-    html:not([data-input="keyboard"]) :is(button, a, [role="button"]):hover > .ar-item-tile:not(.ar-item-tile--empty) > img {
+    /* IconScalingOnHovered = 1.05 (UInventoryTileWidget constructor); small tiles set 1.0 (WBP_CostItem, WBP_TradeInputItem). */
+    html:not([data-input="keyboard"]) :is(button, a, [role="button"]):hover > .ar-item-tile:not(.ar-item-tile--empty, .ar-item-tile--bare) > img {
         transform: translate(-50%, -50%) scale(1.05);
     }
 
