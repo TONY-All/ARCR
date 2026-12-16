@@ -79,7 +79,7 @@ function SidebarNav({ variant, isActive, isSelected, onNavigate, path, selectedP
     // The mobile drawer opens fresh each time: its frame starts in place.
     const remembers = variant !== "mobile";
     const frame = useInterpRect<HTMLSpanElement>({
-        initial: remembers ? (lastFrameRects[variant] ?? null) : null,
+        initial: () => (remembers ? lastFrameRects[variant] : null),
         onSettle: (rect) => {
             if (remembers) lastFrameRects[variant] = rect;
         },
@@ -157,7 +157,8 @@ function SidebarNav({ variant, isActive, isSelected, onNavigate, path, selectedP
     }, [syncFrame]);
 
     // Hand the frame's position to the next shell (it may unmount mid-slide).
-    useEffect(
+    // A layout cleanup runs before the next shell's layout effects read it.
+    useLayoutEffect(
         () => () => {
             if (!remembers) return;
             const rect = getRect();
