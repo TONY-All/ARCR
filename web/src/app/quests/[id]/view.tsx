@@ -141,19 +141,20 @@ function findItemName(text: string, name: string): [number, number] | null {
     return [start, end];
 }
 
-/** The objective text; with an item card, the item's name is marked (the whole text when it is not found). */
-function ObjectiveLabel({ text, itemName }: { text: LocalizedText; itemName: LocalizedText | null }) {
+/** The objective text; with an item card, the item's name is marked and alone opens the card on hover (the whole text when the name is not found). */
+function ObjectiveLabel({ text, itemName, itemId }: { text: LocalizedText; itemName: LocalizedText | null; itemId?: string }) {
     const { locale } = useI18n();
-    if (!itemName) return <LocalizedName value={text} />;
+    if (!itemName || !itemId) return <LocalizedName value={text} />;
+    const tip = itemTooltipProps(Number(itemId));
     const span = itemName.lang === text.lang ? findItemName(text.text, itemName.text) : null;
     const body = span ? (
         <>
             {text.text.slice(0, span[0])}
-            <span className="ar-quest-objective-item">{text.text.slice(span[0], span[1])}</span>
+            <span className="ar-quest-objective-item" {...tip}>{text.text.slice(span[0], span[1])}</span>
             {text.text.slice(span[1])}
         </>
     ) : (
-        <span className="ar-quest-objective-item">{text.text}</span>
+        <span className="ar-quest-objective-item" {...tip}>{text.text}</span>
     );
     if (text.lang === locale) return body;
     return (
@@ -166,13 +167,11 @@ function ObjectiveLabel({ text, itemName }: { text: LocalizedText; itemName: Loc
 
 function ObjectiveRow({ o, state, inOneRound, chained, last }: { o: QuestObjective; state: ObjectiveState; inOneRound: boolean; chained: boolean; last: boolean }) {
     const { t } = useI18n();
-    const tip = o.item ? itemTooltipProps(Number(o.item.id)) : {};
     const size = state.current && !o.optional ? 22 : 16;
     return (
         <li
             className={cn("ar-quest-objective", !state.active && "ar-quest-objective--inactive", state.done && "ar-quest-objective--done", o.optional && "ar-quest-objective--optional")}
             style={{ ["--ar-quest-box" as string]: size }}
-            {...tip}
         >
             <span className="ar-quest-objective-state" aria-hidden="true">
                 <span className={cn("ar-quest-objective-line ar-quest-objective-line--top", !inOneRound && "invisible")} />
@@ -182,7 +181,7 @@ function ObjectiveRow({ o, state, inOneRound, chained, last }: { o: QuestObjecti
             {/* Overlay padding top 4 / bottom 16 → ObjectiveContent padding 5: Body (wrap 320) + BodyTooltip progress */}
             <span className="ar-quest-objective-content">
                 <span className="ar-quest-objective-text block type-ar-body">
-                    {o.text ? <ObjectiveLabel text={o.text} itemName={o.item?.name ?? null} /> : <span className="opacity-60">{o.type}</span>}
+                    {o.text ? <ObjectiveLabel text={o.text} itemName={o.item?.name ?? null} itemId={o.item?.id} /> : <span className="opacity-60">{o.type}</span>}
                     {o.hidden && <span className="ar-quest-hidden-tag type-ar-caption">{t("quests.page.hiddenObjective")}</span>}
                 </span>
                 {o.amount > 1 && <span className="ar-quest-progress block">{state.done ? formatNumber(o.amount) : 0}/{formatNumber(o.amount)}</span>}
