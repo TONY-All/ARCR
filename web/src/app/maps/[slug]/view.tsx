@@ -15,7 +15,10 @@ import { localizePathForBrowser } from "@/lib/localized-path";
 import "leaflet/dist/leaflet.css";
 import { installWheelInput } from "./wheelInput";
 import InputDebug from "./InputDebug";
+import { EventTimer, eventName, useConditionMap, useEventFeed, useNow } from "@/lib/map-events/client";
+import { fmtClock, fmtDate, isLive, type ConditionInfo, type EventFeed } from "@/lib/map-events/types";
 import "@/styles/arcs-maps.css";
+import "@/styles/map-events.css";
 
 import { LocalizedName, MaskIcon, fmtInt } from "../../arcs/shared";
 
@@ -26,6 +29,9 @@ interface MapViewProps {
     map: MapInfo;
     points: MapPoints;
     arcs: Record<string, ArcInfo>;
+    conditions: ConditionInfo[];
+    feed: EventFeed;
+    renderedAt: number;
 }
 
 /** 底图 4096 像素 = z4；CRS.Simple 下 z0 一个单位一像素，整图 256×256。 */
@@ -90,8 +96,13 @@ type LeafletState = {
     surface?: Leaflet.TileLayer;
 };
 
-export default function MapView({ data, map, points, arcs }: MapViewProps) {
+export default function MapView({ data, map, points, arcs, conditions, feed: initialFeed, renderedAt }: MapViewProps) {
     const { t } = useI18n();
+    // 官方排期：本图正在进行和接下来的事件（北京时间）
+    const feed = useEventFeed(initialFeed);
+    const nowMs = useNow(renderedAt);
+    const condMap = useConditionMap(conditions);
+    const mySched = useMemo(() => feed.events.filter((e) => e.map === map.slug && e.end > nowMs), [feed.events, map.slug, nowMs]);
     const router = useRouter();
     const { setDetailName } = useBreadcrumb();
     const searchParams = useSearchParams();
@@ -563,6 +574,35 @@ export default function MapView({ data, map, points, arcs }: MapViewProps) {
                                                     ))}
                                                 </div>
                                             )}
+                                        </div>
+                                    )}
+                                    {mySched.length > 0 && (
+                                        <div className="ar-map-sched" role="group" aria-label={t("mapEvents.schedule")}>
+                                            <div className="ar-map-sched__head type-ar-caption">
+                                                <span>{t("mapEvents.mapSchedule")}</span>
+                                                <LocalizedLink href="/calendar" className="hover:text-ar-fg">{t("mapEvents.toCalendar")}</LocalizedLink>
+                                            </div>
+                                            {mySched.slice(0, 4).map((e) => {
+                                                const c = e.cond ? condMap[e.cond] : null;
+                                                const code = c?.mapEvent && evCodes.includes(c.mapEvent) ? c.mapEvent : null;
+                                                const live = isLive(e, nowMs);
+                                                return (
+                                                    <button
+                                                        key={`${e.eid}${e.start}`}
+                                                        type="button"
+                                                        className="ar-map-sched__item"
+                                                        aria-pressed={code !== null && code === event}
+                                                        disabled={!code}
+                                                        title={code ? undefined : t("mapEvents.noPoints")}
+                                                        onClick={() => code && pickEvent(code)}
+                                                    >
+                                                        {c?.icon ? <MaskIcon url={c.icon} size={24} /> : <span className="inline-block size-6 flex-none" />}
+                                                        <span className="min-w-0 flex-1 truncate"><LocalizedName value={eventName(e, condMap)} fallback={e.nameEn} /></span>
+                                                        {live ? <EventTimer remain={e.end - nowMs} total={e.end - e.start} />
+                                                            : <span className="ar-map-sched__time">{fmtDate(e.start) !== fmtDate(nowMs) ? `${fmtDate(e.start)} ` : ""}{fmtClock(e.start)}</span>}
+                                                    </button>
+                                                );
+                                            })}
                                         </div>
                                     )}
                                 </div>

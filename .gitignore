@@ -41,3 +41,6 @@ web/public/window.svg
 
 # 站点数据由 ArcSite/research/site_export/build_site_data.py 生成，不进 git
 web/data/
+
+# Map event schedule history (lib/map-events/server.ts; mount a persistent volume in production)
+web/.data/

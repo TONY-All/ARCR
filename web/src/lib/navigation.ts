@@ -119,8 +119,8 @@ export const NAV_GROUPS: NavGroupData[] = [
         iconPath: mdMap,
         items: [
             { href: "/maps", iconPath: mdMap },
-            { href: "/conditions", iconPath: mdThunderstorm, reserved: true },
-            { href: "/calendar", iconPath: mdCalendarMonth, reserved: true },
+            { href: "/conditions", iconPath: mdThunderstorm },
+            { href: "/calendar", iconPath: mdCalendarMonth },
         ],
     },
     {
